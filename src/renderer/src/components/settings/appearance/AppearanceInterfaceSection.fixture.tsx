@@ -20,6 +20,8 @@ export const languageMenu = defineFixture({
     </SettingsGroup>
   ),
   interact: (frame) => {
-    frame.querySelector<HTMLButtonElement>('button[aria-label="Language"]')?.click()
+    frame
+      .querySelector<HTMLButtonElement>('#appearance-language-row button[role="combobox"]')
+      ?.click()
   }
 })

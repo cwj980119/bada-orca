@@ -1,8 +1,7 @@
 import type React from 'react'
 import { AppWindow } from 'lucide-react'
 import type { OpenInApplication } from '../../../../../shared/ui-chrome/ui-chrome-types'
-import { cn } from '../../class-names'
-import { translate } from '@/i18n/i18n'
+
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { BUILT_IN_EDITOR_COMMANDS } from '../../../../../shared/editor/launch/open-in-applications'
 
@@ -14,22 +13,22 @@ export type OpenInAppPreset = {
   iconClassName?: string
 }
 
-export const getOpenInAppPresets = createLocalizedCatalog(() => [
+export const getOpenInAppPresets = createLocalizedCatalog((t) => [
   {
     id: 'vscode',
-    label: translate('auto.lib.open.in.app.catalog.173553f73a', 'VS Code'),
+    label: t('auto.lib.open.in.app.catalog.173553f73a', 'VS Code'),
     command: BUILT_IN_EDITOR_COMMANDS.vscode,
     faviconDomain: 'code.visualstudio.com'
   },
   {
     id: 'cursor',
-    label: translate('auto.lib.open.in.app.catalog.d62b12e98a', 'Cursor'),
+    label: t('auto.lib.open.in.app.catalog.d62b12e98a', 'Cursor'),
     command: BUILT_IN_EDITOR_COMMANDS.cursor,
     faviconDomain: 'cursor.com'
   },
   {
     id: 'zed',
-    label: translate('auto.lib.open.in.app.catalog.f8b8ca2711', 'Zed'),
+    label: t('auto.lib.open.in.app.catalog.f8b8ca2711', 'Zed'),
     command: BUILT_IN_EDITOR_COMMANDS.zed,
     faviconDomain: 'zed.dev',
     // Why: Zed's favicon is a black transparent mark, which disappears on dark menus.
@@ -37,13 +36,13 @@ export const getOpenInAppPresets = createLocalizedCatalog(() => [
   },
   {
     id: 'devin-desktop',
-    label: translate('settings.openInApp.preset.devinDesktop', 'Devin Desktop'),
+    label: t('settings.openInApp.preset.devinDesktop', 'Devin Desktop'),
     command: BUILT_IN_EDITOR_COMMANDS['devin-desktop'],
     faviconDomain: 'devin.ai'
   },
   {
     id: 'antigravity-ide',
-    label: translate('settings.openInApp.preset.antigravityIde', 'Antigravity IDE'),
+    label: t('settings.openInApp.preset.antigravityIde', 'Antigravity IDE'),
     command: BUILT_IN_EDITOR_COMMANDS['antigravity-ide'],
     faviconDomain: 'antigravity.google'
   }
@@ -66,25 +65,10 @@ export function isOpenInAppPresetAdded(
 }
 
 export function OpenInApplicationIcon({
-  application,
   size = 14
 }: {
   application: Pick<OpenInApplication, 'command'>
   size?: number
 }): React.JSX.Element {
-  const preset = getOpenInAppPreset(application)
-  if (preset) {
-    return (
-      <img
-        src={`https://www.google.com/s2/favicons?domain=${preset.faviconDomain}&sz=64`}
-        width={size}
-        height={size}
-        alt=""
-        aria-hidden
-        className={cn('shrink-0', preset.iconClassName)}
-        style={{ borderRadius: 2 }}
-      />
-    )
-  }
   return <AppWindow width={size} height={size} />
 }

@@ -1,6 +1,7 @@
 // Share pure slash-command data across desktop/mobile without DOM/RN dependencies or mirrored catalogs.
 
 import type { AgentSessionSlashCommand } from '../../../agent-session/agent-session-wire'
+import { isIntranetSlashCommand } from '../../../intranet/intranet-features'
 import type { AgentType } from '../../../agent-status/contracts/agent-status-types'
 
 /** Terminal replies: composer answers locally without sending; transcript surfaces an agent-written row; absent means terminal/effect-only feedback. */
@@ -172,7 +173,9 @@ const COMMANDS_BY_AGENT: Partial<Record<AgentType, readonly SlashCommandSuggesti
 /** Known slash commands for an agent, falling back to a small common set so the
  *  `/` menu is never empty for a recognized agent. */
 export function getAgentSlashCommands(agent: AgentType): readonly SlashCommandSuggestion[] {
-  return COMMANDS_BY_AGENT[agent] ?? COMMON_COMMANDS
+  return (COMMANDS_BY_AGENT[agent] ?? COMMON_COMMANDS).filter(({ name }) =>
+    isIntranetSlashCommand(name)
+  )
 }
 
 /** Session reports own command presence/descriptions; curated rows fill missing prose. Exclude skills into their own picker group. */
@@ -184,7 +187,7 @@ export function sessionSlashCommandSuggestions(
     getAgentSlashCommands(agent).map((command) => [command.name, command.description])
   )
   return reported
-    .filter((entry) => !isSessionSkill(entry, agent))
+    .filter((entry) => !isSessionSkill(entry, agent) && isIntranetSlashCommand(entry.name))
     .map((entry) => {
       const description = entry.description ?? described.get(entry.name)
       return {

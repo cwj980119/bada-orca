@@ -164,6 +164,17 @@ describe('isHome', () => {
 })
 
 describe('openBotHomeTabById', () => {
+  it('does not open the folder terminal when the bot chat cannot start', async () => {
+    mocks.activateAndRevealFolderWorkspace.mockClear()
+    mocks.activateHomeTab.mockClear()
+    mocks.activateHomeTabHere.mockClear()
+    mocks.fetchFolderWorkspaces.mockClear()
+    mocks.callRuntimeRpc.mockRejectedValueOnce(new Error('intranet_bot_model_required'))
+    await expect(openBotHomeTab({ ...bot('Unconfigured'), agent: 'codex' })).resolves.toBe(false)
+    expect(mocks.activateAndRevealFolderWorkspace).not.toHaveBeenCalled()
+    expect(mocks.activateHomeTab).not.toHaveBeenCalled()
+    expect(mocks.fetchFolderWorkspaces).not.toHaveBeenCalled()
+  })
   it('opens the bot’s page on its Home tab, reading the list when none is loaded', async () => {
     useAppStore.setState({ fetchFolderWorkspaces: mocks.fetchFolderWorkspaces })
     mocks.callRuntimeRpc.mockImplementation(async (_target: unknown, method: string) =>

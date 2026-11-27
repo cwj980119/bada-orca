@@ -8,6 +8,7 @@ import {
 import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-config'
 import { botAgentChoices } from '../../../../shared/bots/bot-agent-choices'
 import { BOT_AGENTS } from '../../../../shared/bot-types'
+import { isIntranetAgent } from '../../../../shared/intranet/intranet-features'
 import { hostHasManagedRuntime } from '../../agent-session/installation/structured-agent-runtime-metadata'
 import { nativeChatPreferenceFor } from '../../../../shared/agent-launch/choices/structured-native-chat-launch-route'
 import type { OrcaRuntimeService } from '../../orca-runtime'
@@ -78,12 +79,12 @@ export async function hostBotAgentChoices(runtime: OrcaRuntimeService) {
     ])
   ].filter(isTuiAgent)
   const rows = buildNewTabAgentMenuRows({
-    settings,
+    settings: { ...settings, disabledTuiAgents: [] },
     detectedOnHost: detectedIds,
     chatAgents,
     hostChatAnswer,
     chatProgram: (agent) => roster?.get(agent)?.chatProgram ?? 'unknown',
-    offerAgentSetup: true,
+    offerAgentSetup: false,
     hostPlatform: process.platform
   })
   return botAgentChoices({
@@ -91,7 +92,14 @@ export async function hostBotAgentChoices(runtime: OrcaRuntimeService) {
     rows,
     detection: { detectedIds },
     managedRuntimeAgents: BOT_AGENTS.filter(hostHasManagedRuntime)
-  })
+  }).filter(
+    (agent) =>
+      isIntranetAgent(agent) &&
+      detectedIds?.includes(agent) &&
+      rows.some(
+        (row) => row.agent === agent && (row.kind === 'chat' || (row.kind === 'cli' && row.chat))
+      )
+  )
 }
 
 export const BOT_AGENT_CHOICES_METHOD = defineMethod({

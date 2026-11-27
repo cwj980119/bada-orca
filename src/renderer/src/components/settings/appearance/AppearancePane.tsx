@@ -100,13 +100,13 @@ export function AppearancePane({
 
   const interfaceSearchEntries = [
     { title: interfaceTitle },
-    ...getThemeEntries(),
-    ...getCodeEditorThemeEntries(),
-    ...getZoomEntries(),
-    ...getTypographyEntries(),
-    ...(SHOW_UI_LANGUAGE_SETTING ? getLanguageEntries() : []),
-    ...getTitlebarEntries(),
-    ...getReduceVisualEffectsEntries(),
+    ...getThemeEntries(t),
+    ...getCodeEditorThemeEntries(t),
+    ...getZoomEntries(t),
+    ...getTypographyEntries(t),
+    ...(SHOW_UI_LANGUAGE_SETTING ? getLanguageEntries(t) : []),
+    ...getTitlebarEntries(t),
+    ...getReduceVisualEffectsEntries(t),
     ...getSystemTrayEntries({ showSystemTray: isDesktopWindows }),
     ...getMenuBarIconEntries({ showMenuBarIcon: isDesktopMac })
   ]
@@ -121,11 +121,11 @@ export function AppearancePane({
       title: windowSidebarTitle,
       description: windowSidebarSummary
     },
-    ...getStatusBarEntries(),
-    ...getSidebarEntries(),
-    ...getLayoutEntries(),
-    getLeftSidebarAppearanceEntry(),
-    getWorkspaceCardLayoutEntry()
+    ...getStatusBarEntries(t),
+    ...getSidebarEntries(t),
+    ...getLayoutEntries(t),
+    getLeftSidebarAppearanceEntry(t),
+    getWorkspaceCardLayoutEntry(t)
   ]
 
   const interfaceMatches = matchesSettingsSearch(searchQuery, interfaceSearchEntries)
@@ -137,7 +137,7 @@ export function AppearancePane({
     title: windowSidebarTitle,
     description: windowSidebarSummary
   })
-  const appIconMatches = matchesSettingsSearch(searchQuery, getAppIconEntries())
+  const appIconMatches = matchesSettingsSearch(searchQuery, getAppIconEntries(t))
 
   return (
     <>
@@ -190,7 +190,7 @@ export function AppearancePane({
               'auto.components.settings.AppearancePane.0cd9b8228f',
               'Choose the app icon shown in the Dock and window switcher.'
             )}
-            keywords={getAppIconEntries().flatMap((entry) => [
+            keywords={getAppIconEntries(t).flatMap((entry) => [
               entry.title,
               entry.description ?? '',
               ...(entry.keywords ?? [])

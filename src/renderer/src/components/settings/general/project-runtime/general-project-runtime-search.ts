@@ -1,14 +1,10 @@
-import { translate } from '@/i18n/i18n'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { translateSearchKeyword } from '../../search/settings-search-keywords'
 
-export const getGeneralProjectRuntimeSearchEntries = createLocalizedCatalog(() => [
+export const getGeneralProjectRuntimeSearchEntries = createLocalizedCatalog((t) => [
   {
-    title: translate(
-      'auto.components.settings.general.search.a361519c97',
-      'Default project runtime'
-    ),
-    description: translate(
+    title: t('auto.components.settings.general.search.a361519c97', 'Default project runtime'),
+    description: t(
       'auto.components.settings.general.search.defaultProjectRuntimeDescription',
       'Choose the runtime inherited by local Windows projects.'
     ),

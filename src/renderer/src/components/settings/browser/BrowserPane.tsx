@@ -10,7 +10,7 @@ import { BrowserDefaultZoomSetting } from './BrowserDefaultZoomSetting'
 import { BrowserMemorySaverSetting } from './BrowserMemorySaverSetting'
 import { getBrowserMemorySaverSearchEntry } from './browser-memory-saver-search'
 import { BrowserUseSetup } from './use/BrowserUsePane'
-import { BrowserSearchEngineSetting } from './BrowserSearchEngineSetting'
+
 import { BrowserLinkRoutingSetting } from './routing/BrowserLinkRoutingSetting'
 import { BrowserLinkRoutingModifierSetting } from './routing/BrowserLinkRoutingModifierSetting'
 import { BrowserLinkRoutingBackgroundSetting } from './routing/BrowserLinkRoutingBackgroundSetting'
@@ -72,8 +72,6 @@ export function BrowserPane({
   const searchQuery = useAppStore((s) => s.settingsSearchQuery)
   const browserDefaultUrl = useAppStore((s) => s.browserDefaultUrl)
   const setBrowserDefaultUrl = useAppStore((s) => s.setBrowserDefaultUrl)
-  const browserDefaultSearchEngine = useAppStore((s) => s.browserDefaultSearchEngine)
-  const setBrowserDefaultSearchEngine = useAppStore((s) => s.setBrowserDefaultSearchEngine)
   const browserDefaultZoomLevel = useAppStore((s) => s.browserDefaultZoomLevel)
   const setBrowserDefaultZoomLevel = useAppStore((s) => s.setBrowserDefaultZoomLevel)
   const browserSessionProfiles = useAppStore((s) => s.browserSessionProfiles)
@@ -115,8 +113,6 @@ export function BrowserPane({
     cancelBrowserSessionCookieScrollFrames(sessionCookieScrollFrameIdsRef)
   }, [])
 
-  const selectedSearchEngine = browserDefaultSearchEngine ?? 'google'
-
   const browserSearchEntries = getBrowserPaneSearchEntries(undefined, t)
   const showHomePage = matchesSettingsSearch(searchQuery, [browserSearchEntries[0]])
   const showSearchEngine = matchesSettingsSearch(searchQuery, [browserSearchEntries[1]])
@@ -136,8 +132,8 @@ export function BrowserPane({
   // Browser tabs run in this desktop app; the web client has none to free.
   const showMemorySaver =
     !isWebClientLocation() &&
-    matchesSettingsSearch(searchQuery, [getBrowserMemorySaverSearchEntry()])
-  const showBrowserUse = matchesSettingsSearch(searchQuery, getBrowserUsePaneSearchEntries())
+    matchesSettingsSearch(searchQuery, [getBrowserMemorySaverSearchEntry(t)])
+  const showBrowserUse = matchesSettingsSearch(searchQuery, getBrowserUsePaneSearchEntries(t))
   const isMac = isMacUserAgent()
   const linkRoutingDescription = getBrowserLinkRoutingDescription(
     { isMac },
@@ -195,7 +191,8 @@ export function BrowserPane({
     'default'
   const activeBrowserSessionProfileLabel = translateBrowserSessionProfileLabel(
     browserSessionProfiles.find((profile) => profile.id === activeBrowserSessionProfileId)?.label,
-    activeBrowserSessionProfileId
+    activeBrowserSessionProfileId,
+    t
   )
   useEffect(() => {
     const requestedHostId = browserSessionHostIdOverride ?? settingsFocusedHostId
@@ -251,7 +248,7 @@ export function BrowserPane({
     !isWebClientLocation() &&
     selectedBrowserSessionHostId === LOCAL_EXECUTION_HOST_ID
   const showExtensions =
-    matchesSettingsSearch(searchQuery, [getBrowserExtensionsSearchEntry()]) &&
+    matchesSettingsSearch(searchQuery, [getBrowserExtensionsSearchEntry(t)]) &&
     selectedBrowserSessionHostId === LOCAL_EXECUTION_HOST_ID
 
   return (
@@ -287,14 +284,7 @@ export function BrowserPane({
             />
           ) : null}
 
-          {showSearchEngine ? (
-            <BrowserSearchEngineSetting
-              selectedSearchEngine={selectedSearchEngine}
-              onSearchEngineChange={(engine) => {
-                setBrowserDefaultSearchEngine(engine === 'google' ? null : engine)
-              }}
-            />
-          ) : null}
+          {showSearchEngine ? null : null}
 
           {showDefaultZoom ? (
             <BrowserDefaultZoomSetting

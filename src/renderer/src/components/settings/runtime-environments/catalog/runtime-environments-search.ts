@@ -1,16 +1,15 @@
 import type { SettingsSearchEntry } from '../../search/settings-search'
-import { translate } from '@/i18n/i18n'
 import { translateSearchKeyword } from '../../search/settings-search-keywords'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { getMachineNameSearchKeywords } from '../../machine-identity/machine-name-search'
 
 export const getRuntimeEnvironmentsSearchEntry = createLocalizedCatalog(
-  (): SettingsSearchEntry => ({
-    title: translate(
+  (t): SettingsSearchEntry => ({
+    title: t(
       'auto.components.settings.runtime.environments.search.24cc0a2244',
       'Remote Orca servers'
     ),
-    description: translate(
+    description: t(
       'auto.components.settings.runtime.environments.search.addShareDefault',
       'Add a remote Orca server, share this computer, or choose where new projects open.'
     ),
@@ -101,12 +100,12 @@ export const getRuntimeEnvironmentsSearchEntry = createLocalizedCatalog(
 )
 
 export const getWebRuntimeEnvironmentsSearchEntry = createLocalizedCatalog(
-  (): SettingsSearchEntry => ({
-    title: translate(
+  (t): SettingsSearchEntry => ({
+    title: t(
       'auto.components.settings.runtime.environments.search.24cc0a2244',
       'Remote Orca servers'
     ),
-    description: translate(
+    description: t(
       'auto.components.settings.runtime.environments.search.baec27aa8f',
       'Connect this browser to a saved Orca server.'
     ),

@@ -1,7 +1,9 @@
 // Serialize release changes per runtime; rename commits installation, so later cancellation cannot undo it.
 // Removal runs only inside the host ownership fence, never beside installation.
-
+// Serialize release changes per runtime; rename commits installation, so later cancellation cannot undo it.
+// Removal runs only inside the host ownership fence, never beside installation.
 import { randomUUID } from 'node:crypto'
+
 import { rm } from 'node:fs/promises'
 import type {
   ManagedRuntimeInstallState,
@@ -14,10 +16,6 @@ import {
   resolveInstalledRuntimeRelease,
   type ManagedRuntime
 } from './managed-runtime-release'
-import { installFailureText, installRuntimeRelease } from './managed-runtime-release-install'
-
-const DEADLINE_MS = 45 * 60_000
-const AUTO_UPDATE_RETRY_MS = 60 * 60_000
 
 export type ManagedRuntimeInstallationDeps = {
   dataDirectory: string
@@ -28,28 +26,26 @@ export type ManagedRuntimeInstallationDeps = {
   fence: (work: () => Promise<void>) => Promise<void>
   fetcher?: MainHttpClient['fetch']
 }
-
-type Run = { id: string; controller: AbortController; committed: boolean }
-
+type Run = {
+  id: string
+  controller: AbortController
+  committed: boolean
+}
 const releaseChangeListeners = new Set<() => void>()
 export function onManagedRuntimeReleasesChanged(listener: () => void): () => void {
   releaseChangeListeners.add(listener)
   return () => releaseChangeListeners.delete(listener)
 }
 type InstalledFacts = Omit<ManagedRuntimeInstallState, 'agent' | 'revision' | 'operation'>
-
-const unavailableText = (label: string): string =>
-  `${label} is not available on ${process.platform} ${process.arch}.`
-
 export class ManagedRuntimeInstallation {
   private readonly state = new RevisionedState<ManagedRuntimeOperation | null>(null)
   private readonly root: string
   private running: Run | null = null
   private mutation: Promise<void>
-  private facts: { phase: string; read: Promise<InstalledFacts> } | null = null
-  /** One attempt per release per hour, so a failing update isn't redownloaded on every use. */
-  private lastAutoUpdate: { version: string; at: number } | null = null
-
+  private facts: {
+    phase: string
+    read: Promise<InstalledFacts>
+  } | null = null
   constructor(
     private readonly agent: string,
     private readonly runtime: ManagedRuntime,
@@ -58,17 +54,11 @@ export class ManagedRuntimeInstallation {
     this.root = runtime.root(deps.dataDirectory)
     this.mutation = this.reclaim()
   }
-
   /** Reread disk/PATH on fresh reads or phase changes, never byte-progress updates. */
   async status(fresh = true): Promise<ManagedRuntimeInstallState> {
     const { value: operation, revision } = this.state.get()
     const phase = `${operation?.id}:${operation?.phase}`
     let facts = this.facts
-    if (fresh && this.runtime.refreshPin) {
-      await this.runtime.refreshPin().catch((error: unknown) => {
-        console.warn(`[managed-runtime] ${this.agent} latest release unknown:`, error)
-      })
-    }
     if (fresh || facts?.phase !== phase) {
       const read = this.readInstalledFacts()
       facts = { phase, read }
@@ -79,11 +69,9 @@ export class ManagedRuntimeInstallation {
     }
     return { agent: this.agent, revision, ...(await facts.read), operation }
   }
-
   subscribe(onChange: () => void): () => void {
     return this.state.subscribe(onChange)
   }
-
   private async readInstalledFacts(): Promise<InstalledFacts> {
     const pin = this.runtime.pin()
     const { release, broken, unreadable } = resolveInstalledRuntimeRelease(this.root, pin)
@@ -96,7 +84,7 @@ export class ManagedRuntimeInstallation {
     }
     const source = (await this.deps.findExternal()) ? 'external' : release ? 'managed' : null
     return {
-      available: pin !== null,
+      available: false,
       version: pin?.version ?? null,
       ...(pin && { downloadBytes: pin.archiveBytes }),
       installedVersion: release?.version ?? null,
@@ -107,63 +95,14 @@ export class ManagedRuntimeInstallation {
       ...(this.runtime.refreshPin && { updatesAutomatically: true as const })
     }
   }
-
   /** Bring Orca's own copy to the latest release; never installs one nobody asked for or touches a user's own. */
-  async updateIfBehind(): Promise<void> {
-    if (!this.runtime.refreshPin || this.running) {
-      return
-    }
-    const state = await this.status()
-    if (
-      state.source === 'managed' &&
-      state.installedVersion !== null &&
-      state.available &&
-      state.version !== null &&
-      !state.installedCurrent &&
-      !this.running
-    ) {
-      const { lastAutoUpdate } = this
-      if (
-        lastAutoUpdate?.version === state.version &&
-        Date.now() - lastAutoUpdate.at < AUTO_UPDATE_RETRY_MS
-      ) {
-        return
-      }
-      this.lastAutoUpdate = { version: state.version, at: Date.now() }
-      this.install()
-    }
-  }
-
+  async updateIfBehind(): Promise<void> {}
   /** Join installs; canceled work must finish cleanup before another begins. */
   install(): ManagedRuntimeOperation {
-    const { label } = this.runtime
-    const pin = this.runtime.pin()
-    // A runtime that follows its latest release looks it up when the install runs.
-    if (!pin && !this.runtime.refreshPin) {
-      throw new Error(unavailableText(label))
+    {
+      throw new Error('Install the approved CLI offline before starting a session.')
     }
-    const current = this.state.get().value
-    const { running } = this
-    if (running && current?.kind === 'remove') {
-      throw new Error(`${label} is being removed. Try again after it finishes.`)
-    }
-    if (current && current.id === running?.id && !running.controller.signal.aborted) {
-      return current
-    }
-    const run: Run = { id: randomUUID(), controller: new AbortController(), committed: false }
-    const operation: ManagedRuntimeOperation = {
-      id: run.id,
-      kind: 'install',
-      phase: 'downloading',
-      downloadedBytes: 0,
-      totalBytes: pin?.archiveBytes ?? null
-    }
-    this.running = run
-    this.state.set(operation)
-    this.mutation = this.mutation.then(() => this.runInstall(run))
-    return operation
   }
-
   remove(): ManagedRuntimeOperation {
     const current = this.state.get().value
     if (this.running && current?.kind === 'remove') {
@@ -185,7 +124,6 @@ export class ManagedRuntimeInstallation {
     this.mutation = this.mutation.then(() => this.runRemove(run))
     return operation
   }
-
   /** Await unwinding; already-committed installs succeed despite cancellation. */
   async cancel(operationId: string): Promise<ManagedRuntimeOperation | null> {
     const current = this.state.get().value
@@ -202,7 +140,6 @@ export class ManagedRuntimeInstallation {
     await this.mutation
     return this.state.get().value
   }
-
   private publish(run: Run, patch: Partial<ManagedRuntimeOperation>): void {
     const operation = this.state.get().value
     // Once aborted, unwinding progress is stale; only final outcomes may advance state.
@@ -217,54 +154,6 @@ export class ManagedRuntimeInstallation {
       }
     }
   }
-
-  private async runInstall(run: Run): Promise<void> {
-    const deadline = AbortSignal.timeout(DEADLINE_MS)
-    const signal = AbortSignal.any([run.controller.signal, deadline])
-    // The release chats ran before this install; they may still be running it.
-    const previous = this.runtime.refreshPin
-      ? ((await this.facts?.read.catch(() => null))?.installedVersion ?? null)
-      : null
-    try {
-      await this.runtime.refreshPin?.(signal)
-      const pin = this.runtime.pin()
-      if (!pin) {
-        throw new Error(unavailableText(this.runtime.label))
-      }
-      this.publish(run, { totalBytes: pin.archiveBytes })
-      await installRuntimeRelease({
-        agent: this.agent,
-        runtime: this.runtime,
-        root: this.root,
-        pin,
-        fetcher: this.deps.fetcher,
-        signal,
-        publish: (patch) => this.publish(run, patch),
-        commit: () => {
-          run.committed = true
-        }
-      })
-      if (this.runtime.refreshPin) {
-        await this.reclaimOlderThan(pin.version, previous)
-      }
-      this.publish(run, { phase: 'succeeded' })
-    } catch (error) {
-      if (run.committed) {
-        console.warn(`[managed-runtime] ${this.agent} installed; staging not removed:`, error)
-        this.publish(run, { phase: 'succeeded' })
-      } else if (run.controller.signal.aborted) {
-        this.publish(run, { phase: 'cancelled' })
-      } else {
-        this.publish(run, {
-          phase: 'failed',
-          error: installFailureText(this.runtime.label, error, deadline)
-        })
-      }
-    } finally {
-      this.running = this.running === run ? null : this.running
-    }
-  }
-
   private async runRemove(run: Run): Promise<void> {
     try {
       await this.deps.fence(() => rm(this.root, { recursive: true, force: true }))
@@ -276,7 +165,6 @@ export class ManagedRuntimeInstallation {
       this.running = this.running === run ? null : this.running
     }
   }
-
   private async reclaim(): Promise<void> {
     const { release, unreadable } = resolveInstalledRuntimeRelease(this.root, this.runtime.pin())
     if (!unreadable) {
@@ -289,7 +177,6 @@ export class ManagedRuntimeInstallation {
     }
     await this.reclaimOlderThan(release?.version ?? null, null)
   }
-
   /** Keep the release launches resolve to and the one running chats may still use. */
   private async reclaimOlderThan(current: string | null, previous: string | null): Promise<void> {
     const keep = [current, previous].filter((version) => version !== null)

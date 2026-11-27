@@ -1,6 +1,6 @@
 // orca://<linear|github>/link?t=<result>: a connect trip's "Open Orca", read in main. Kept out of
 // src/shared because it checks the result against the cloud contract, which the CLI build cannot reach.
-import { CONNECTOR_CONNECT_CODE_PATTERN } from '../../../cloud/packages/connector-contract/src/connect-messages'
+import { CONNECTOR_CONNECT_CODE_PATTERN } from '../../shared/connectors/contract/connect-messages'
 import type { ConnectorLinkDeepLink, ConnectorLinkSource } from '../../shared/bot-deep-link'
 import { CONNECTOR_CONNECT_SOURCES } from '../../shared/connectors/connector-cloud-contract'
 

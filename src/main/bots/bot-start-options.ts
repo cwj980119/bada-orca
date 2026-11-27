@@ -2,8 +2,11 @@
 import type { Bot } from '../../shared/bot-types'
 import { botLaunchSeedOptions } from '../../shared/bots/bot-launch'
 import { explicitStructuredLaunchSeedOptions } from '../../shared/native-chat/input/session-options/native-chat-session-option-defaults'
+import { intranetBotModel } from '../../shared/intranet/intranet-bot-model'
+import type { GlobalSettings } from '../../shared/settings/global-settings-types'
 
-type LaunchSettings = Parameters<typeof explicitStructuredLaunchSeedOptions>[0]
+type LaunchSettings = Parameters<typeof explicitStructuredLaunchSeedOptions>[0] &
+  Pick<GlobalSettings, 'intranet'>
 
 /**
  * The bot's own launch comes first. A conversation the owner opens keeps the chat defaults otherwise.
@@ -18,11 +21,14 @@ export function botStartOptions(
   background: boolean
 ): Record<string, string> {
   const own = botLaunchSeedOptions(bot.launch)
+  const configured = settings()
+  const model = intranetBotModel(bot.agent, own?.model, configured.intranet)
   if (!background || own?.model) {
-    return own ?? {}
+    return { ...own, ...(model ? { model } : {}) }
   }
   return {
-    ...explicitStructuredLaunchSeedOptions(settings(), bot.agent),
-    ...own
+    ...explicitStructuredLaunchSeedOptions(configured, bot.agent),
+    ...own,
+    ...(model ? { model } : {})
   }
 }

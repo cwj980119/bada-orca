@@ -10,12 +10,12 @@ import {
   CONNECTOR_CONNECT_LOOPBACK_PATH,
   type ConnectorConnectError,
   type ConnectorConnectRedeem
-} from '../../../cloud/packages/connector-contract/src/connect-messages'
+} from '../../shared/connectors/contract/connect-messages'
 import {
   createConnectLoginKey,
   openConnectLogin,
   type ConnectLogin
-} from '../../../cloud/packages/connector-contract/src/connect-login-seal'
+} from '../../shared/connectors/contract/connect-login-seal'
 import type { botsCloudClient } from './bots-cloud-client'
 
 type ConnectClient = Pick<ReturnType<typeof botsCloudClient>, 'startConnect' | 'redeemConnect'>

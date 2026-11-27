@@ -12,20 +12,25 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { translate } from '@/i18n/i18n'
-import { useTranslate } from '@/i18n/use-translate'
+import { useTranslate, type Translate } from '@/i18n/use-translate'
 import type { BotTidyUpView } from '../../../../shared/bots/bot-tidy-up'
 
 type TidyUpRun = NonNullable<BotTidyUpView['last']>
 
 /** "Today, 3:12 AM · read 4 chats · took 2 min". */
-export function tidyUpRunMeta(run: TidyUpRun, withChats = true): string {
+export function tidyUpRunMeta(
+  run: TidyUpRun,
+  withChats = true,
+  t: Translate = translate,
+  intlLocale?: string
+): string {
   const minutes = Math.max(1, Math.round(run.tookMs / 60_000))
   return [
-    formatAutomationDateTime(run.at),
+    formatAutomationDateTime(run.at, t, intlLocale),
     ...(withChats
-      ? [translate('settings.bots.tidyUp.readChats', 'read {{count}} chats', { count: run.chats })]
+      ? [t('settings.bots.tidyUp.readChats', 'read {{count}} chats', { count: run.chats })]
       : []),
-    translate('settings.bots.tidyUp.took', 'took {{value}} min', { value: minutes })
+    t('settings.bots.tidyUp.took', 'took {{value}} min', { value: minutes })
   ].join(' · ')
 }
 

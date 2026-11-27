@@ -14,21 +14,8 @@ const LUCIDE_ICON_NAME_PATTERN = /^[A-Za-z][A-Za-z0-9]*$/
 const isRepoIconImageSource = (value: string): value is RepoIconImageSource =>
   value === 'upload' || value === 'file' || value === 'favicon' || value === 'github'
 
-export function faviconUrlFromWebsite(rawUrl: string): string | null {
-  const trimmed = rawUrl.trim()
-  if (!trimmed) {
-    return null
-  }
-
-  try {
-    const url = new URL(trimmed.includes('://') ? trimmed : `https://${trimmed}`)
-    if (!['http:', 'https:'].includes(url.protocol) || !url.hostname) {
-      return null
-    }
-    return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(url.hostname)}&sz=64`
-  } catch {
-    return null
-  }
+export function faviconUrlFromWebsite(_rawUrl: string): string | null {
+  return null
 }
 
 type GitHubAvatarSlug = { owner: string; repo: string; host?: string }
@@ -45,6 +32,9 @@ export function githubAvatarSlug(
 
 export function githubAvatarIcon(slug: GitHubAvatarSlug): RepoIcon {
   const host = normalizeGitHubAvatarHost(slug.host)
+  if (!host) {
+    return { type: 'lucide', name: 'Folder' }
+  }
   return {
     type: 'image',
     src: `https://${host}/${encodeURIComponent(slug.owner)}.png?size=64`,
@@ -53,8 +43,11 @@ export function githubAvatarIcon(slug: GitHubAvatarSlug): RepoIcon {
   }
 }
 
-function normalizeGitHubAvatarHost(rawHost?: string): string {
-  const candidate = rawHost?.trim().toLowerCase() || 'github.com'
+function normalizeGitHubAvatarHost(rawHost?: string): string | null {
+  const candidate = rawHost?.trim().toLowerCase()
+  if (!candidate) {
+    return null
+  }
   try {
     const url = new URL(`https://${candidate}`)
     // Accept bare hosts including canonical :443; reject credentials, paths, query and hash.
@@ -65,9 +58,9 @@ function normalizeGitHubAvatarHost(rawHost?: string): string {
       !url.search &&
       !url.hash
       ? url.host
-      : 'github.com'
+      : null
   } catch {
-    return 'github.com'
+    return null
   }
 }
 
@@ -101,7 +94,7 @@ function computeIsSupportedImageSrc(src: string, source: RepoIconImageSource): b
     return !url.username && !url.password && /^\/[^/?#]+\.png$/i.test(url.pathname)
   }
 
-  return url.hostname === 'www.google.com' && url.pathname === '/s2/favicons'
+  return false
 }
 
 type ImageSrcVerdict = { src: unknown; source: unknown; supported: boolean }

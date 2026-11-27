@@ -108,10 +108,10 @@ export const getTerminalAdvancedTypographySearchEntries = createLocalizedCatalog
   getTerminalTypographySearchEntryCatalog().slice(2)
 )
 
-export const getTerminalRenderingSearchEntries = createLocalizedCatalog(() => [
+export const getTerminalRenderingSearchEntries = createLocalizedCatalog((t) => [
   {
-    title: translate('auto.components.settings.terminal.search.b1061a2826', 'GPU acceleration'),
-    description: translate(
+    title: t('auto.components.settings.terminal.search.b1061a2826', 'GPU acceleration'),
+    description: t(
       'auto.components.settings.terminal.search.8f9f953de7',
       'Controls whether the terminal uses xterm.js WebGL rendering. Auto tries WebGL when the renderer is supported, with conservative fallback for software or unknown GPU renderers.'
     ),
@@ -130,11 +130,11 @@ export const getTerminalRenderingSearchEntries = createLocalizedCatalog(() => [
     ]
   },
   {
-    title: translate(
+    title: t(
       'auto.components.settings.terminal.search.minimumContrast.26ffe2edb6',
       'Color contrast'
     ),
-    description: translate(
+    description: t(
       'auto.components.settings.terminal.search.minimumContrast.description',
       'Improve text readability or preserve the colors chosen by terminal programs.'
     ),
@@ -180,10 +180,10 @@ export const getTerminalRenderingSearchEntries = createLocalizedCatalog(() => [
   }
 ])
 
-export const getTerminalCursorSearchEntries = createLocalizedCatalog(() => [
+export const getTerminalCursorSearchEntries = createLocalizedCatalog((t) => [
   {
-    title: translate('auto.components.settings.terminal.search.990137dab4', 'Cursor shape'),
-    description: translate(
+    title: t('auto.components.settings.terminal.search.990137dab4', 'Cursor shape'),
+    description: t(
       'auto.components.settings.terminal.search.275a9d6395',
       'Default cursor appearance for Orca terminal panes.'
     ),
@@ -196,8 +196,8 @@ export const getTerminalCursorSearchEntries = createLocalizedCatalog(() => [
     ]
   },
   {
-    title: translate('auto.components.settings.terminal.search.b03d01fd49', 'Blinking Cursor'),
-    description: translate(
+    title: t('auto.components.settings.terminal.search.b03d01fd49', 'Blinking Cursor'),
+    description: t(
       'auto.components.settings.terminal.search.a27f6edf52',
       'Uses the blinking variant of the selected cursor shape.'
     ),
@@ -208,8 +208,8 @@ export const getTerminalCursorSearchEntries = createLocalizedCatalog(() => [
     ]
   },
   {
-    title: translate('auto.components.settings.terminal.search.317af36f37', 'Cursor opacity'),
-    description: translate(
+    title: t('auto.components.settings.terminal.search.317af36f37', 'Cursor opacity'),
+    description: t(
       'auto.components.settings.terminal.search.d4f7d1ce5c',
       'Opacity of the terminal cursor.'
     ),

@@ -268,6 +268,7 @@ async function completeWorkerTerminalReleaseOnce(
 
 function retainedReason(resource: WorkerTerminalResourceRow): WorkerTerminalRetainedReason {
   if (resource.retained_reason) {
+    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: DB release writers persist only WorkerTerminalRetainedReason values.
     return resource.retained_reason as WorkerTerminalRetainedReason
   }
   if (resource.ownership_state === 'user_owned') {

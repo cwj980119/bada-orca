@@ -7,7 +7,6 @@ import {
 import { usePreflightCardStatuses } from './source-control-preflight-card-status'
 import { useTranslate } from '@/i18n/use-translate'
 import { tokenProviderStatusLabel } from './token-source-control-status'
-import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 
 export function AzureDevOpsIntegrationCard(): React.JSX.Element {
   const t = useTranslate()
@@ -106,18 +105,7 @@ export function AzureDevOpsIntegrationCard(): React.JSX.Element {
             )}
           </p>
           <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={(event) =>
-                openAppHttpLink(
-                  status === 'not-configured'
-                    ? 'https://learn.microsoft.com/en-us/azure/devops/organizations/accounts/use-personal-access-tokens-to-authenticate'
-                    : 'https://learn.microsoft.com/en-us/rest/api/azure/devops/git/pull-requests/get-pull-requests',
-                  { event }
-                )
-              }
-            >
+            <Button variant="outline" size="sm" onClick={(_event) => 'none'}>
               <ExternalLink className="size-3.5 mr-1.5" />
               {t(
                 'auto.components.settings.token.source.control.integration.cards.1a9475dace',
@@ -225,13 +213,7 @@ export function GiteaIntegrationCard(): React.JSX.Element {
             )}
           </p>
           <div className="flex items-center gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={(event) =>
-                openAppHttpLink('https://docs.gitea.com/next/development/api-usage', { event })
-              }
-            >
+            <Button variant="outline" size="sm" onClick={(_event) => 'none'}>
               <ExternalLink className="size-3.5 mr-1.5" />
               {t(
                 'auto.components.settings.token.source.control.integration.cards.1a9475dace',

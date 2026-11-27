@@ -1,6 +1,6 @@
 import type { TuiAgent } from '../../../../../shared/agent-launch/catalog/tui-agent'
-import type { StatusBarItem } from '../../../../../shared/ui-chrome/ui-chrome-types'
 
+import type { StatusBarItem } from '../../../../../shared/ui-chrome/ui-chrome-types'
 // Hide missing CLI items and toggles after detection; unknown detection preserves them to avoid cold-start flicker.
 const CLI_GATED_ITEMS: ReadonlySet<StatusBarItem> = new Set([
   'claude',
@@ -12,11 +12,13 @@ const CLI_GATED_ITEMS: ReadonlySet<StatusBarItem> = new Set([
   'zcode',
   'muse'
 ])
-
 export function isStatusBarItemAvailable(
   id: StatusBarItem,
   detectedAgentIds: TuiAgent[] | null
 ): boolean {
+  if (!['resource-usage', 'ports', 'git-blame'].includes(id)) {
+    return false
+  }
   if (!CLI_GATED_ITEMS.has(id)) {
     return true
   }

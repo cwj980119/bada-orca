@@ -1,4 +1,5 @@
 import type { Session } from 'electron'
+import { assertIntranetRequest } from './intranet-network'
 
 /** Desktop uses Chromium session/proxy state and user agent; headless hosts use Node/environment defaults.
  * Callers must consume or cancel response bodies: unread undici bodies can crash the process. */
@@ -21,7 +22,14 @@ export function setMainHttpClient(client: MainHttpClient | null): void {
 }
 
 export function getMainHttpClient(): MainHttpClient {
-  return current
+  const client = current
+  return {
+    ...client,
+    fetch: (url, init) => {
+      assertIntranetRequest(url)
+      return client.fetch(url, init)
+    }
+  }
 }
 
 export function requirePartitionSession(partition: string, providerLabel: string): Session {

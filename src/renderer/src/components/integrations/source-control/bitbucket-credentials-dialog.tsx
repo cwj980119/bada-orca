@@ -357,7 +357,7 @@ export function BitbucketCredentialsDialog({
                 )}
                 placeholder={t(
                   'auto.components.settings.bitbucket.credentials.dialog.baseUrlPlaceholder',
-                  'https://api.bitbucket.org/2.0'
+                  'https://git.company.internal'
                 )}
                 value={baseUrl}
                 onChange={(event) => {

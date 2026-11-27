@@ -159,7 +159,7 @@ export function NewBotFromShareDialog({
 
   const create = async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault()
-    if (!trimmedName || creating || blocked) {
+    if (!trimmedName || creating || blocked || !agentSetup.setup) {
       return
     }
     setCreating(true)

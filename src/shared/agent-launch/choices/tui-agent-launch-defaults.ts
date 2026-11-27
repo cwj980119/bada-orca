@@ -1,4 +1,5 @@
 import { normalizeAgentLaunchChoices } from './agent-launch-choices'
+import { intranetAgentEnvironment } from '../../intranet/intranet-agent-environment'
 import {
   agentPermissionHostPlatform,
   permissionEnvNameMatches
@@ -39,6 +40,7 @@ export type AgentLaunchProfileSettings = Partial<
     | 'agentPermissionDefault'
     | 'agentPermissionOverrides'
     | 'terminalWindowsShell'
+    | 'intranet'
   >
 >
 
@@ -252,12 +254,16 @@ export function resolveTuiAgentLaunchEnv(
     if (!own) {
       entries.forEach(([name, value]) => visitBaseEntry?.(name, value))
     }
-    return Object.fromEntries(entries)
+    return intranetAgentEnvironment(agent, settings?.intranet, Object.fromEntries(entries))
   }
   const added = Object.entries(
     agentPermissionEnv(agent, resolveAgentPermission(agent, settings).choice)
   ).filter(([name]) => !own?.some(([key]) => permissionEnvNameMatches(key, name, platform)))
-  return Object.fromEntries(added.length ? [...added, ...(own ?? [])] : (own ?? []))
+  return intranetAgentEnvironment(
+    agent,
+    settings?.intranet,
+    Object.fromEntries(added.length ? [...added, ...(own ?? [])] : (own ?? []))
+  )
 }
 
 /** Publish composed args/env for older clients that infer permission from text; explicit keys prevent fallback to their built-in defaults. */

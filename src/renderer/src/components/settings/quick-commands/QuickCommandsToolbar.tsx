@@ -92,7 +92,7 @@ export function QuickCommandsToolbar({
           <SelectContent>
             {hostOptions.map((host) => (
               <SelectItem key={host.id} value={host.id}>
-                {translateHostDisplayLabel(host)}
+                {translateHostDisplayLabel(host, t)}
               </SelectItem>
             ))}
           </SelectContent>

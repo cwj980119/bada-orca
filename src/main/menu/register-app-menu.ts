@@ -1,4 +1,5 @@
 import { BrowserWindow, Menu, app } from 'electron'
+
 import { formatKeybindingList } from '../../shared/keybindings/formatting'
 import { getEffectiveKeybindingsForAction } from '../../shared/keybindings/effective'
 import type { KeybindingActionId, KeybindingOverrides } from '../../shared/keybindings/types'
@@ -9,7 +10,6 @@ import { createAppMenuQuitItems, type AppMenuQuitHandlers } from './app-menu-qui
 import { createAppMenuReloadAndDevToolsItems } from './app-menu-reload-devtools-items'
 import { labeledAppMenuRole } from './labeled-app-menu-role'
 import { createAppWindowMenu } from './app-menu-window'
-
 export type AppearanceMenuState = {
   showTasksButton: boolean
   showAutomationsButton: boolean
@@ -17,13 +17,10 @@ export type AppearanceMenuState = {
   showTitlebarAppName: boolean
   statusBarVisible: boolean
 }
-
 export type AppearanceMenuKey = keyof AppearanceMenuState
-
 export function getNextDefaultOnAppearanceSettingValue(current: boolean | undefined): boolean {
   return !(current !== false)
 }
-
 type RegisterAppMenuOptions = AppMenuQuitHandlers & {
   onOpenSettings: () => void
   onOpenSetupGuide: (window?: Electron.BaseWindow | null) => void
@@ -43,7 +40,6 @@ type RegisterAppMenuOptions = AppMenuQuitHandlers & {
   // app.name stays stable for Keychain; menus use the per-branch development label.
   appMenuLabel?: string
 }
-
 function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
   const {
     onOpenSettings,
@@ -61,7 +57,6 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
     getAppearanceState,
     getKeybindings
   } = options
-
   const isMac = process.platform === 'darwin'
   const appearance = getAppearanceState()
   const shortcutLabel = (actionId: KeybindingActionId): string => {
@@ -72,7 +67,6 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
     )
     return formatKeybindingList(bindings, process.platform)
   }
-
   // Share modifier-click release-channel routing across platform-specific update menu locations.
   const checkForUpdatesClick: Electron.MenuItemConstructorOptions['click'] = (
     _menuItem,
@@ -90,12 +84,11 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
       ...(localBuild ? { localBuild: true } : {})
     })
   }
-
   const checkForUpdatesItem: Electron.MenuItemConstructorOptions = {
+    visible: false,
     label: translateMain('menu.checkForUpdates', 'Check for Updates...'),
     click: checkForUpdatesClick
   }
-
   const settingsBindings = getEffectiveKeybindingsForAction(
     'app.settings',
     process.platform,
@@ -108,22 +101,21 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
     label: `${translateMain('menu.settings', 'Settings')}${settingsShortcut}`,
     click: () => onOpenSettings()
   }
-
   const featureTourItem: Electron.MenuItemConstructorOptions = {
+    visible: false,
     label: translateMain('menu.exploreOrca', 'Explore Orca'),
     click: (_menuItem, window) => onOpenFeatureTour(window)
   }
-
   const setupGuideItem: Electron.MenuItemConstructorOptions = {
+    visible: false,
     label: translateMain('menu.gettingStarted', 'Getting Started with Orca'),
     click: (_menuItem, window) => onOpenSetupGuide(window)
   }
-
   const crashReportItem: Electron.MenuItemConstructorOptions = {
+    visible: false,
     label: translateMain('menu.reportCrash', 'Report Crash...'),
     click: (_menuItem, window) => onOpenCrashReport(window)
   }
-
   const macAppMenu: Electron.MenuItemConstructorOptions = {
     label: options.appMenuLabel ?? app.name,
     submenu: [
@@ -140,12 +132,10 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
       ...createAppMenuQuitItems(options, options.appMenuLabel ?? app.name)
     ]
   }
-
   const fileMenu: Electron.MenuItemConstructorOptions = {
     label: translateMain('menu.file', 'File'),
     submenu: [settingsItem, { type: 'separator' }, ...createAppMenuQuitItems(options)]
   }
-
   // Keep menu hints while non-macOS Ctrl+Z/Ctrl+Y reach focused terminal or DOM controls.
   const undoRedoOptions: Electron.MenuItemConstructorOptions = isMac
     ? {}
@@ -177,7 +167,6 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
             focusedWindow.webContents.send('ui:appMenuPaste')
             return
           }
-
           // Native macOS panels leave no focused BrowserWindow; preserve first-responder Cmd+V.
           if (isMac) {
             Menu.sendActionToFirstResponder('paste:')
@@ -191,7 +180,6 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
       })
     ]
   }
-
   // Electron menus are not reactive; rebuild after appearance settings change.
   const appearanceSubmenu: Electron.MenuItemConstructorOptions = {
     label: translateMain('menu.appearance', 'Appearance'),
@@ -214,6 +202,7 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
       { type: 'separator' },
       {
         label: translateMain('menu.showTasksButton', 'Show Tasks Button'),
+        visible: false,
         type: 'checkbox',
         checked: appearance.showTasksButton,
         click: () => onToggleAppearance('showTasksButton')
@@ -226,6 +215,7 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
       },
       {
         label: translateMain('menu.showMobileButton', 'Show Orca Mobile Button'),
+        visible: false,
         type: 'checkbox',
         checked: appearance.showMobileButton,
         click: () => onToggleAppearance('showMobileButton')
@@ -238,7 +228,6 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
       }
     ]
   }
-
   const viewMenu: Electron.MenuItemConstructorOptions = {
     label: translateMain('menu.view', 'View'),
     submenu: [
@@ -271,9 +260,7 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
       appearanceSubmenu
     ]
   }
-
   const windowMenu = createAppWindowMenu(translateMain('menu.window', 'Window'), isMac)
-
   const helpMenu: Electron.MenuItemConstructorOptions = {
     label: translateMain('menu.help', 'Help'),
     submenu: [
@@ -290,7 +277,6 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
           ] satisfies Electron.MenuItemConstructorOptions[]))
     ]
   }
-
   const template: Electron.MenuItemConstructorOptions[] = [
     ...(isMac ? [macAppMenu] : []),
     ...(isMac ? [] : [fileMenu]),
@@ -299,17 +285,13 @@ function buildAndApplyMenu(options: RegisterAppMenuOptions): void {
     windowMenu,
     helpMenu
   ]
-
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
 }
-
 let lastRegisterOptions: RegisterAppMenuOptions | null = null
-
 export function registerAppMenu(options: RegisterAppMenuOptions): void {
   lastRegisterOptions = options
   buildAndApplyMenu(options)
 }
-
 /** Rebuild from the latest options because Electron does not reactively update checked state. */
 export function rebuildAppMenu(): void {
   if (lastRegisterOptions) {

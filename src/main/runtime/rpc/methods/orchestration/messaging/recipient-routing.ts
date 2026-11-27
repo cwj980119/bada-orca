@@ -1,3 +1,5 @@
+import { refusedRecipient } from './recipient-refusal'
+import { isExternalAgentMailbox } from '../../../../orchestration/external-clients/external-agent-registry'
 import { selectBareRecipientOwner, runMismatch } from './recipient-owner-selection'
 import type { LegacyAdoptedMailboxOwner } from '../../../../orchestration/db/runs/run-lookup'
 import type { OrchestrationDb } from '../../../../orchestration/db/orchestration-db'
@@ -245,11 +247,14 @@ export function resolveBareOrchestrationRecipient(params: {
   terminalRecipient?: TerminalAgentRecipient
 }): BareRecipientResolution {
   const { runtime, db } = params
+  if (isExternalAgentMailbox(runtime, params.handle)) {
+    return { ok: true, to: params.handle, runId: params.senderRunId }
+  }
   const sessionStore = readAgentSessionRecordStore()
   const terminal = params.terminalRecipient ?? null
   const session = readSessionRecipient(params.handle, sessionStore, terminal)
   if (session && 'code' in session) {
-    return refused(params.handle, session)
+    return refusedRecipient(params.handle, session)
   }
   const party = resolveOrchestrationParty(session?.address ?? params.handle, db)
   const handle = party.address
@@ -273,7 +278,7 @@ export function resolveBareOrchestrationRecipient(params: {
       if (session) {
         const refusal = refuseUndeliverableSessionRecipient(session, sessionStore, db, terminal)
         return refusal
-          ? refused(params.handle, refusal)
+          ? refusedRecipient(params.handle, refusal)
           : { ok: true, to: handle, runId: params.senderRunId }
       }
 
@@ -309,13 +314,4 @@ export function resolveBareOrchestrationRecipient(params: {
       ? resolveRunBoundDispatchRecipient(runtime, db, worked[0].id, params.explicitRunId)
       : undefined
   return runBound ? { ok: true, ...runBound } : resolution
-}
-
-function refused(recipient: string, refusal: SessionRecipientRefusal): BareRecipientResolution {
-  return {
-    ok: false,
-    code: refusal.code,
-    message: refusal.message,
-    warning: { code: 'recipient_unreachable', recipient, message: refusal.message }
-  }
 }

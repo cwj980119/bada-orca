@@ -11,7 +11,7 @@ export function WorkspaceCleanupActivitySection({
   hostReport: WorkspaceCleanupHostReport
 }): React.JSX.Element {
   const t = useTranslate()
-  const search = getWorkspaceCleanupSettingsSearchParts()
+  const search = getWorkspaceCleanupSettingsSearchParts(t)
   const report = hostReport.state === 'ready' ? hostReport.report : null
   const note =
     hostReport.state === 'error'

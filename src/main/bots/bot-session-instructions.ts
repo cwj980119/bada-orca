@@ -1,6 +1,8 @@
 // A bot session's launch instructions, recorded in its turn context as what its agent was given.
 import type { AgentSessionRecord } from '../../shared/agent-session/lifecycle/agent-session-record'
 import type { Bot } from '../../shared/bot-types'
+import { intranetBotModel } from '../../shared/intranet/intranet-bot-model'
+import { botOfHomeWorkspace } from '../../shared/bots/bot-homes'
 import { botRulesBlock, botSessionPreamble } from './bot-preamble'
 import { type BotHomeFilesystem, localBotHomeFilesystem } from './bot-home'
 import type { BotTurnContext } from './bot-turn-context'
@@ -27,24 +29,51 @@ function rulesDelivered(record: BotSessionLaunch): boolean {
 
 type BotSessionLaunch = Pick<
   AgentSessionRecord,
-  'sessionId' | 'provider' | 'instructionsKey' | 'forkedFrom'
+  'sessionId' | 'provider' | 'instructionsKey' | 'forkedFrom' | 'options'
 > & {
   location: Pick<AgentSessionRecord['location'], 'workspaceId'>
   /** Empty until the provider has a conversation to resume. */
   providerHandleChain: readonly unknown[]
 }
 
+export function botSessionInstructionResolver(
+  context: Parameters<typeof botSessionInstructions>[0],
+  bots: () => Parameters<typeof botSessionInstructions>[1],
+  store: () => { getSettings?: () => { intranet?: unknown } }
+) {
+  return (record: BotSessionLaunch, directory: string, linked: string | null = null) =>
+    botSessionInstructions(
+      context,
+      bots(),
+      record,
+      directory,
+      linked,
+      undefined,
+      store().getSettings?.()?.intranet
+    )
+}
+
 /** A bot session's preamble, read from the folder it runs in, recorded as what its agent has. */
 export async function botSessionInstructions(
   context: Pick<BotTurnContext, 'launched' | 'linkedSkillsLaunched'>,
   bots: readonly (Pick<Bot, 'id' | 'name' | 'agent' | 'folderWorkspaceId'> &
-    Partial<Pick<Bot, 'skillProjects'>>)[],
+    Partial<Pick<Bot, 'skillProjects' | 'launch'>>)[],
   record: BotSessionLaunch,
   launchDirectory: string,
   /** How to use its linked projects' skills; a resumed agent gets it on its next turn. */
   linkedSkills: string | null = null,
-  fs: Pick<BotHomeFilesystem, 'readText'> = localBotHomeFilesystem
+  fs: Pick<BotHomeFilesystem, 'readText'> = localBotHomeFilesystem,
+  intranet?: unknown
 ): Promise<string | null> {
+  const owner = botOfHomeWorkspace(bots, record.location.workspaceId)
+  if (owner) {
+    const configured = intranetBotModel(record.provider, record.options?.model, intranet)
+    if (!record.options?.model && configured) {
+      throw new Error(
+        '이 대화에는 사내 모델이 지정되어 있지 않습니다. Bot 설정에서 모델을 선택하고 새 홈 채팅을 시작해 주세요.'
+      )
+    }
+  }
   let neverLinked = false
   const preamble = await botSessionPreamble(
     bots,

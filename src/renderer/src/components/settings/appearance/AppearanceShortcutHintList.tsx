@@ -10,9 +10,10 @@ export function ShortcutHintList({
 }: {
   combos: ShortcutKeyComboDetails[]
 }): React.JSX.Element {
+  const t = useTranslate()
   useTranslate()
   if (combos.length === 0) {
-    return <span className="text-xs text-muted-foreground">{translateUnassignedLabel()}</span>
+    return <span className="text-xs text-muted-foreground">{translateUnassignedLabel(t)}</span>
   }
   const primaryCombo = combos[0]
 

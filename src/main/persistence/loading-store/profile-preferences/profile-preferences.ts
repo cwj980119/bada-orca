@@ -1,4 +1,5 @@
 import { normalizeFeatureTipIds } from '../../../../shared/feature-education/feature-tips'
+import { enforceIntranetSettings } from '../../../../shared/intranet/enforce-intranet-settings'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import { retireAtRestCommandSettings } from '../../../native-chat/agent-session-wire/options/at-rest-command-context'
 import { createAgentModelCatalogSettingsExpiry } from '../../../native-chat/agent-model-catalog/agent-model-catalog-account-expiry'
@@ -65,7 +66,7 @@ export class ProfilePreferences {
   }
 
   getSettings(): GlobalSettings {
-    return this[profilePreferencesContext].runtime.state.settings
+    return enforceIntranetSettings(this[profilePreferencesContext].runtime.state.settings)
   }
 
   onSettingsChanged(

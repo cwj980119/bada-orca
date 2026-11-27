@@ -1,11 +1,9 @@
-import { BookOpen, Download, RefreshCw } from 'lucide-react'
+import { BookOpen, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import { SKILLS_PAGE_COLUMN } from './skills-page-column'
-
 const SKELETON_ROWS = [0, 1, 2, 3, 4, 5, 6, 7]
-
 export function SkillsListSkeleton(): React.JSX.Element {
   const t = useTranslate()
   return (
@@ -25,7 +23,6 @@ export function SkillsListSkeleton(): React.JSX.Element {
     </div>
   )
 }
-
 export function SkillsNoMatchesState({
   onClearFilters
 }: {
@@ -49,10 +46,8 @@ export function SkillsNoMatchesState({
     </div>
   )
 }
-
 export function SkillsEmptyState({
-  onRefresh,
-  onInstallFromLink
+  onRefresh
 }: {
   onRefresh: () => void
   onInstallFromLink: () => void
@@ -73,10 +68,7 @@ export function SkillsEmptyState({
         </p>
       </div>
       <div className="flex items-center gap-2">
-        <Button variant="outline" size="sm" onClick={onInstallFromLink}>
-          <Download className="size-4" />
-          {t('auto.components.skills.SkillsPage.aee7b99cc6', 'Install from link')}
-        </Button>
+        {null}
         <Button variant="ghost" size="sm" onClick={onRefresh}>
           <RefreshCw className="size-4" />
           {t('auto.components.skills.SkillsPage.cb142070b4', 'Refresh')}
@@ -85,7 +77,6 @@ export function SkillsEmptyState({
     </div>
   )
 }
-
 export function SkillsScanErrorBand({
   detail,
   disabled,
@@ -120,7 +111,6 @@ export function SkillsScanErrorBand({
     </div>
   )
 }
-
 /** One page-level sentence instead of the same reason repeated on every row. */
 export function SkillsRemoteShareNotice({ hostLabel }: { hostLabel: string }): React.JSX.Element {
   const t = useTranslate()

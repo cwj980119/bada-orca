@@ -1,5 +1,4 @@
 import {
-  OFFICIAL_MARKETPLACE_GIT_SOURCE,
   isOfficialMarketplaceGitSource,
   isMarketplaceListingSupported,
   pluginMarketplaceGitSourceSchema,
@@ -229,22 +228,9 @@ export class PluginMarketplaceService {
   }
 
   private async performOfficialSeed(): Promise<PluginMarketplaceSourceState> {
-    const sources = await this.store.listSources()
-    const existing = sources.find((source) => isOfficialMarketplaceGitSource(source.source.url))
-    const source =
-      existing ?? (await this.store.addSource(OFFICIAL_MARKETPLACE_GIT_SOURCE, Date.now()))
-    const snapshot = await this.store.readSnapshot(source.id).catch(() => null)
-    if (snapshot) {
-      return this.stateFromSnapshot(source, snapshot, false)
-    }
-    try {
-      return await this.performRefresh(source.id)
-    } catch (error) {
-      // Keep official source configuration offline so later refreshes need no user-supplied URL.
-      const message = pluginMarketplaceErrorMessage(error)
-      this.sourceErrors.set(source.id, message)
-      return this.stateFromSnapshot(source, null, true, message)
-    }
+    throw new Error(
+      'Add an internal catalog explicitly. This edition has no public default catalog.'
+    )
   }
 
   private async waitForOfficialSeed(): Promise<void> {

@@ -3,27 +3,24 @@ import type {
   JiraProject,
   JiraSiteSelection
 } from '../../../../shared/jira/jira-types'
+
 import type { RuntimeClientTarget } from '../../../../shared/remote-runtime/host-catalog/runtime-client-target'
 import { callRuntimeRpc } from '../rpc/calls/runtime-rpc-call'
-import { parseJiraConnectionStatus } from './runtime-jira-connection-status'
 
 export async function jiraStatusForTarget(
-  target: RuntimeClientTarget
+  _target: RuntimeClientTarget
 ): Promise<JiraConnectionStatus> {
-  return parseJiraConnectionStatus(
-    target.kind === 'environment'
-      ? await callRuntimeRpc<unknown>(target, 'jira.status', undefined, { timeoutMs: 15_000 })
-      : await window.api.jira.status()
-  )
+  {
+    return { connected: false, viewer: null, sites: [] }
+  }
 }
-
 export async function jiraListProjectsForTarget(
   target: RuntimeClientTarget,
   siteId?: JiraSiteSelection | null
 ): Promise<JiraProject[]> {
   return target.kind === 'environment'
     ? callRuntimeRpc<JiraProject[]>(target, 'jira.listProjects', siteId ? { siteId } : undefined, {
-        timeoutMs: 30_000
+        timeoutMs: 30000
       })
     : window.api.jira.listProjects(siteId ? { siteId } : undefined)
 }

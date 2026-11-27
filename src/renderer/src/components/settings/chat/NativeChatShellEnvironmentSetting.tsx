@@ -132,7 +132,7 @@ export function NativeChatShellEnvironmentSetting({
   const t = useTranslate()
   const inheritAll = settings.nativeChatInheritShellEnvironment !== false
   const savedNames = settings.nativeChatShellEnvironmentVariables ?? []
-  const entry = getChatBehaviorEntriesByKey().shellEnvironment
+  const entry = getChatBehaviorEntriesByKey(t).shellEnvironment
 
   return (
     <div className="space-y-3 pb-3">

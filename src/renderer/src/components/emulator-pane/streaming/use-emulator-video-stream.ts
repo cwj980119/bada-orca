@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useTranslate } from '@/i18n/use-translate'
 import { createNonSecureContextUuid as createBrowserUuid } from '../../../../../shared/identifiers/non-secure-context-uuid'
 
 type VideoFrameMessage = {
@@ -49,6 +50,7 @@ export function useEmulatorVideoStream(
   onSize?: (size: StreamSize) => void,
   format: EmulatorVideoFormat = 'annex-b'
 ): { canvasRef: React.RefObject<HTMLCanvasElement | null>; error: string | null } {
+  const t = useTranslate()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   // Key errors to their stream so a dead stream's error never reaches its replacement's first render.
   const streamIdentity = `${deviceId}:${streamKey}:${enabled}`
@@ -124,7 +126,7 @@ export function useEmulatorVideoStream(
     const armFirstFrameTimeout = (): void => {
       clearFirstFrameTimeout()
       firstFrameTimeout = setTimeout(() => {
-        fatal('Video stream did not deliver a frame.')
+        fatal(t('emulator.video.noFrame', 'Video stream did not deliver a frame.'))
       }, 10_000)
     }
     armFirstFrameTimeout()
@@ -147,7 +149,11 @@ export function useEmulatorVideoStream(
         })
         .catch((err: unknown) => {
           if (streamId === id) {
-            fatal(err instanceof Error ? err.message : 'Failed to start the video stream.')
+            fatal(
+              err instanceof Error
+                ? err.message
+                : t('emulator.video.startFailed', 'Failed to start the video stream.')
+            )
           }
         })
     }
@@ -158,7 +164,7 @@ export function useEmulatorVideoStream(
       resyncTimes = resyncTimes.filter((at) => now - at < AVCC_RESYNC_WINDOW_MS)
       resyncTimes.push(now)
       if (resyncTimes.length > AVCC_MAX_RESYNCS) {
-        fatal('Video decoding cannot keep up.')
+        fatal(t('emulator.video.tooSlow', 'Video decoding cannot keep up.'))
         return
       }
       stopStream()
@@ -225,7 +231,11 @@ export function useEmulatorVideoStream(
             optimizeForLatency: true
           })
         } catch (err) {
-          fatal(err instanceof Error ? err.message : 'Failed to configure the H.264 decoder.')
+          fatal(
+            err instanceof Error
+              ? err.message
+              : t('emulator.video.configureFailed', 'Failed to configure the H.264 decoder.')
+          )
           return
         }
         configured = true
@@ -241,7 +251,11 @@ export function useEmulatorVideoStream(
           try {
             decoder.configure({ codec: H264_CODEC, optimizeForLatency: true })
           } catch (err) {
-            fatal(err instanceof Error ? err.message : 'Failed to configure the H.264 decoder.')
+            fatal(
+              err instanceof Error
+                ? err.message
+                : t('emulator.video.configureFailed', 'Failed to configure the H.264 decoder.')
+            )
             return
           }
           configured = true
@@ -284,7 +298,11 @@ export function useEmulatorVideoStream(
           })
         )
       } catch (err) {
-        fatal(err instanceof Error ? err.message : 'Failed to decode a video frame.')
+        fatal(
+          err instanceof Error
+            ? err.message
+            : t('emulator.video.decodeFailed', 'Failed to decode a video frame.')
+        )
       }
     })
 
@@ -293,12 +311,15 @@ export function useEmulatorVideoStream(
     return () => {
       cleanup()
     }
-  }, [deviceId, streamKey, enabled, format])
+  }, [deviceId, streamKey, enabled, format, t])
 
   if (enabled && deviceId && !hasWebCodecs()) {
     return {
       canvasRef,
-      error: 'This build does not support WebCodecs H.264 decoding.'
+      error: t(
+        'emulator.video.unsupported',
+        'This build does not support WebCodecs H.264 decoding.'
+      )
     }
   }
   return { canvasRef, error: failure?.identity === streamIdentity ? failure.message : null }

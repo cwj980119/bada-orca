@@ -11,7 +11,7 @@ import {
   SelectValue
 } from '@/components/ui/select'
 import { translate } from '@/i18n/i18n'
-import { useTranslate } from '@/i18n/use-translate'
+import { useTranslate, useIntlLocale, type Translate } from '@/i18n/use-translate'
 import type { Bot } from '../../../../../shared/bot-types'
 import { lookAroundSupported } from '../../../../../shared/bots/bot-look-around'
 import {
@@ -30,10 +30,10 @@ function isEvery(value: string): value is TidyUpEvery {
   return TIDY_UP_EVERY_CHOICES.some((choice) => choice === value)
 }
 
-const everyLabel = (every: TidyUpEvery): string =>
+const everyLabel = (every: TidyUpEvery, t: Translate = translate): string =>
   every === 'night'
-    ? translate('settings.bots.tidyUp.everyNight', 'Each night after 3 AM')
-    : translate('settings.bots.tidyUp.everyWeek', 'Once a week, after 3 AM')
+    ? t('settings.bots.tidyUp.everyNight', 'Each night after 3 AM')
+    : t('settings.bots.tidyUp.everyWeek', 'Once a week, after 3 AM')
 
 /** Settings › Bots › Memory upkeep: the nightly Tidy-up, its last run, and Tidy now. */
 export function BotTidyUpSection({
@@ -43,6 +43,7 @@ export function BotTidyUpSection({
   bot: Bot
   update: (updates: BotUpdateParams['updates']) => Promise<Bot | null>
 }): React.JSX.Element | null {
+  const intlLocale = useIntlLocale()
   const t = useTranslate()
   const setting = botTidyUp(bot)
   const { view, tidyNow, undo } = useBotTidyUp(bot)
@@ -59,7 +60,7 @@ export function BotTidyUpSection({
     <section className="space-y-4">
       <SettingsSubsectionHeader
         title={t('settings.bots.tidyUp.title', 'Memory upkeep')}
-        description={tidyUpLine(setting, last?.at)}
+        description={tidyUpLine(setting, last?.at, undefined, t, intlLocale)}
         action={
           <Switch
             checked={setting.on}
@@ -89,7 +90,7 @@ export function BotTidyUpSection({
             description={t(
               'settings.bots.tidyUp.everyDescriptionAwake',
               'If this computer is asleep then, it runs once it is awake. Only after nights with new chats. Each tidy-up uses your {{agent}} plan, like a short chat.',
-              { agent: botAgentLabel(bot.agent) }
+              { agent: botAgentLabel(bot.agent, t) }
             )}
             control={
               <Select
@@ -110,7 +111,7 @@ export function BotTidyUpSection({
                 <SelectContent>
                   {TIDY_UP_EVERY_CHOICES.map((choice) => (
                     <SelectItem key={choice} value={choice}>
-                      {everyLabel(choice)}
+                      {everyLabel(choice, t)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -123,7 +124,7 @@ export function BotTidyUpSection({
               <>
                 {last ? (
                   <>
-                    {tidyUpRunMeta(last, false)}
+                    {tidyUpRunMeta(last, false, t, intlLocale)}
                     {' · '}
                     {t('settings.bots.tidyUp.changes', '{{count}} changes', {
                       count: tidyUpChangeCount(last)

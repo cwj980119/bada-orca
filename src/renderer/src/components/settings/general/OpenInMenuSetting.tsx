@@ -311,7 +311,7 @@ export function OpenInMenuEditor({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-64">
-            {getOpenInAppPresets().map((preset) => {
+            {getOpenInAppPresets(t).map((preset) => {
               const isAdded = isOpenInAppPresetAdded(draft, preset)
               return (
                 <DropdownMenuItem

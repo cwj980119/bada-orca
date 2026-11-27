@@ -1,5 +1,8 @@
 // Every listed host's bots, read from its runtime; the catalog-change bridge refreshes the host that changed.
 import { useContext, useMemo, useSyncExternalStore } from 'react'
+import { toast } from 'sonner'
+import { translate } from '@/i18n/i18n'
+import { showBotChatOpenError } from '@/components/bots/bot-chat-open-error'
 import type { Bot } from '../../../shared/bot-types'
 import type { BotMemoryHistoryView } from '../../../shared/bots/bot-memory-history'
 import type { BotListWait } from '../../../shared/bots/bot-list-waits'
@@ -334,14 +337,22 @@ export function openBotHome(bot: Bot): boolean {
 export async function openBotHomeTab(bot: Bot, options?: { draft?: string }): Promise<boolean> {
   // Home exists before the page opens, so the page lands on it rather than on a new terminal.
   const chatSessionId = await openBotChat(bot).catch((error: unknown) => {
-    console.error('Failed to open the bot chat:', error)
+    showBotChatOpenError(bot, error)
     return null
   })
+  if (!chatSessionId) {
+    return false
+  }
   // The home must be in the catalog before it can open.
   await useAppStore
     .getState()
     .fetchFolderWorkspaces({ runtimeEnvironmentId: runtimeTargetEnvironmentId(botTarget(bot)) })
   if (!openBotHome(bot)) {
+    toast.error(
+      translate('bots.new.openFailed', '{{name}} was created but could not open yet.', {
+        name: bot.name
+      })
+    )
     return false
   }
   if (chatSessionId) {

@@ -1,7 +1,5 @@
 import React, { useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { LayoutTemplate } from 'lucide-react'
-import { useAppStore } from '@/store'
 import {
   Dialog,
   DialogContent,
@@ -28,6 +26,8 @@ import {
   type ExecutionHostId
 } from '../../../../shared/execution-host/execution-host'
 import { useBotAgentSetup } from './use-bot-agent-setup'
+import { BotCliDiscoveryNotice } from './BotCliDiscoveryNotice'
+import { BotComputerPicker } from './BotComputerPicker'
 import { proposalCreateParams, type BotProposal } from '../../../../shared/bots/bot-proposal'
 import { BOTS_TEMPLATES_RUNTIME_CAPABILITY } from '../../../../shared/bot-runtime-capabilities'
 import { useBotHostHas } from '@/lib/bot-host-status'
@@ -38,7 +38,6 @@ import { NewBotProposalFields, type NewBotProposalDraft } from './NewBotProposal
 import { NewBotPurposeField } from './NewBotPurposeField'
 import { BotCreateButton } from './BotCreateButton'
 import { BARE_HEADING_CLASS, keyboardNavMarkerHandlers } from './new-bot-bare-fields'
-import { openBotTemplates } from './templates/bot-templates-open'
 
 type NewBotDraft = NewBotProposalDraft & { purpose: string }
 
@@ -130,7 +129,6 @@ export function NewBotDialog({
   const createdBot = useRef(false)
   const picture = useNewBotPicture(proposal?.mascot)
   // From Bot templates itself (Blank bot), the row would only lead back to it.
-  const fromTemplates = useAppStore((state) => state.activeModal === 'bot-templates')
   const trimmedName = name.trim()
   // From a template: what it comes with, its skills kept unless unticked; an older host takes the seed only.
   const template = botTemplate(proposal?.templateId)
@@ -161,7 +159,7 @@ export function NewBotDialog({
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault()
     // No name is fine: the runtime names it "New bot", numbered past ones already there.
-    if (creating || blocked) {
+    if (creating || blocked || !agentSetup.setup || !choices.includes(agentSetup.setup.agent)) {
       return
     }
     setCreating(true)
@@ -202,8 +200,6 @@ export function NewBotDialog({
       }
     })
   }
-
-  const showTemplateLink = !proposal && !fromTemplates && !name && !draft.purpose
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -292,14 +288,23 @@ export function NewBotDialog({
                 onChange={(purpose) => setDraft({ ...draft, purpose })}
               />
             </div>
-            <BotRunsOnPicker
-              variant="caption"
-              hostChoice={hostChoice}
-              setup={agentSetup.setup}
-              model={menu.model}
+            {agentSetup.setup ? (
+              <BotRunsOnPicker
+                variant="caption"
+                hostChoice={hostChoice}
+                setup={agentSetup.setup}
+                model={menu.model}
+                choices={choices}
+                onSetupChange={agentSetup.setSetup}
+                name={name}
+              />
+            ) : (
+              <BotComputerPicker hostChoice={hostChoice} />
+            )}
+            <BotCliDiscoveryNotice
+              inventory={menu.inventory}
               choices={choices}
-              onSetupChange={agentSetup.setSetup}
-              name={name}
+              onNavigate={() => handleOpenChange(false)}
             />
             {proposal ? (
               <div className="border-t border-border pt-4">
@@ -330,19 +335,6 @@ export function NewBotDialog({
           </div>
           <div className="flex shrink-0 items-center gap-3 pt-1">
             {/* It closes this dialog, so it shows only before anything is typed. */}
-            {showTemplateLink ? (
-              <button
-                type="button"
-                onClick={() => {
-                  close()
-                  openBotTemplates()
-                }}
-                className="flex items-center gap-1.5 rounded-sm text-xs text-muted-foreground outline-none hover:text-foreground focus-visible:ring-[3px] focus-visible:ring-ring/50"
-              >
-                <LayoutTemplate className="size-3.5" aria-hidden />
-                {t('bots.new.fromTemplate', 'Start from a template')}
-              </button>
-            ) : null}
             <BotCreateButton
               type="submit"
               className="ml-auto"

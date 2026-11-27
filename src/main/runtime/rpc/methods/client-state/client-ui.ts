@@ -12,6 +12,7 @@ import {
 import type { PersistedUIState } from '../../../../../shared/orca-profiles/persisted-ui-state-types'
 import { isWorkspaceHostScope } from '../../../../../shared/orcad-migration/orcad-migration-client-state-value-validation'
 import { defineMethod, type RpcContext } from '../../core'
+import { assertIntranetSsoSettingsAccess } from '../../../../intranet-sso/intranet-sso-settings-access'
 import { keepSessionPicksOnBot } from '../../../../bots/bot-session-option-picks'
 import { isHostOwnPhone } from '../../callers/host-own-phone'
 import {
@@ -102,9 +103,10 @@ export const CLIENT_UI_METHODS = [
     name: 'settings.update',
     permission: 'settings-write',
     params: SettingsUpdate,
-    handler: async (params, { runtime }) => ({
-      settings: await runtime.updateClientSettings(params)
-    })
+    handler: async (params, context) => {
+      assertIntranetSsoSettingsAccess(context, params.intranet)
+      return { settings: await context.runtime.updateClientSettings(params) }
+    }
   }),
   defineMethod({
     name: 'settings.getTerminalQuickCommands',

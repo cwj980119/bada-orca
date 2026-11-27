@@ -1,7 +1,7 @@
 // ACP has no standard channel for standing instructions; each agent takes them its own way.
 
 import { randomUUID } from 'node:crypto'
-import { mkdir, rename, rm, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, readdir, rename, rm, rmdir, unlink, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { nativeChatScratchFolderName } from '../../native-chat/conversation-files/native-chat-scratch-folder'
@@ -9,6 +9,11 @@ import { withOpenCodeInstructionsFile } from '../../opencode/opencode-inline-con
 import type { AcpLaunchSpec } from './acp-launch-contract'
 import type { InitializeResponse } from '../generated/acp-protocol.generated'
 import { acpAgentName } from '../session/acp-structured-agent-definitions'
+import {
+  openCodeSourceConfigDirectory,
+  openCodeTakesConfigDirInstructions,
+  writeOpenCodeInstructionsConfigDir
+} from '../../opencode/opencode-instructions-config-dir'
 
 /** What a launch adds so the agent's own system prompt carries the instructions. */
 export type AcpInstructionsLaunch = {
@@ -29,6 +34,8 @@ export type AcpInstructionsDelivery = (input: {
   file: () => Promise<string>
   /** What the child will see, inherited values included. */
   env: Readonly<Record<string, string>>
+  emptyFolder?: () => Promise<string>
+  version?: string | null
 }) => Promise<AcpInstructionsLaunch | null>
 
 // Grok keeps them with the session, so a reopened conversation keeps the preamble it began with.
@@ -53,7 +60,21 @@ export const deliverAntigravityInstructions: AcpInstructionsDelivery = async ({ 
 })
 
 /** Appended to the user's own inline instructions, never replacing them. */
-export const deliverOpenCodeInstructions: AcpInstructionsDelivery = async ({ file, env }) => {
+export const deliverOpenCodeInstructions: AcpInstructionsDelivery = async ({
+  text,
+  file,
+  env,
+  emptyFolder,
+  version
+}): Promise<AcpInstructionsLaunch | null> => {
+  if (openCodeTakesConfigDirInstructions(version ?? null)) {
+    if (!emptyFolder) {
+      return null
+    }
+    const configDir = await emptyFolder()
+    await writeOpenCodeInstructionsConfigDir(configDir, openCodeSourceConfigDirectory(env), text)
+    return { env: { OPENCODE_CONFIG_DIR: configDir } }
+  }
   const content = withOpenCodeInstructionsFile(env.OPENCODE_CONFIG_CONTENT, await file())
   return content === null ? null : { env: { OPENCODE_CONFIG_CONTENT: content } }
 }
@@ -90,10 +111,44 @@ export async function writeAcpInstructionsFile(
 
 /** Null for a session without instructions; throws when the agent cannot take them, so the session
  *  never starts without them. */
+async function removeInstructionFolder(path: string): Promise<void> {
+  const info = await lstat(path).catch(() => null)
+  if (!info) {
+    return
+  }
+  if (info.isSymbolicLink() || !info.isDirectory()) {
+    await unlink(path)
+    return
+  }
+  for (const entry of await readdir(path)) {
+    await removeInstructionFolder(join(path, entry))
+  }
+  await rmdir(path)
+}
+
+const clearedInstructionFolders = new Map<string, Promise<void>>()
+async function makeInstructionFolder(dataDirectory: string, sessionId: string): Promise<string> {
+  const root = join(dataDirectory, 'acp-instructions-folders')
+  let clearing = clearedInstructionFolders.get(root)
+  if (!clearing) {
+    clearing = removeInstructionFolder(root)
+    clearedInstructionFolders.set(root, clearing)
+  }
+  await clearing
+  const path = join(root, `${nativeChatScratchFolderName(sessionId)}-${randomUUID()}`)
+  await mkdir(path, { recursive: true, mode: 0o700 })
+  return path
+}
+
 export async function acpLaunchInstructions(
   spec: Pick<AcpLaunchSpec, 'agent' | 'instructions'>,
   dataDirectory: string,
-  input: { sessionId: string; text: string | null; env: Readonly<Record<string, string>> }
+  input: {
+    sessionId: string
+    text: string | null
+    env: Readonly<Record<string, string>>
+    version?: string | null
+  }
 ): Promise<AcpInstructionsLaunch | null> {
   const { text } = input
   if (!text) {
@@ -102,7 +157,9 @@ export async function acpLaunchInstructions(
   const delivered = await spec.instructions?.({
     text,
     env: input.env,
-    file: () => writeAcpInstructionsFile(dataDirectory, input.sessionId, text)
+    file: () => writeAcpInstructionsFile(dataDirectory, input.sessionId, text),
+    emptyFolder: () => makeInstructionFolder(dataDirectory, input.sessionId),
+    version: input.version ?? (spec.agent === 'opencode2' ? '2.0.0' : null)
   })
   if (!delivered) {
     throw new Error(

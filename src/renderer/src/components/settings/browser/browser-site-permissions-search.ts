@@ -1,12 +1,11 @@
 import type { SettingsSearchEntry } from '../search/settings-search'
-import { translate } from '@/i18n/i18n'
 import { translateSearchKeyword } from '../search/settings-search-keywords'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 
 export const getBrowserSitePermissionsSearchEntry = createLocalizedCatalog(
-  (): SettingsSearchEntry => ({
-    title: translate('settings.browser.sitePermissions.title', 'Site permissions'),
-    description: translate(
+  (t): SettingsSearchEntry => ({
+    title: t('settings.browser.sitePermissions.title', 'Site permissions'),
+    description: t(
       'settings.browser.sitePermissions.description',
       'Sites ask before using your camera, microphone, location, opening other apps and more. Change what you allowed or blocked for each site.'
     ),

@@ -6,20 +6,19 @@ import { botFirstKickoff } from '../../../../shared/bots/bot-import'
 import { botMadeForWorkspacesKickoff } from '../../../../shared/bots/bot-made-for-workspaces'
 import { runtimeBotChats } from '../../../bots/bot-chat-session'
 import { ownerOnly } from './bots-caller-gates'
-import { createBotFromShare } from '../../../bots/sharing/bot-share-create'
-import { botTemplateCreation, createBotFromTemplate } from '../../../bots/bot-template-create'
-import { botShareCreateDeps } from './bots-share-create-deps'
 import { defineMethod, InvalidArgumentError } from '../core'
+import { intranetBotCreate } from '../../../../shared/intranet/intranet-bot-model'
 
 export const BOT_CREATE_METHOD = defineMethod({
   name: 'bots.create',
   permission: 'workspace',
   params: BotCreate,
   handler: async (
-    { handOff, takingOver, fromOffer, fromShare, fromTemplate, ...params },
+    { handOff, takingOver, fromOffer, fromShare, fromTemplate, ...authored },
     context
   ) => {
     const { runtime } = context
+    const params = intranetBotCreate(authored, runtime.requireStore().getSettings())
     runtime.bots.assertEnabled()
     assertBotAgentRunsOnThisHost(params.agent)
     // A bot proposes new bots (`bot create --offer`); only its owner creates one, in Orca.
@@ -27,22 +26,15 @@ export const BOT_CREATE_METHOD = defineMethod({
       context,
       'A bot can’t create a bot. Propose one with `orca bot create --offer`; your owner creates it from the card.'
     )
+    if (fromShare || fromTemplate) {
+      throw new InvalidArgumentError('공개 Bot 공유·템플릿 설치는 사내 버전에서 지원하지 않습니다.')
+    }
     let bot
-    if (fromShare) {
-      bot = await createBotFromShare(botShareCreateDeps(runtime), { ...params, fromShare })
-    } else if (fromOffer) {
+    if (fromOffer) {
       if (!runtime.bots.list().some((entry) => entry.id === fromOffer.botId)) {
         throw new InvalidArgumentError('The bot that proposed this bot is gone.')
       }
-      // A template offer is still made once per card, its package installed in that same step.
-      const template = fromTemplate
-        ? botTemplateCreation(botShareCreateDeps(runtime), { ...params, fromTemplate })
-        : null
-      const made = await runtime.bots.createFromOffer(
-        { ...(template?.params ?? params), fromOffer },
-        template?.origin,
-        template?.finish
-      )
+      const made = await runtime.bots.createFromOffer({ ...params, fromOffer })
       if (made.existing) {
         // Already created from this card (another window, or Create and Edit at once): that bot,
         // with no second first turn.
@@ -52,8 +44,6 @@ export const BOT_CREATE_METHOD = defineMethod({
         return { bot: made.bot }
       }
       bot = made.bot!
-    } else if (fromTemplate) {
-      bot = await createBotFromTemplate(botShareCreateDeps(runtime), { ...params, fromTemplate })
     } else {
       bot = await runtime.bots.create(params)
     }

@@ -34,7 +34,6 @@ import { useContextualTourFocus } from './use-contextual-tour-focus'
 import { openWorkspaceCreationComposerWithTourHandoff } from './workspace-creation-tour-handoff'
 import { BROWSER_CLIENT_HOSTED_REMOTE_SETTINGS_TARGET_ID } from '@/components/settings/navigation/settings-navigation-types'
 import { useBrowserExtensionsBanner } from './browser-extensions-banner-look'
-import { CHROME_WEB_STORE_HOME_URL } from '../../../../shared/browser/extensions/browser-extension-webstore'
 
 export function ContextualTourOverlay(): JSX.Element | null {
   const t = useTranslate()
@@ -74,7 +73,6 @@ export function ContextualTourOverlay(): JSX.Element | null {
   const openModal = useAppStore((s) => s.openModal)
   const openSettingsTarget = useAppStore((s) => s.openSettingsTarget)
   const openSettingsPage = useAppStore((s) => s.openSettingsPage)
-  const openBrowserProfileTab = useAppStore((s) => s.openBrowserProfileTabInActiveWorkspace)
   const [renderState, setRenderState] = useState<ActiveTourRenderState | null>(null)
   const extensionsBanner = useBrowserExtensionsBanner(activeTourId, renderState)
   const panelRef = useRef<HTMLElement | null>(null)
@@ -377,11 +375,7 @@ export function ContextualTourOverlay(): JSX.Element | null {
         })
         openSettingsPage()
       },
-      openChromeWebStore: () =>
-        openBrowserProfileTab(
-          CHROME_WEB_STORE_HOME_URL,
-          renderState.targetElement.getAttribute('data-browser-profile-id')
-        ),
+      openChromeWebStore: () => Promise.resolve(false),
       reportChromeWebStoreOpenFailure: () =>
         toast.error(
           t('browser.extensions.openWebStoreFailed', "Couldn't open the Chrome Web Store.")

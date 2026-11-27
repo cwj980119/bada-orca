@@ -21,8 +21,8 @@ export function getCodexHistorySharingUnsupported(host: string, t: Translate = t
   )
 }
 
-export function getCodexHistorySharingUpdateFailed(host: string): string {
-  return translate(
+export function getCodexHistorySharingUpdateFailed(host: string, t: Translate = translate): string {
+  return t(
     'settings.agents.codexHistorySharing.updateFailed',
     'Could not update the setting on {{host}}.',
     { host }

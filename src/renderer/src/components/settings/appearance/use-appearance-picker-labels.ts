@@ -1,5 +1,4 @@
 import { getUiLanguageChoiceLabel, UI_LANGUAGE_CHOICES } from '@/i18n/supported-languages'
-import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import { usePluginIconThemes } from '@/store/plugins/appearance/plugin-icon-themes'
 import { usePluginLanguagePacks } from '@/store/plugins/localization/plugin-language-packs'
@@ -18,7 +17,8 @@ export function useIconThemePickerLabels() {
 
 /** Orca's languages, labelled as the language picker lists them, and installed language packs. */
 export function useUiLanguagePickerLabels() {
+  const t = useTranslate()
   const packs = usePluginLanguagePacks()
-  const choices = UI_LANGUAGE_CHOICES.map((choice) => getUiLanguageChoiceLabel(choice, translate))
+  const choices = UI_LANGUAGE_CHOICES.map((choice) => getUiLanguageChoiceLabel(choice, t))
   return { packs, choices }
 }

@@ -15,7 +15,7 @@ export function WslHostsExperimentalSetting({
   updateSettings: (updates: Partial<GlobalSettings>) => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const entry = getWslHostsExperimentalSearchEntry()
+  const entry = getWslHostsExperimentalSearchEntry(t)
   const enabled = settings.experimentalWslHosts === true
   const serverFilesMissing = useWslHostServerFilesMissing()
   return (

@@ -153,8 +153,8 @@ export function AccountsPane({
     environmentId: string
     rateLimits: RateLimitState | null
   } | null>(null)
-  const claudeSectionShown = matchesSettingsSearch(searchQuery, getAccountsClaudeSearchEntries())
-  const codexSectionShown = matchesSettingsSearch(searchQuery, getAccountsCodexSearchEntries())
+  const claudeSectionShown = matchesSettingsSearch(searchQuery, getAccountsClaudeSearchEntries(t))
+  const codexSectionShown = matchesSettingsSearch(searchQuery, getAccountsCodexSearchEntries(t))
   const { claudeAccountPlans, codexAccountPlans } = useObservedAccountPlans({
     isRemoteAccountScope,
     ownerUsage:
@@ -368,15 +368,15 @@ export function AccountsPane({
     wslSupportedPlatform &&
     !isRemoteAccountScope &&
     !wslHostDistro &&
-    matchesSettingsSearch(searchQuery, getAccountsLocationSearchEntries())
+    matchesSettingsSearch(searchQuery, getAccountsLocationSearchEntries(t))
       ? renderAccountsLocationSection(model, t)
       : null,
     claudeSectionShown ? renderClaudeAccountsSection(model, t, intlLocale) : null,
     codexSectionShown ? renderCodexAccountsSection(model, t, intlLocale) : null,
-    matchesSettingsSearch(searchQuery, getAccountsGeminiSearchEntries())
+    matchesSettingsSearch(searchQuery, getAccountsGeminiSearchEntries(t))
       ? renderGeminiAccountsSection(model, t)
       : null,
-    matchesSettingsSearch(searchQuery, getAccountsAntigravitySearchEntries()) ? (
+    matchesSettingsSearch(searchQuery, getAccountsAntigravitySearchEntries(t)) ? (
       <AntigravityAccountsSection
         key={`antigravity:${accountOwnerKey}:${accountRuntime.runtime}:${accountRuntime.wslDistro ?? ''}`}
         owner={accountOwner}
@@ -385,10 +385,10 @@ export function AccountsPane({
         ownerPlatform={accountOwnerPlatform}
       />
     ) : null,
-    matchesSettingsSearch(searchQuery, getAccountsOpencodeSearchEntries())
+    matchesSettingsSearch(searchQuery, getAccountsOpencodeSearchEntries(t))
       ? renderOpenCodeAccountsSection(model, t)
       : null,
-    matchesSettingsSearch(searchQuery, getAccountsMiniMaxSearchEntries()) ? (
+    matchesSettingsSearch(searchQuery, getAccountsMiniMaxSearchEntries(t)) ? (
       <MiniMaxAccountsSection
         key={`minimax:${accountOwnerKey}`}
         host={usageCredentialHost}
@@ -397,13 +397,14 @@ export function AccountsPane({
         recordFeatureInteraction={recordFeatureInteraction}
       />
     ) : null,
-    readsOwnerGrokCursor && matchesSettingsSearch(searchQuery, getAccountsGrokSearchEntries()) ? (
+    readsOwnerGrokCursor && matchesSettingsSearch(searchQuery, getAccountsGrokSearchEntries(t)) ? (
       <GrokAccountsSection key="grok" />
     ) : null,
-    readsOwnerGrokCursor && matchesSettingsSearch(searchQuery, getAccountsCursorSearchEntries()) ? (
+    readsOwnerGrokCursor &&
+    matchesSettingsSearch(searchQuery, getAccountsCursorSearchEntries(t)) ? (
       <CursorAccountsSection key="cursor" />
     ) : null,
-    matchesSettingsSearch(searchQuery, getAccountsZcodePlanSearchEntries()) ? (
+    matchesSettingsSearch(searchQuery, getAccountsZcodePlanSearchEntries(t)) ? (
       <ZcodePlanAccountsSection
         key={`zcode:${accountOwnerKey}`}
         host={usageCredentialHost}

@@ -7,6 +7,8 @@ import type {
 // Literal English defaults: the localization gate only reads string literals at the call site.
 
 const PIECES: Record<NativeChatSessionOptionCopyId, (values?: { value0: string }) => string> = {
+  modelNotReported: () =>
+    translate('components.native-chat.composer.modelNotReported', 'Model not reported'),
   model: () => translate('components.native-chat.composer.model', 'Model'),
   effort: () => translate('components.native-chat.composer.effort', 'Effort'),
   fastMode: () => translate('components.native-chat.composer.fastMode', 'Fast mode'),

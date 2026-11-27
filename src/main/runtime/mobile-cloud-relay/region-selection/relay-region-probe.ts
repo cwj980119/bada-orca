@@ -1,13 +1,12 @@
 import { performance } from 'node:perf_hooks'
 import { z } from 'zod'
-import { cancelUnreadResponseBody } from '../../../lib/unread-response-body'
 
 export const RELAY_REGIONS = ['us-central1', 'asia-east2'] as const
 export type RelayRegion = (typeof RELAY_REGIONS)[number]
 
 export const PROBE_TIMEOUT_MS = 1_500
 const PROBE_SAMPLES = 3
-// TLS-scale jitter needs a floor or healthy warmed paths fail spread checks.
+
 const SPREAD_FLOOR_MS = 150
 
 export const RelayRegionSchema = z.enum(RELAY_REGIONS)
@@ -58,34 +57,17 @@ export type RegionMeasurement = { region: RelayRegion; latencyMs: number }
 export type RelayProbe = (origin: string) => Promise<number | null>
 
 export async function probeRelayOrigin(
-  origin: string,
-  fetch: typeof globalThis.fetch,
-  now = () => performance.now(),
-  timeoutMs = PROBE_TIMEOUT_MS
+  _origin: string,
+  _fetch: typeof globalThis.fetch,
+  _now = () => performance.now(),
+  _timeoutMs = PROBE_TIMEOUT_MS
 ): Promise<number | null> {
-  if (!RelayProbeOriginSchema.safeParse(origin).success) {
-    return null
-  }
-  const startedAt = now()
-  try {
-    const response = await fetch(`${origin}/health`, {
-      method: 'GET',
-      cache: 'no-store',
-      redirect: 'error',
-      signal: AbortSignal.timeout(timeoutMs)
-    })
-    const latencyMs = now() - startedAt
-    await cancelUnreadResponseBody(response)
-    return response.ok && Number.isFinite(latencyMs) && latencyMs >= 0 ? latencyMs : null
-  } catch {
-    return null
-  }
+  throw new Error('This service is not included in the internal edition.')
 }
 
 type LatencySamples = {
-  /** Discarded first round per origin; it pays TCP and TLS setup. */
   warmupMs: (number | null)[]
-  /** Ascending per-round minimums across the live origins; empty means unreachable. */
+
   keptMs: number[]
 }
 
@@ -101,10 +83,9 @@ export type RelayRegionProbeReport = {
   verdict: RelayRegionProbeVerdict
 }
 
-// Discard TCP/TLS setup cost before measuring round trips.
 async function sampleMinLatencies(origins: string[], probe: RelayProbe): Promise<LatencySamples> {
   const warmupMs = await Promise.all(origins.map(probe))
-  // Failed warm-ups must not spend another timeout every sampling round.
+
   const live = origins.filter((_origin, index) => warmupMs[index] !== null)
   if (live.length === 0) {
     return { warmupMs, keptMs: [] }
@@ -141,7 +122,7 @@ export async function measureRegion(
   }
   const [min, median, max] = keptMs as [number, number, number]
   const spreadMs = max - min
-  // Rank by best RTT; spread rejects flapping without penalizing warm-up.
+
   const verdict = spreadMs > Math.max(SPREAD_FLOOR_MS, median) ? 'rejected-spread' : 'measured'
   return { ...probed, minMs: min, spreadMs, verdict }
 }

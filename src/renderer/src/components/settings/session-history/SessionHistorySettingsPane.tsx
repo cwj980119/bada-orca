@@ -72,7 +72,7 @@ export function SessionHistorySettingsPane({
   const servers = isWebClient ? [] : environments
   const localEntry: SessionSearchComputerEntry = {
     id: LOCAL_EXECUTION_HOST_ID,
-    name: translateLocalExecutionHostLabel(getLocalExecutionHostLabel()),
+    name: translateLocalExecutionHostLabel(getLocalExecutionHostLabel(), t),
     state: policy.enabled ? 'on' : 'off'
   }
   const serverEntries = servers.map((environment) => ({

@@ -144,7 +144,7 @@ export function ImportBotDialog({
           agent: pick.bot.agent,
           name: pick.bot.name
         }
-    if (!canCreate || !importFrom) {
+    if (!canCreate || !importFrom || !agentSetup.setup) {
       return
     }
     setCreating(true)

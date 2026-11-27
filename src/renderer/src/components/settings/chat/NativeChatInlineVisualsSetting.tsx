@@ -20,7 +20,7 @@ export function NativeChatInlineVisualsSetting({
 }: NativeChatInlineVisualsSettingProps): React.JSX.Element | null {
   const t = useTranslate()
   const enabled = settings.nativeChatInlineVisuals !== false
-  const entry = getChatInlineVisualsSearchEntry()
+  const entry = getChatInlineVisualsSearchEntry(t)
   const query = useAppStore((state) => state.settingsSearchQuery)
   // Skip the whole group, not just its row, so a filtered-out row leaves no empty slot.
   if (!forceVisible && !matchesSettingsSearch(query, [entry])) {

@@ -13,10 +13,10 @@ import { getMenuBarIconEntries, getSystemTrayEntries } from './appearance-system
 import { getReduceVisualEffectsEntries } from './appearance-reduce-visual-effects-search'
 import { getAppIconEntries } from './appearance-app-icon-search'
 
-export const getThemeEntries = createLocalizedCatalog((): SettingsSearchEntry[] => [
+export const getThemeEntries = createLocalizedCatalog((t): SettingsSearchEntry[] => [
   {
-    title: translate('auto.components.settings.appearance.search.71e06350b4', 'Theme'),
-    description: translate(
+    title: t('auto.components.settings.appearance.search.71e06350b4', 'Theme'),
+    description: t(
       'auto.components.settings.appearance.search.0709c794f7',
       'Choose how Orca looks in the app window.'
     ),
@@ -34,11 +34,11 @@ export const getThemeEntries = createLocalizedCatalog((): SettingsSearchEntry[] 
 
 export const APPEARANCE_EDITOR_THEME_SETTING_ID = 'appearance-editor-theme'
 
-export const getCodeEditorThemeEntries = createLocalizedCatalog((): SettingsSearchEntry[] => [
+export const getCodeEditorThemeEntries = createLocalizedCatalog((t): SettingsSearchEntry[] => [
   {
     targetSectionId: APPEARANCE_EDITOR_THEME_SETTING_ID,
-    title: translate('settings.appearance.editorTheme.title', 'Editor theme'),
-    description: translate(
+    title: t('settings.appearance.editorTheme.title', 'Editor theme'),
+    description: t(
       'settings.appearance.editorTheme.description',
       'Code editor, diff and notebook colors, apart from the app theme.'
     ),
@@ -55,10 +55,10 @@ export const getCodeEditorThemeEntries = createLocalizedCatalog((): SettingsSear
   }
 ])
 
-export const getLanguageEntries = createLocalizedCatalog((): SettingsSearchEntry[] => [
+export const getLanguageEntries = createLocalizedCatalog((t): SettingsSearchEntry[] => [
   {
-    title: translate('settings.appearance.language.title', 'Language'),
-    description: translate(
+    title: t('settings.appearance.language.title', 'Language'),
+    description: t(
       'settings.appearance.language.description',
       'Choose the language used by the Orca interface.'
     ),
@@ -106,10 +106,10 @@ export const getLanguageEntries = createLocalizedCatalog((): SettingsSearchEntry
   }
 ])
 
-export const getZoomEntries = createLocalizedCatalog((): SettingsSearchEntry[] => [
+export const getZoomEntries = createLocalizedCatalog((t): SettingsSearchEntry[] => [
   {
-    title: translate('auto.components.settings.appearance.search.37e6b58b0e', 'UI zoom'),
-    description: translate(
+    title: t('auto.components.settings.appearance.search.37e6b58b0e', 'UI zoom'),
+    description: t(
       'auto.components.settings.appearance.search.adddb91a3d',
       'Scale the entire application interface.'
     ),
@@ -121,10 +121,10 @@ export const getZoomEntries = createLocalizedCatalog((): SettingsSearchEntry[] =
   }
 ])
 
-export const getTypographyEntries = createLocalizedCatalog((): SettingsSearchEntry[] => [
+export const getTypographyEntries = createLocalizedCatalog((t): SettingsSearchEntry[] => [
   {
-    title: translate('auto.components.settings.appearance.search.aff6e6afdf', 'IDE font'),
-    description: translate(
+    title: t('auto.components.settings.appearance.search.aff6e6afdf', 'IDE font'),
+    description: t(
       'auto.components.settings.appearance.search.07c7c38fac',
       'Choose the font used by the Orca interface.'
     ),
@@ -186,13 +186,10 @@ export const getFollowSymlinkedDirectoriesEntry = (
   ]
 })
 
-export const getLayoutEntries = createLocalizedCatalog((): SettingsSearchEntry[] => [
+export const getLayoutEntries = createLocalizedCatalog((t): SettingsSearchEntry[] => [
   {
-    title: translate(
-      'auto.components.settings.appearance.search.4af9002a0c',
-      'Show Git-ignored files'
-    ),
-    description: translate(
+    title: t('auto.components.settings.appearance.search.4af9002a0c', 'Show Git-ignored files'),
+    description: t(
       'auto.components.settings.appearance.search.7164edf71a',
       'Dim files matched by .gitignore in the file explorer.'
     ),
@@ -214,10 +211,10 @@ export const getLayoutEntries = createLocalizedCatalog((): SettingsSearchEntry[]
   getFollowSymlinkedDirectoriesEntry()
 ])
 
-export const getTitlebarEntries = createLocalizedCatalog((): SettingsSearchEntry[] => [
+export const getTitlebarEntries = createLocalizedCatalog((t): SettingsSearchEntry[] => [
   {
-    title: translate('auto.components.settings.appearance.search.fb2353b8dd', 'Titlebar app name'),
-    description: translate(
+    title: t('auto.components.settings.appearance.search.fb2353b8dd', 'Titlebar app name'),
+    description: t(
       'auto.components.settings.appearance.search.18b4c4c30b',
       'Show Orca in the titlebar.'
     ),

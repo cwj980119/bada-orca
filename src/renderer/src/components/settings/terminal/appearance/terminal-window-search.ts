@@ -1,11 +1,10 @@
-import { translate } from '@/i18n/i18n'
 import { translateSearchKeyword } from '../../search/settings-search-keywords'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 
-export const getTerminalWindowSearchEntries = createLocalizedCatalog(() => [
+export const getTerminalWindowSearchEntries = createLocalizedCatalog((t) => [
   {
-    title: translate('auto.components.settings.terminal.search.9b41f4be64', 'Background opacity'),
-    description: translate(
+    title: t('auto.components.settings.terminal.search.9b41f4be64', 'Background opacity'),
+    description: t(
       'auto.components.settings.terminal.search.4c643695aa',
       'Controls the transparency of the terminal background.'
     ),
@@ -23,8 +22,8 @@ export const getTerminalWindowSearchEntries = createLocalizedCatalog(() => [
     ]
   },
   {
-    title: translate('settings.windowMaterial.fc2ba9b528', 'Window material'),
-    description: translate(
+    title: t('settings.windowMaterial.fc2ba9b528', 'Window material'),
+    description: t(
       'settings.windowMaterial.description',
       'What shows behind translucent terminals. Requires restart.'
     ),
@@ -44,8 +43,8 @@ export const getTerminalWindowSearchEntries = createLocalizedCatalog(() => [
     ]
   },
   {
-    title: translate('auto.components.settings.terminal.search.cfdaed8dae', 'Horizontal padding'),
-    description: translate(
+    title: t('auto.components.settings.terminal.search.cfdaed8dae', 'Horizontal padding'),
+    description: t(
       'auto.components.settings.terminal.search.75691e4911',
       'Horizontal padding around the terminal grid in pixels.'
     ),
@@ -60,8 +59,8 @@ export const getTerminalWindowSearchEntries = createLocalizedCatalog(() => [
     ]
   },
   {
-    title: translate('auto.components.settings.terminal.search.3fdccf0277', 'Vertical padding'),
-    description: translate(
+    title: t('auto.components.settings.terminal.search.3fdccf0277', 'Vertical padding'),
+    description: t(
       'auto.components.settings.terminal.search.4655567c37',
       'Vertical padding around the terminal grid in pixels.'
     ),
@@ -73,11 +72,8 @@ export const getTerminalWindowSearchEntries = createLocalizedCatalog(() => [
     ]
   },
   {
-    title: translate(
-      'auto.components.settings.terminal.search.9d81f938fd',
-      'Hide mouse while typing'
-    ),
-    description: translate(
+    title: t('auto.components.settings.terminal.search.9d81f938fd', 'Hide mouse while typing'),
+    description: t(
       'auto.components.settings.terminal.search.77201c0bb2',
       'Hide the mouse cursor when typing in the terminal.'
     ),
@@ -89,8 +85,8 @@ export const getTerminalWindowSearchEntries = createLocalizedCatalog(() => [
     ]
   },
   {
-    title: translate('auto.components.settings.terminal.search.a5e5d2bca5', 'Color overrides'),
-    description: translate(
+    title: t('auto.components.settings.terminal.search.a5e5d2bca5', 'Color overrides'),
+    description: t(
       'auto.components.settings.terminal.search.3023e01415',
       'Override individual terminal colors.'
     ),

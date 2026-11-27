@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { useTranslate } from '@/i18n/use-translate'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
+import { languageDisplayName } from '@/i18n/ui-intl-formatters'
 import { useLanguageReadiness } from '@/i18n/language-readiness'
 import { useAppStore } from '@/store'
 import { usePluginLanguagePackStore } from '@/store/plugins/localization/plugin-language-packs'
@@ -40,6 +41,7 @@ export function LanguageBrowser({
   onClose: () => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const intlLocale = useIntlLocale()
   const settings = useAppStore((state) => state.settings)
   const entries = usePluginLanguagePackStore((state) => state.entries)
   const detection =
@@ -106,7 +108,13 @@ export function LanguageBrowser({
   const systemName = t('settings.appearance.language.system', 'System')
   const systemNames = languageNames(detection.locale)
   const builtIns: LanguageRowModel[] = [
-    ...(matches(systemName, 'system', systemNames.native, systemNames.english)
+    ...(matches(
+      systemName,
+      'system',
+      systemNames.native,
+      systemNames.english,
+      languageDisplayName(detection.locale, intlLocale)
+    )
       ? [
           {
             id: UI_LANGUAGE_SYSTEM,
@@ -125,7 +133,8 @@ export function LanguageBrowser({
     ...SUPPORTED_UI_LOCALES.flatMap((locale) => {
       // Why: built-ins keep Orca's curated names ("中文（简体）", "Português (Brasil)") so variants stay distinct.
       const names = { ...languageNames(locale), native: getUiLanguageNativeLabel(locale) }
-      if (!matches(names.native, names.english, locale)) {
+      const localizedName = languageDisplayName(locale, intlLocale)
+      if (!matches(names.native, names.english, localizedName, locale)) {
         return []
       }
       return [
@@ -133,7 +142,7 @@ export function LanguageBrowser({
           id: locale,
           name: names.native,
           nameLang: locale,
-          hint: names.english === names.native ? undefined : names.english,
+          hint: localizedName === names.native ? undefined : localizedName,
           selected: current === locale,
           failed: failedId === locale,
           // Why: a failed load falls back to English, so that is what the user is looking at.
@@ -169,7 +178,13 @@ export function LanguageBrowser({
   const packRows: LanguageRowModel[] = allPacks
     .filter((pack) => {
       const names = languageNames(pack.locale)
-      return matches(names.native, names.english, pack.locale, packPublisher(pack))
+      return matches(
+        names.native,
+        names.english,
+        languageDisplayName(pack.locale, intlLocale),
+        pack.locale,
+        packPublisher(pack)
+      )
     })
     .sort(
       (a, b) =>
@@ -179,6 +194,7 @@ export function LanguageBrowser({
     )
     .map((pack) => {
       const names = languageNames(pack.locale)
+      const localizedName = languageDisplayName(pack.locale, intlLocale)
       const availablePack = 'listing' in pack ? pack : null
       const coverage = 'coverage' in pack ? pack.coverage : undefined
       const phase = availablePack ? selection.phaseOf(availablePack.listing.pluginKey) : null
@@ -187,7 +203,7 @@ export function LanguageBrowser({
         id: pack.id,
         name: names.native,
         nameLang: pack.locale,
-        hint: names.english === names.native ? undefined : names.english,
+        hint: localizedName === names.native ? undefined : localizedName,
         // Why: the publisher only earns space when it is what tells two packs apart.
         publisher: sharedNames.has(names.native) ? packPublisher(pack) : undefined,
         coverage:

@@ -16,7 +16,7 @@ export function EphemeralVmsExperimentalSetting({
   updateSettings
 }: EphemeralVmsExperimentalSettingProps): React.JSX.Element {
   const t = useTranslate()
-  const entry = getExperimentalSearchEntry().ephemeralVms
+  const entry = getExperimentalSearchEntry(t).ephemeralVms
   const enabled = settings.experimentalEphemeralVms === true
 
   return (

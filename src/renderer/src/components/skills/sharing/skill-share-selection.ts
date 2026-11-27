@@ -7,11 +7,9 @@ import {
   retainedSkillSelection,
   type SkillSelectionPolicy
 } from '../catalog/skill-selection'
-
-export function isSkillShareEligible(skill: DiscoveredSkill, local: boolean): boolean {
-  return local && skill.installed && (skill.sourceKind === 'home' || skill.sourceKind === 'repo')
+export function isSkillShareEligible(_skill: DiscoveredSkill, _local: boolean): boolean {
+  return false
 }
-
 export function skillShareEligibilityReason(
   skill: DiscoveredSkill,
   local: boolean,
@@ -43,11 +41,9 @@ export function skillShareEligibilityReason(
       )
     : null
 }
-
 function shareSkillNameKey(skill: DiscoveredSkill): string {
   return skill.name.toLocaleLowerCase('en-US')
 }
-
 export function selectedShareSkillNameKeys(
   skills: readonly DiscoveredSkill[],
   selectedIds: ReadonlySet<string>
@@ -56,28 +52,23 @@ export function selectedShareSkillNameKeys(
     skills.filter((skill) => selectedIds.has(skill.id)).map((skill) => shareSkillNameKey(skill))
   )
 }
-
 const SHARE_SELECTION_POLICY_LOCAL: SkillSelectionPolicy = {
   isEligible: (skill) => isSkillShareEligible(skill, true),
   collisionKey: shareSkillNameKey
 }
-
 const SHARE_SELECTION_POLICY_REMOTE: SkillSelectionPolicy = {
   isEligible: () => false,
   collisionKey: shareSkillNameKey
 }
-
 function sharePolicy(local: boolean): SkillSelectionPolicy {
   return local ? SHARE_SELECTION_POLICY_LOCAL : SHARE_SELECTION_POLICY_REMOTE
 }
-
 export function eligibleShareSkillCount(
   results: readonly DiscoveredSkill[],
   local: boolean
 ): number {
   return eligibleSkillSelectionCount(results, sharePolicy(local))
 }
-
 export function addShareableSkillResults(
   current: ReadonlySet<string>,
   skills: readonly DiscoveredSkill[],
@@ -86,7 +77,6 @@ export function addShareableSkillResults(
 ): Set<string> {
   return addSelectableSkillResults(current, skills, results, sharePolicy(local))
 }
-
 export function retainedShareableSkillSelection(
   current: Set<string>,
   skills: readonly DiscoveredSkill[],
@@ -94,7 +84,6 @@ export function retainedShareableSkillSelection(
 ): Set<string> {
   return retainedSkillSelection(current, skills, sharePolicy(local))
 }
-
 export function updatedSkillSelection(
   current: ReadonlySet<string>,
   skillId: string,

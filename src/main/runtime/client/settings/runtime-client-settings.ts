@@ -16,7 +16,7 @@ import { SOURCE_CONTROL_LAUNCH_ACTION_IDS } from '../../../../shared/source-cont
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import { applyNativeChatSessionOptionSettingsMutation } from '../../../../shared/native-chat/input/session-options/native-chat-session-option-defaults'
 import type { NativeChatSessionOptionSettingsMutation } from '../../../../shared/native-chat/input/native-chat-session-options'
-import { getHostDisplayLabelOverrides } from '../../../../shared/execution-host/host-setting-overrides'
+import { runtimeClientHostLabels } from './runtime-client-host-labels'
 import { getDefaultWorkspaceCleanupRules } from '../../../../shared/workspace-cleanup/workspace-cleanup-policy'
 import { nativeChatQueueFollowUps } from '../../../../shared/native-chat/input/composer/native-chat-follow-up-behavior'
 import { nativeChatShowsCiResultLines } from '../../../../shared/native-chat/settings/native-chat-appearance-settings'
@@ -41,8 +41,7 @@ import { agentLaunchSettingsRollbackUpdates } from '../../terminal/launch/agent-
 import type {
   RuntimeClientSettings,
   RuntimeClientSettingsUpdate,
-  RuntimeClientSourceControlAi,
-  RuntimeHostDisplayLabelOverrides
+  RuntimeClientSourceControlAi
 } from './runtime-client-settings-shape'
 import { normalizeNewTabMenuLayout } from '../../../../shared/new-tab-menu/new-tab-menu-layout'
 import { hostNativeChatDefaults } from '../../../../shared/native-chat/settings/native-chat-providers'
@@ -75,6 +74,7 @@ export class RuntimeClientSettingsController {
     // Older clients read permission from composed argument text, before a stored choice existed.
     const launchProfile = composeAgentLaunchProfile(settings, process.platform)
     return {
+      intranet: settings.intranet,
       defaultTuiAgent: settings.defaultTuiAgent ?? null,
       newWorkspaceSetupOnly: false,
       disabledTuiAgents: settings.disabledTuiAgents ?? [],
@@ -85,7 +85,6 @@ export class RuntimeClientSettingsController {
       // Always present, so a client can tell this host accepts the setting (older hosts omit it).
       codexShareHistoryAcrossAccounts: settings.codexShareHistoryAcrossAccounts !== false,
       claudeSubagentNavigationEnabled: settings.claudeSubagentNavigationEnabled !== false,
-      // Mobile honors this Copy option; absence from older hosts means on (#19770).
       terminalCopyTrimsGutter: settings.terminalCopyTrimsGutter !== false,
       // Phones size their terminal scrollback and word selection the way this desktop's terminals do.
       terminalScrollbackRows: normalizeDesktopTerminalScrollbackRows(
@@ -147,11 +146,7 @@ export class RuntimeClientSettingsController {
       // the agent saved for each one as the desktop does. Absent on older hosts.
       sourceControlAi: projectSourceControlLaunchRecipes(settings),
       nativeChatDefaults: hostNativeChatDefaults(settings, this.isHeadless()),
-      hostSettingOverrides: Object.fromEntries(
-        [
-          ...getHostDisplayLabelOverrides({ hostSettingOverrides: settings.hostSettingOverrides })
-        ].map(([hostId, displayLabel]) => [hostId, { displayLabel }])
-      ) as RuntimeHostDisplayLabelOverrides
+      hostSettingOverrides: runtimeClientHostLabels(settings)
     }
   }
 

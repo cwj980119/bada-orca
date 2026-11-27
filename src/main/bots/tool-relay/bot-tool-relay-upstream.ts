@@ -3,22 +3,9 @@
 import { once } from 'node:events'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { BotToolCredentialAnswer } from '../tool-oauth/bot-tool-credential-source'
-import { header, RelayRefusal } from './bot-tool-relay-requests'
 
 export type RelayFetch = (url: string, init: RequestInit) => Promise<Response>
 export type ReadyAnswer = Extract<BotToolCredentialAnswer, { kind: 'ready' }>
-
-/** A tool call may think for minutes before its first byte; anything else answers or streams soon. */
-const POST_HEADERS_DEADLINE_MS = 5 * 60_000
-const OTHER_HEADERS_DEADLINE_MS = 30_000
-const HEADERS_LATE = Symbol('headers late')
-const FORWARDED_REQUEST_HEADERS = [
-  'content-type',
-  'accept',
-  'mcp-session-id',
-  'mcp-protocol-version',
-  'last-event-id'
-]
 const FORWARDED_RESPONSE_HEADERS = [
   'content-type',
   'mcp-session-id',
@@ -29,42 +16,13 @@ const FORWARDED_RESPONSE_HEADERS = [
 
 /** Sends the call with the credential's headers; the 504 deadline covers only the wait for headers. */
 export async function sendUpstream(
-  fetchUpstream: RelayFetch,
-  req: IncomingMessage,
-  answer: ReadyAnswer,
-  body: Buffer | undefined,
-  signal: AbortSignal
+  _fetchUpstream: RelayFetch,
+  _req: IncomingMessage,
+  _answer: ReadyAnswer,
+  _body: Buffer | undefined,
+  _signal: AbortSignal
 ): Promise<Response> {
-  const headers: Record<string, string> = {}
-  for (const name of FORWARDED_REQUEST_HEADERS) {
-    const value = header(req, name)
-    if (value !== undefined) {
-      headers[name] = value
-    }
-  }
-  const deadline = new AbortController()
-  const timer = setTimeout(
-    () => deadline.abort(HEADERS_LATE),
-    req.method === 'POST' ? POST_HEADERS_DEADLINE_MS : OTHER_HEADERS_DEADLINE_MS
-  )
-  try {
-    // Bounds the wait for headers only; the timer is cleared before any of the body is read.
-    return await fetchUpstream(answer.url, {
-      method: req.method,
-      headers: { ...headers, ...answer.headers },
-      ...(body ? { body: new Uint8Array(body) } : {}),
-      // fetch keeps custom headers across a redirect to another host, so none is followed.
-      redirect: 'manual',
-      signal: AbortSignal.any([signal, deadline.signal])
-    })
-  } catch (error) {
-    if (deadline.signal.aborted && !signal.aborted) {
-      throw new RelayRefusal(504, 'The tool’s server didn’t answer in time.')
-    }
-    throw error
-  } finally {
-    clearTimeout(timer)
-  }
+  throw new Error('This service is not included in the internal edition.')
 }
 
 /** Sends the response's headers at once, then its body as fast as the agent takes it. */

@@ -2,7 +2,6 @@ import { isChromeExtensionId } from './browser-extension-url'
 
 /** Exact origin only: a prefix match would hand install rights to look-alike hosts. */
 export const CHROME_WEB_STORE_ORIGIN = 'https://chromewebstore.google.com'
-export const CHROME_WEB_STORE_HOME_URL = `${CHROME_WEB_STORE_ORIGIN}/`
 
 /** Store page → main. Payload: { method, args }; reply: ChromeWebStoreReply. */
 export const BROWSER_EXTENSION_WEB_STORE_CHANNEL = 'browserExtension:webStore'

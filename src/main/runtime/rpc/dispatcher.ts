@@ -10,9 +10,10 @@ import {
   type RpcStreamingMethod
 } from './core'
 import { guardedRpcCallContext, rpcCallContext } from './rpc-call-context'
+import { isIntranetRpcMethod } from '../../../shared/intranet/intranet-features'
 
 import { successResponse } from './responses/rpc-response'
-import { withoutMethodsThisHostDoesNotServe } from './methods/terminal/session-terminal-scrollback'
+import { withoutMethodsThisHostDoesNotServe as hostMethods } from './methods/terminal/session-terminal-scrollback'
 import { emulatorProbe, emulatorProbeError } from '../../emulator/emulator-probe'
 import type { OrcaRuntimeService } from '../orca-runtime'
 import { isDurableMutation } from '../../../shared/orchestration/orchestration-rpc-contract'
@@ -57,7 +58,8 @@ export class RpcDispatcher {
   constructor({ runtime, methods, callerScope }: DispatcherOptions) {
     this.runtime = runtime
     this.pinnedCallerScope = callerScope
-    this.registry = buildRegistry(withoutMethodsThisHostDoesNotServe(methods))
+    const served = hostMethods(methods).filter((m) => isIntranetRpcMethod(m.name))
+    this.registry = buildRegistry(served)
     this.orchestrationMutations = getOrchestrationMutationExecutor(runtime)
     this.legacyOrchestration = new OrchestrationLegacyCompatibility(runtime)
   }

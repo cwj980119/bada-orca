@@ -1,10 +1,5 @@
-import WebSocket from 'ws'
-import { RELAY_HOST_CAPABILITY_HEADERS } from './relay-control-protocol'
+import type WebSocket from 'ws'
 
-export function createRelayControlSocket(url: string, relayJwt: string): WebSocket {
-  return new WebSocket(url, {
-    headers: { authorization: `Bearer ${relayJwt}`, ...RELAY_HOST_CAPABILITY_HEADERS },
-    perMessageDeflate: false,
-    maxPayload: 64 * 1024
-  })
+export function createRelayControlSocket(_url: string, _relayJwt: string): WebSocket {
+  throw new Error('This service is not included in the internal edition.')
 }

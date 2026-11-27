@@ -17,7 +17,7 @@ import { runBoundedProxyApplication } from './bounded-proxy-application'
 import { defaultProxySession, type ProxySession } from './electron-default-proxy-session'
 import { resolveProxyPolicyWithoutSession, type ProxyApplyResult } from './proxy-policy-resolution'
 
-const PROXY_PROBE_URL = 'https://api.anthropic.com/'
+const PROXY_PROBE_URL = 'http://127.0.0.1/'
 type SessionProxyApplicationState = {
   appliedKey: string | null
   settledKey: string | null

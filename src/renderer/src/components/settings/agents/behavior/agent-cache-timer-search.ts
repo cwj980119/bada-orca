@@ -1,11 +1,10 @@
-import { translate } from '@/i18n/i18n'
 import { translateSearchKeyword } from '../../search/settings-search-keywords'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 
-export const getAgentCacheTimerSearchEntries = createLocalizedCatalog(() => [
+export const getAgentCacheTimerSearchEntries = createLocalizedCatalog((t) => [
   {
-    title: translate('auto.components.settings.general.search.34cda90656', 'Prompt cache timer'),
-    description: translate(
+    title: t('auto.components.settings.general.search.34cda90656', 'Prompt cache timer'),
+    description: t(
       'auto.components.settings.general.search.40c9585e43',
       'Countdown timer showing time until prompt cache expires (Claude agents).'
     ),

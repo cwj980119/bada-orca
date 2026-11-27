@@ -1,18 +1,14 @@
 import type { SettingsSearchEntry } from '../search/settings-search'
 import { getAdvancedNetworkSearchEntries } from './network/advanced-network-search'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
-import { translate } from '@/i18n/i18n'
 import { translateSearchKeyword } from '../search/settings-search-keywords'
 
 export const getAdvancedSearchEntry = createLocalizedCatalog(
-  () =>
+  (t) =>
     ({
       http1Compatibility: {
-        title: translate(
-          'auto.components.settings.advanced.search.11eea3da72',
-          'HTTP/1.1 Compatibility'
-        ),
-        description: translate(
+        title: t('auto.components.settings.advanced.search.11eea3da72', 'HTTP/1.1 Compatibility'),
+        description: t(
           'auto.components.settings.advanced.search.585f56fae0',
           'Use HTTP/1.1 for Electron networking when HTTP/2 fails behind a proxy.'
         ),
@@ -65,8 +61,8 @@ export const getAdvancedSearchEntry = createLocalizedCatalog(
         ]
       },
       uninstall: {
-        title: translate('settings.uninstall.title', 'Uninstall Orca'),
-        description: translate(
+        title: t('settings.uninstall.title', 'Uninstall Orca'),
+        description: t(
           'settings.uninstall.searchDescription',
           'Remove agent hooks, the orca command, the orca serve server and hooks on SSH hosts.'
         ),

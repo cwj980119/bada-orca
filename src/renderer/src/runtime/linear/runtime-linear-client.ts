@@ -1,4 +1,5 @@
 import type { LinearIssue } from '../../../../shared/linear/issue-types'
+
 import type { LinearProjectDetail } from '../../../../shared/linear/project-types'
 import type {
   LinearCollectionResult,
@@ -21,7 +22,6 @@ import {
   isEmptyLinearIssueAttributeFilter
 } from '../../../../shared/linear/issue-attribute-filter'
 import { LINEAR_ISSUE_ATTRIBUTE_FILTER_RUNTIME_CAPABILITY } from '../../../../shared/work-items/task-source-runtime-capabilities'
-
 // Stores swallow ordinary read failures; rethrow typed mixed-version refusal so UI offers upgrade instead of falsely empty filtered results.
 export class LinearIssueAttributeFilterUnsupportedError extends Error {
   constructor(message = 'This remote runtime must be updated to filter Linear issues.') {
@@ -29,35 +29,73 @@ export class LinearIssueAttributeFilterUnsupportedError extends Error {
     this.name = 'LinearIssueAttributeFilterUnsupportedError'
   }
 }
-
 export function isLinearIssueAttributeFilterUnsupportedError(
   error: unknown
 ): error is LinearIssueAttributeFilterUnsupportedError {
   return error instanceof LinearIssueAttributeFilterUnsupportedError
 }
-
 export type LinearIssueFilter = 'assigned' | 'created' | 'all' | 'completed'
 export type LinearConnectResult =
-  | { ok: true; viewer: LinearViewer; workspace?: LinearWorkspace }
-  | { ok: false; error: string }
+  | {
+      ok: true
+      viewer: LinearViewer
+      workspace?: LinearWorkspace
+    }
+  | {
+      ok: false
+      error: string
+    }
 export type LinearCreateIssueResult =
-  | { ok: true; id: string; identifier: string; title: string; url: string }
-  | { ok: false; error: string }
+  | {
+      ok: true
+      id: string
+      identifier: string
+      title: string
+      url: string
+    }
+  | {
+      ok: false
+      error: string
+    }
 export type LinearCreateProjectResult =
-  | { ok: true; project: LinearProjectDetail }
-  | { ok: false; error: string }
-export type LinearMutationResult = { ok: true } | { ok: false; error: string }
-export type LinearCommentResult = { ok: true; id: string } | { ok: false; error: string }
-export type LinearReadOptions = { force?: boolean }
-
-export function linearReadForce(options?: LinearReadOptions): { force: true } | {} {
+  | {
+      ok: true
+      project: LinearProjectDetail
+    }
+  | {
+      ok: false
+      error: string
+    }
+export type LinearMutationResult =
+  | {
+      ok: true
+    }
+  | {
+      ok: false
+      error: string
+    }
+export type LinearCommentResult =
+  | {
+      ok: true
+      id: string
+    }
+  | {
+      ok: false
+      error: string
+    }
+export type LinearReadOptions = {
+  force?: boolean
+}
+export function linearReadForce(options?: LinearReadOptions):
+  | {
+      force: true
+    }
+  | {} {
   return options?.force ? { force: true } : {}
 }
-
 export function getLinearRuntimeTarget(source: RuntimeLinearSettings): RuntimeClientTarget {
   return rowLessSourceTarget(source)
 }
-
 function normalizeLinearIssueCollectionResult(
   result: unknown
 ): LinearCollectionResult<LinearIssue> {
@@ -77,23 +115,18 @@ function normalizeLinearIssueCollectionResult(
     ...(typeof collection.hasMore === 'boolean' ? { hasMore: collection.hasMore } : {})
   }
 }
-
 export async function linearStatus(
   settings: RuntimeLinearSettings
 ): Promise<LinearConnectionStatus> {
   return linearStatusForTarget(getLinearRuntimeTarget(settings))
 }
-
 export async function linearStatusForTarget(
-  target: RuntimeClientTarget
+  _target: RuntimeClientTarget
 ): Promise<LinearConnectionStatus> {
-  return target.kind === 'environment'
-    ? callRuntimeRpc<LinearConnectionStatus>(target, 'linear.status', undefined, {
-        timeoutMs: 15_000
-      })
-    : window.api.linear.status()
+  {
+    return { connected: false, viewer: null, workspaces: [] }
+  }
 }
-
 export async function linearTestConnection(
   settings: RuntimeLinearSettings,
   workspaceId?: string | null
@@ -105,12 +138,11 @@ export async function linearTestConnection(
         'linear.testConnection',
         workspaceId ? { workspaceId } : undefined,
         {
-          timeoutMs: 30_000
+          timeoutMs: 30000
         }
       )
     : window.api.linear.testConnection(workspaceId ? { workspaceId } : undefined)
 }
-
 export async function linearConnect(
   settings: RuntimeLinearSettings,
   apiKey: string
@@ -121,34 +153,28 @@ export async function linearConnect(
         target,
         'linear.connect',
         { apiKey },
-        { timeoutMs: 30_000 }
+        { timeoutMs: 30000 }
       )
     : window.api.linear.connect({ apiKey })
 }
-
 export async function linearDisconnect(settings: RuntimeLinearSettings): Promise<void> {
   return linearDisconnectWorkspace(settings)
 }
-
 export async function linearDisconnectWorkspace(
   settings: RuntimeLinearSettings,
   workspaceId?: string | null
 ): Promise<void> {
   const target = getLinearRuntimeTarget(settings)
   if (target.kind === 'environment') {
-    await callRuntimeRpc<{ ok: true }>(
-      target,
-      'linear.disconnect',
-      workspaceId ? { workspaceId } : undefined,
-      {
-        timeoutMs: 15_000
-      }
-    )
+    await callRuntimeRpc<{
+      ok: true
+    }>(target, 'linear.disconnect', workspaceId ? { workspaceId } : undefined, {
+      timeoutMs: 15000
+    })
     return
   }
   await window.api.linear.disconnect(workspaceId ? { workspaceId } : undefined)
 }
-
 export async function linearSelectWorkspace(
   settings: RuntimeLinearSettings,
   workspaceId: LinearWorkspaceSelection
@@ -159,11 +185,10 @@ export async function linearSelectWorkspace(
         target,
         'linear.selectWorkspace',
         { workspaceId },
-        { timeoutMs: 15_000 }
+        { timeoutMs: 15000 }
       )
     : window.api.linear.selectWorkspace({ workspaceId })
 }
-
 export async function linearSearchIssues(
   settings: RuntimeLinearSettings,
   query: string,
@@ -172,7 +197,6 @@ export async function linearSearchIssues(
 ): Promise<LinearIssue[]> {
   return linearSearchIssuesForTarget(getLinearRuntimeTarget(settings), query, limit, workspaceId)
 }
-
 export async function linearSearchIssuesForTarget(
   target: RuntimeClientTarget,
   query: string,
@@ -187,11 +211,10 @@ export async function linearSearchIssuesForTarget(
         target,
         'linear.searchIssues',
         { query, limit, workspaceId: workspaceId ?? undefined },
-        { timeoutMs: 30_000 }
+        { timeoutMs: 30000 }
       )
     : window.api.linear.searchIssues({ query, limit, workspaceId: workspaceId ?? undefined })
 }
-
 export async function linearListIssues(
   settings: RuntimeLinearSettings,
   filter?: LinearIssueFilter,
@@ -216,7 +239,7 @@ export async function linearListIssues(
     !(await runtimeEnvironmentSupportsCapability(
       target.environmentId,
       LINEAR_ISSUE_ATTRIBUTE_FILTER_RUNTIME_CAPABILITY,
-      30_000
+      30000
     ))
   ) {
     // Old hosts strip unknown params; refuse here or unfiltered rows would display/cache as filtered.
@@ -225,7 +248,7 @@ export async function linearListIssues(
   const result =
     target.kind === 'environment'
       ? await callRuntimeRpc<unknown>(target, 'linear.listIssues', payload, {
-          timeoutMs: 30_000
+          timeoutMs: 30000
         })
       : await window.api.linear.listIssues(payload)
   return normalizeLinearIssueCollectionResult(result)

@@ -92,7 +92,7 @@ export function WorkspaceCleanupSettingsPane({
   const { registerSwitch, focusRule, settleFocus } = useWorkspaceCleanupRuleFocus(mountedRef)
   // Resets the Inactive fields after a change that was not saved, so they show the saved value.
   const [unsavedChanges, setUnsavedChanges] = useState(0)
-  const search = getWorkspaceCleanupSettingsSearchParts()
+  const search = getWorkspaceCleanupSettingsSearchParts(t)
   const report = hostReport.state === 'ready' ? hostReport.report : null
   // A project's own rules can keep the runner scheduled while every global rule is off.
   const anyRuleOn = rules

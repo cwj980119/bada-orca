@@ -1,6 +1,5 @@
 // @protected-copy: rule names here are reused in delete confirmations and must not be reworded by a language pack.
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
-import { translate } from '@/i18n/i18n'
 import { WORKSPACE_ARCHIVE_SUPPORTED } from '../../../../../shared/workspace-cleanup/workspace-cleanup-policy'
 import type { SettingsSearchEntry } from '../search/settings-search'
 import { translateSearchKeyword } from '../search/settings-search-keywords'
@@ -15,11 +14,11 @@ function cleanupKeywords(): string[] {
 
 /** One entry per searchable row; each row's SearchableSetting uses the same title. */
 export const getWorkspaceCleanupSettingsSearchParts = createLocalizedCatalog(
-  () =>
+  (t) =>
     ({
       review: {
-        title: translate('components.settings.workspaceCleanup.manual.review', 'Review workspaces'),
-        description: translate(
+        title: t('components.settings.workspaceCleanup.manual.review', 'Review workspaces'),
+        description: t(
           'components.settings.workspaceCleanup.manual.description',
           'See every workspace and choose which to delete.'
         ),
@@ -30,11 +29,8 @@ export const getWorkspaceCleanupSettingsSearchParts = createLocalizedCatalog(
       },
       // The Automatic cleanup heading, shown whether rules are off, on or running.
       status: {
-        title: translate(
-          'components.settings.workspaceCleanup.automatic.title',
-          'Automatic cleanup'
-        ),
-        description: translate(
+        title: t('components.settings.workspaceCleanup.automatic.title', 'Automatic cleanup'),
+        description: t(
           'components.settings.workspaceCleanup.search.automaticDescription',
           'Whether automatic cleanup is on, when it runs next, and running the rules now.'
         ),
@@ -58,11 +54,8 @@ export const getWorkspaceCleanupSettingsSearchParts = createLocalizedCatalog(
         ]
       },
       merged: {
-        title: translate(
-          'components.settings.workspaceCleanup.rules.merged',
-          'Delete merged workspaces'
-        ),
-        description: translate(
+        title: t('components.settings.workspaceCleanup.rules.merged', 'Delete merged workspaces'),
+        description: t(
           'components.settings.workspaceCleanup.rules.mergedDescription',
           'The pull request is merged and everything in the workspace is in it.'
         ),
@@ -72,11 +65,11 @@ export const getWorkspaceCleanupSettingsSearchParts = createLocalizedCatalog(
         ]
       },
       unchanged: {
-        title: translate(
+        title: t(
           'components.settings.workspaceCleanup.rules.unchanged',
           'Delete unchanged workspaces'
         ),
-        description: translate(
+        description: t(
           'components.settings.workspaceCleanup.rules.unchangedDescription',
           'No commits beyond the default branch and no edits.'
         ),
@@ -85,15 +78,12 @@ export const getWorkspaceCleanupSettingsSearchParts = createLocalizedCatalog(
       inactive: {
         // Until archiving exists the rule deletes, so it says so.
         title: WORKSPACE_ARCHIVE_SUPPORTED
-          ? translate(
+          ? t(
               'components.settings.workspaceCleanup.rules.inactiveCleanUp',
               'Clean up inactive workspaces'
             )
-          : translate(
-              'components.settings.workspaceCleanup.rules.inactive',
-              'Delete inactive workspaces'
-            ),
-        description: translate(
+          : t('components.settings.workspaceCleanup.rules.inactive', 'Delete inactive workspaces'),
+        description: t(
           'components.settings.workspaceCleanup.search.inactiveDescription',
           'No activity for a number of days.'
         ),
@@ -104,11 +94,11 @@ export const getWorkspaceCleanupSettingsSearchParts = createLocalizedCatalog(
         ]
       },
       automationRuns: {
-        title: translate(
+        title: t(
           'components.settings.workspaceCleanup.rules.automationRuns',
           'Delete finished automation workspaces'
         ),
-        description: translate(
+        description: t(
           'components.settings.workspaceCleanup.rules.automationRunsDescription',
           'Workspaces an automation run created, once the run has finished.'
         ),
@@ -120,11 +110,11 @@ export const getWorkspaceCleanupSettingsSearchParts = createLocalizedCatalog(
         ]
       },
       orchestrationWorkers: {
-        title: translate(
+        title: t(
           'components.settings.workspaceCleanup.rules.orchestrationWorkers',
           'Delete released orchestration worker workspaces'
         ),
-        description: translate(
+        description: t(
           'components.settings.workspaceCleanup.rules.orchestrationWorkersDescription',
           'Workspaces an orchestration worker used, once the coordinator has released it.'
         ),
@@ -136,11 +126,11 @@ export const getWorkspaceCleanupSettingsSearchParts = createLocalizedCatalog(
         ]
       },
       keepIgnoredFiles: {
-        title: translate(
+        title: t(
           'components.settings.workspaceCleanup.protection.keepIgnoredFiles',
           'Keep workspaces with ignored files'
         ),
-        description: translate(
+        description: t(
           'components.settings.workspaceCleanup.protection.keepIgnoredFilesDescription',
           "Files like .env and local config can't be recovered. node_modules and build output don't count."
         ),
@@ -155,8 +145,8 @@ export const getWorkspaceCleanupSettingsSearchParts = createLocalizedCatalog(
         ]
       },
       activity: {
-        title: translate('components.settings.workspaceCleanup.activity.title', 'Activity'),
-        description: translate(
+        title: t('components.settings.workspaceCleanup.activity.title', 'Activity'),
+        description: t(
           'components.settings.workspaceCleanup.search.activityDescription',
           'What each cleanup run removed and kept.'
         ),

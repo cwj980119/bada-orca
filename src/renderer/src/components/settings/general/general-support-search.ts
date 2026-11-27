@@ -1,11 +1,10 @@
-import { translate } from '@/i18n/i18n'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { translateSearchKeyword } from '../search/settings-search-keywords'
 
-export const getGeneralSupportSearchEntries = createLocalizedCatalog(() => [
+export const getGeneralSupportSearchEntries = createLocalizedCatalog((t) => [
   {
-    title: translate('auto.components.settings.general.search.36a72f0d9e', 'Star Orca on GitHub'),
-    description: translate(
+    title: t('auto.components.settings.general.search.36a72f0d9e', 'Star Orca on GitHub'),
+    description: t(
       'auto.components.settings.general.search.e0b8c8bc25',
       'Support the project with a GitHub star via the gh CLI.'
     ),

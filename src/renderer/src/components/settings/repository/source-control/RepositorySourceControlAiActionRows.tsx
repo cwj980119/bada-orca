@@ -205,7 +205,7 @@ const SelectedRepositoryActionRows = memo(
                     {SOURCE_CONTROL_ACTION_LABELS[actionId]}
                   </p>
                   <p className="text-[11px] text-muted-foreground">
-                    {getActionDescriptions()[actionId]}
+                    {getActionDescriptions(t)[actionId]}
                   </p>
                   <div className="flex flex-wrap gap-x-2 gap-y-1 text-[11px] text-muted-foreground">
                     <span>{actionScopeLabel(hasOverride)}</span>

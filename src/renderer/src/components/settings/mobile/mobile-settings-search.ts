@@ -1,12 +1,11 @@
 import type { SettingsSearchEntry } from '../search/settings-search'
 import { getMobilePaneSearchEntries } from './mobile-pane-search'
-import { translate } from '@/i18n/i18n'
 import { translateSearchKeyword } from '../search/settings-search-keywords'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 
-export const getMobileOverviewSearchEntry = createLocalizedCatalog((): SettingsSearchEntry => ({
-  title: translate('auto.components.settings.mobile.settings.search.ffd52a96e4', 'Mobile'),
-  description: translate(
+export const getMobileOverviewSearchEntry = createLocalizedCatalog((t): SettingsSearchEntry => ({
+  title: t('auto.components.settings.mobile.settings.search.ffd52a96e4', 'Mobile'),
+  description: t(
     'auto.components.settings.mobile.settings.search.671eb4173c',
     'Control terminals and agents from your phone.'
   ),
@@ -46,12 +45,12 @@ export const getMobileOverviewSearchEntry = createLocalizedCatalog((): SettingsS
 }))
 
 export const getMobileSidebarShortcutSearchEntry = createLocalizedCatalog(
-  (): SettingsSearchEntry => ({
-    title: translate(
+  (t): SettingsSearchEntry => ({
+    title: t(
       'auto.components.settings.mobile.settings.search.b305668a18',
       'Show Orca Mobile button'
     ),
-    description: translate(
+    description: t(
       'auto.components.settings.mobile.settings.search.682293cadf',
       'Show the Orca Mobile button at the top of the left sidebar.'
     ),

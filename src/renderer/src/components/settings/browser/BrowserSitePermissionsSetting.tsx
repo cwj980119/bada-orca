@@ -108,7 +108,7 @@ export function BrowserSitePermissionsSetting(): React.JSX.Element {
     entries: BrowserSitePermissionEntry[]
   } | null>(null)
   const entries = loaded?.profileId === profileId ? loaded.entries : null
-  const searchEntry = getBrowserSitePermissionsSearchEntry()
+  const searchEntry = getBrowserSitePermissionsSearchEntry(t)
 
   // Startup may load server profiles; this computer’s permissions need local profiles explicitly.
   useEffect(() => {
@@ -169,7 +169,7 @@ export function BrowserSitePermissionsSetting(): React.JSX.Element {
             <SelectContent align="end">
               {profiles.map((profile) => (
                 <SelectItem key={profile.id} value={profile.id}>
-                  {translateBrowserSessionProfileLabel(profile.label, profile.id)}
+                  {translateBrowserSessionProfileLabel(profile.label, profile.id, t)}
                 </SelectItem>
               ))}
             </SelectContent>

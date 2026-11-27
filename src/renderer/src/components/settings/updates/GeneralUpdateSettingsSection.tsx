@@ -46,7 +46,7 @@ export function GeneralUpdateSettingsSection({
     60_000,
     updateStatus.state === 'not-available' && Boolean(updateStatus.delayedUpdate)
   )
-  const updateCheckHint = getUpdateCheckHint()
+  const updateCheckHint = getUpdateCheckHint(undefined, t)
   // Hide channel switching behind Option/Alt-click because it can downgrade to unvetted builds.
   const [channelSwitcherRevealed, setChannelSwitcherRevealed] = useState(false)
 

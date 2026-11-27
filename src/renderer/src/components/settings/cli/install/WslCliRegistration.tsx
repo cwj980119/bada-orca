@@ -168,7 +168,7 @@ export function WslCliRegistration({
                     'auto.components.settings.WslCliRegistration.0307677bb9',
                     'Checking WSL CLI registration...'
                   )
-                : formatCliUserFacingDetail(status?.detail) ||
+                : formatCliUserFacingDetail(status?.detail, t) ||
                   t(
                     'auto.components.settings.WslCliRegistration.7aa456a460',
                     'Register `orca-ide` in ~/.local/bin inside WSL.'

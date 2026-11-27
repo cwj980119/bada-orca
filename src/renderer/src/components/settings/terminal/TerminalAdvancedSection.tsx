@@ -251,7 +251,7 @@ export function TerminalAdvancedSection({
       {showWindowsPowerShellImplementation &&
       matchesSettingsSearch(
         searchQuery,
-        getTerminalWindowsPowershellImplementationSearchEntry()
+        getTerminalWindowsPowershellImplementationSearchEntry(t)
       ) ? (
         <SearchableSetting
           title={t('auto.components.settings.TerminalPane.1be0263c55', 'PowerShell version')}

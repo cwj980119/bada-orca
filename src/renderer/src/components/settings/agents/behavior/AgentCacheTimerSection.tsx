@@ -34,7 +34,7 @@ export function AgentCacheTimerSection({
           'auto.components.settings.AgentCacheTimerSection.9c20253679',
           'Show a countdown after a Claude agent becomes idle.'
         )}
-        keywords={getAgentCacheTimerSearchEntries().flatMap((entry) => [
+        keywords={getAgentCacheTimerSearchEntries(t).flatMap((entry) => [
           entry.title,
           entry.description ?? '',
           ...(entry.keywords ?? [])

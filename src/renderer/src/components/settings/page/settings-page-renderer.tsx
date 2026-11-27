@@ -1,4 +1,7 @@
+import { ExternalAgentConnections } from '../intranet/ExternalAgentConnections'
 import { SettingsHeader } from '../navigation/SettingsHeader'
+import { IntranetSettingsPane } from '../intranet/IntranetSettingsPane'
+import { SettingsSection } from '../section-layout/SettingsSection'
 import { getGeneralSubPageTitle } from '../general/general-sub-pages'
 import { ActiveSettingsSectionProvider } from '../section-layout/SettingsSection'
 import { SettingsContentScrollElementProvider } from './settings-content-scroll-element'
@@ -168,6 +171,22 @@ export function renderSettingsPage(
             ) : (
               <SettingsContentScrollElementProvider value={interactions.contentScrollElement}>
                 <ActiveSettingsSectionProvider value={model.activeSectionId}>
+                  <SettingsSection
+                    id="intranet"
+                    title={t('intranet.title', 'Intranet & MCP')}
+                    description={t(
+                      'intranet.description',
+                      'Configure company models, MCP servers, skills, knowledge sources and network access.'
+                    )}
+                  >
+                    {view.isSectionMounted('intranet') ? (
+                      <IntranetSettingsPane
+                        settings={model.settings.intranet}
+                        externalConnections={<ExternalAgentConnections />}
+                        save={(intranet) => model.updateSettingsOrThrow({ intranet })}
+                      />
+                    ) : null}
+                  </SettingsSection>
                   {renderAgentsSettingsSection(context, t)}
                   {renderAccountsSettingsSection(context, t)}
                   {renderOrchestrationSettingsSection(context, t)}
@@ -178,7 +197,7 @@ export function renderSettingsPage(
                   {renderGeneralSettingsSection(context, t)}
                   {renderWorkspaceCleanupSettingsSection(context, t)}
                   {renderIntegrationsSettingsSection(context, t)}
-                  {renderBotsSettingsSections(context)}
+                  {renderBotsSettingsSections(context, t)}
                   {renderMobileSettingsSection(context, t)}
                   {renderAutomationsSettingsSection(context, t)}
                   {renderArtifactsSettingsSection(context, t)}

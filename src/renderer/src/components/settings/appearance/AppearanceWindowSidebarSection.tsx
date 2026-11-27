@@ -80,15 +80,15 @@ export function AppearanceWindowSidebarSection({
   const setUsagePercentageDisplay = useAppStore((state) => state.setUsagePercentageDisplay)
   const recordFeatureInteraction = useAppStore((state) => state.recordFeatureInteraction)
   const setWorktreeCardMode = useAppStore((state) => state.setWorktreeCardMode)
-  const visibleStatusBarToggles = useAvailableStatusBarToggles(getStatusBarToggles())
-  const usagePercentageDisplayEntry = getUsagePercentageDisplayEntry()
-  const statusBarUsageFormatEntry = getStatusBarUsageFormatEntry()
+  const visibleStatusBarToggles = useAvailableStatusBarToggles(getStatusBarToggles(t))
+  const usagePercentageDisplayEntry = getUsagePercentageDisplayEntry(t)
+  const statusBarUsageFormatEntry = getStatusBarUsageFormatEntry(t)
   const statusBarUsageFormat = useAppStore((state) => state.statusBarUsageFormat)
   const setStatusBarUsageFormat = useAppStore((state) => state.setStatusBarUsageFormat)
-  const leftSidebarAppearanceEntry = getLeftSidebarAppearanceEntry()
-  const sidebarEntries = getSidebarEntries()
-  const workspaceCardLayoutEntry = getWorkspaceCardLayoutEntry()
-  const layoutEntries = getLayoutEntries()
+  const leftSidebarAppearanceEntry = getLeftSidebarAppearanceEntry(t)
+  const sidebarEntries = getSidebarEntries(t)
+  const workspaceCardLayoutEntry = getWorkspaceCardLayoutEntry(t)
+  const layoutEntries = getLayoutEntries(t)
   const followSymlinkEntry = getFollowSymlinkedDirectoriesEntry(t)
   const statusBarTitle = t('auto.components.settings.AppearancePane.3a5d06686d', 'Status bar')
   const statusBarDescription = t(
@@ -321,9 +321,9 @@ export function AppearanceWindowSidebarSection({
               </SearchableSetting>
 
               <SearchableSetting
-                title={getShowPinnedWorktreesInGroupsEntry().title}
-                description={getShowPinnedWorktreesInGroupsEntry().description}
-                keywords={getShowPinnedWorktreesInGroupsEntry().keywords}
+                title={getShowPinnedWorktreesInGroupsEntry(t).title}
+                description={getShowPinnedWorktreesInGroupsEntry(t).description}
+                keywords={getShowPinnedWorktreesInGroupsEntry(t).keywords}
               >
                 <SettingsSwitchRow
                   label={t(

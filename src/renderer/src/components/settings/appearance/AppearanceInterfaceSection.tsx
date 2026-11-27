@@ -69,7 +69,7 @@ export function AppearanceInterfaceSection({
       title: t('auto.components.settings.AppearanceInterfaceSection.darkTheme', 'Dark theme')
     }
   ]
-  const editorThemeEntry = getCodeEditorThemeEntries()[0]
+  const editorThemeEntry = getCodeEditorThemeEntries(t)[0]
   const editorThemeSlots = [
     {
       base: 'light' as const,
@@ -97,15 +97,15 @@ export function AppearanceInterfaceSection({
   const zoomOutKeyCombos = useShortcutKeyComboDetails('zoom.out')
   const menuBarIconEntry = getMenuBarIconEntries({ showMenuBarIcon: true })[0]
   const systemTrayEntry = getSystemTrayEntries({ showSystemTray: true })[0]
-  const themeEntry = getThemeEntries()[0]
+  const themeEntry = getThemeEntries(t)[0]
   const themeLabel = t('auto.components.settings.AppearancePane.932ff1fbff', 'Theme')
-  const titlebarEntry = getTitlebarEntries()[0]
-  const typographyEntry = getTypographyEntries()[0]
-  const zoomEntry = getZoomEntries()[0]
-  const reduceVisualEffectsEntry = getReduceVisualEffectsEntries()[0]
+  const titlebarEntry = getTitlebarEntries(t)[0]
+  const typographyEntry = getTypographyEntries(t)[0]
+  const zoomEntry = getZoomEntries(t)[0]
+  const reduceVisualEffectsEntry = getReduceVisualEffectsEntries(t)[0]
   const advancedEntries = [
-    ...getTitlebarEntries(),
-    ...getReduceVisualEffectsEntries(),
+    ...getTitlebarEntries(t),
+    ...getReduceVisualEffectsEntries(t),
     ...getSystemTrayEntries({ showSystemTray: isDesktopWindows }),
     ...getMenuBarIconEntries({ showMenuBarIcon: isDesktopMac })
   ]

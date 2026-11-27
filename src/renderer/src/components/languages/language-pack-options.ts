@@ -32,7 +32,10 @@ export function catalogLanguagePacks(
   })
 }
 
-export function languageNames(locale: string): { native: string; english: string } {
+export function languageNames(
+  locale: string,
+  _intlLocale?: string
+): { native: string; english: string } {
   return { native: languageDisplayName(locale, locale), english: languageDisplayName(locale, 'en') }
 }
 
@@ -75,10 +78,13 @@ export function availableCatalogPacks(
 }
 
 /** Native names shared by more than one pack; only those need the publisher to tell them apart. */
-export function sharedLanguageNames(packs: readonly { locale: string }[]): Set<string> {
+export function sharedLanguageNames(
+  packs: readonly { locale: string }[],
+  intlLocale?: string
+): Set<string> {
   const counts = new Map<string, number>()
   for (const pack of packs) {
-    const name = languageNames(pack.locale).native
+    const name = languageNames(pack.locale, intlLocale).native
     counts.set(name, (counts.get(name) ?? 0) + 1)
   }
   return new Set([...counts].filter(([, count]) => count > 1).map(([name]) => name))

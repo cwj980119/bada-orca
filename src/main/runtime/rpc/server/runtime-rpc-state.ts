@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+
 import type { RuntimeTransportMetadata } from '../../../../shared/remote-runtime/bootstrap/runtime-bootstrap'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { RpcDispatcher } from '../dispatcher'
@@ -15,7 +16,6 @@ import type { MobileRelayHostCatalog } from '../../mobile-desktop-relay/mobile-r
 import { RelayRevokeOutbox } from '../../mobile-cloud-relay/pairing/relay-revoke-outbox'
 import { PushUnregisterOutbox } from '../../push/push-unregister-outbox'
 import { RuntimeBinaryMessageRouter } from './runtime-binary-message-router'
-
 import {
   type RuntimeMetadataOwnershipWatch,
   RUNTIME_METADATA_OWNERSHIP_POLL_MS
@@ -27,7 +27,6 @@ import {
   LONG_POLL_CAP,
   SPECIALIZED_LONG_POLL_SHARE
 } from './runtime-rpc-long-poll'
-
 import {
   type MobilePairingOffer,
   type MobileRelayPairingProvider,
@@ -39,7 +38,6 @@ import { DeclaredDesktopClients } from './pairing/declared-desktop-clients'
 import { AuthenticatedSourceRecorder } from './network-source-policy-store'
 import type { ServeNetworkSourceOptions } from './serve-network-source-policy'
 import type { WebSocketSourceGuard } from '../transports/websocket/source-admission/ws-network-source-guard'
-
 export class RuntimeRpcState {
   protected readonly runtime: OrcaRuntimeService
   protected readonly dispatcher: RpcDispatcher
@@ -105,7 +103,10 @@ export class RuntimeRpcState {
   protected readonly binaryMessageRouter = new RuntimeBinaryMessageRouter()
   protected readonly wsDispatchAbortStates = new Map<
     WebSocket,
-    { controllers: Set<AbortController>; abortOnClose: () => void }
+    {
+      controllers: Set<AbortController>
+      abortOnClose: () => void
+    }
   >()
   // Count long-running dispatches separately from socket maxConnections (design §§3.1, 7).
   protected activeLongPolls = 0
@@ -115,7 +116,6 @@ export class RuntimeRpcState {
   protected readonly activeBrowserHostLongPollsByDevice = new Map<string, number>()
   protected clientRequestsInFlight = 0
   protected lastClientRequestAt = Date.now()
-
   constructor({
     runtime,
     userDataPath,
@@ -125,10 +125,8 @@ export class RuntimeRpcState {
     wsPort = DEFAULT_WS_PORT,
     preferPinnedWsPort = false,
     requirePinnedWsPort = false,
-    exposeNetworkByDefault = false,
     pinnedBindHost,
     serveNetworkSources,
-    webClientRoot,
     keepaliveIntervalMs = KEEPALIVE_INTERVAL_MS,
     longPollCap = LONG_POLL_CAP,
     metadataOwnershipPollMs = RUNTIME_METADATA_OWNERSHIP_POLL_MS,
@@ -139,14 +137,17 @@ export class RuntimeRpcState {
     this.userDataPath = userDataPath
     this.pid = pid
     this.platform = platform
-    this.enableWebSocket = enableWebSocket
+    const sshTunnelServer =
+      serveNetworkSources !== undefined &&
+      ['127.0.0.1', '::1', 'localhost'].includes(pinnedBindHost ?? '')
+    this.enableWebSocket = enableWebSocket && sshTunnelServer
     this.wsPort = wsPort
     this.preferPinnedWsPort = preferPinnedWsPort
     this.requirePinnedWsPort = requirePinnedWsPort
-    this.exposeNetworkByDefault = exposeNetworkByDefault
+    this.exposeNetworkByDefault = false
     this.pinnedBindHost = pinnedBindHost ?? null
     this.serveNetworkSources = serveNetworkSources ?? null
-    this.webClientRoot = webClientRoot
+    this.webClientRoot = undefined
     this.keepaliveIntervalMs = keepaliveIntervalMs
     this.longPollCap = longPollCap
     this.metadataOwnershipPollMs = metadataOwnershipPollMs
@@ -163,7 +164,6 @@ export class RuntimeRpcState {
     this.authenticatedSourceRecorder = new AuthenticatedSourceRecorder(userDataPath)
     this.runtime.configureNotificationDismissalStore(userDataPath)
   }
-
   /** Counts a client message for idle exit, from receipt until its dispatch settles. */
   protected trackClientRequest<T>(work: () => Promise<T>): Promise<T> {
     this.clientRequestsInFlight += 1

@@ -1,5 +1,3 @@
-import { toast } from 'sonner'
-import { translate } from '@/i18n/i18n'
 import { openBotHomeTab } from '@/lib/bot-catalog'
 import { useAppStore } from '@/store'
 import { BOTS_GROUP_KEY } from '../../../../shared/sidebar-list/sections/group-keys'
@@ -14,12 +12,6 @@ export async function openCreatedBot(bot: Bot): Promise<boolean> {
     if (collapsedGroups.has(BOTS_GROUP_KEY)) {
       toggleCollapsedGroup(BOTS_GROUP_KEY)
     }
-  } else {
-    toast.error(
-      translate('bots.new.openFailed', '{{name}} was created but could not open yet.', {
-        name: bot.name
-      })
-    )
   }
   return opened
 }

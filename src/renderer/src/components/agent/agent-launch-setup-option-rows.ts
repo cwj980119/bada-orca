@@ -8,6 +8,7 @@ import {
 } from '../../../../shared/agent-launch/picker/agent-launch-picker-text-action'
 import { withLaunchEffortDefault } from './agent-launch-setup-default-effort'
 import { translate } from '@/i18n/i18n'
+import { isIntranetAgent } from '../../../../shared/intranet/intranet-features'
 import type { Translate } from '@/i18n/use-translate'
 import type {
   SessionOptionDescriptor,
@@ -230,18 +231,24 @@ export function agentLaunchSetupCatalogState(
                   agent: entry.label
                 })
               : null
-  const catalogMessage = unsupported
-    ? t(
-        'agentPicker.catalogUnsupportedLaunch',
-        '{{agent}} models are unavailable on this host. Your current choices still apply.',
-        { agent: entry.label }
-      )
-    : (missing ??
-      (settled && !hasModels
-        ? t('agentPicker.catalogEmpty', '{{agent}} has no available models.', {
-            agent: entry.label
-          })
-        : null))
+  const catalogMessage =
+    settled && !hasModels && isIntranetAgent(entry.agent)
+      ? t(
+          'intranet.bots.modelDefault',
+          'Claude Code and OpenCode use existing CLI settings when no company model is registered. You can start chatting without selecting a model.'
+        )
+      : unsupported
+        ? t(
+            'agentPicker.catalogUnsupportedLaunch',
+            '{{agent}} models are unavailable on this host. Your current choices still apply.',
+            { agent: entry.label }
+          )
+        : (missing ??
+          (settled && !hasModels
+            ? t('agentPicker.catalogEmpty', '{{agent}} has no available models.', {
+                agent: entry.label
+              })
+            : null))
   // Retry reads the models again in place; an empty or unsupported answer would just repeat.
   const catalogRetryable = missing !== null
   return { hasModels, catalogPending, catalogMessage, catalogRetryable }

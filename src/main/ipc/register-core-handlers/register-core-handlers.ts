@@ -15,13 +15,7 @@ import type { CommitMessageAgentEnvironmentResolvers } from '../../text-generati
 import { registerFilesystemWatcherHandlers } from '../filesystem/watchers/filesystem-watcher-handlers'
 import { registerGitHubHandlers } from '../source-control/github'
 import { registerGitLabHandlers } from '../source-control/gitlab'
-import { registerHostedReviewHandlers } from '../source-control/hosted-review'
-import { registerLinearHandlers } from '../linear/register-handlers'
-import { registerJiraHandlers } from '../jira/register-handlers'
-import { registerJiraIssueSummaryGenerationHandlers } from '../jira/issue-summary-generation'
-import { registerBitbucketHandlers } from '../source-control/bitbucket'
-import { registerFeedbackHandlers } from '../feedback/feedback'
-import { registerCrashReportingHandlers } from '../crash-reporting/crash-reporting'
+
 import { registerExportHandlers } from '../export'
 import { registerStatsHandlers } from '../stats'
 import { registerMemoryHandlers } from '../memory'
@@ -62,7 +56,7 @@ import { registerEmulatorFrameStreamHandlers } from '../emulator/emulator-frame-
 import { registerEmulatorVideoStreamHandlers } from '../emulator/emulator-video-stream'
 import { registerEmulatorScrcpyTouchHandler } from '../emulator/emulator-scrcpy-touch'
 import { registerEmulatorScrcpyKeyboardHandler } from '../emulator/emulator-scrcpy-keyboard'
-import { registerSpeechHandlers } from '../speech'
+
 import { registerTerminalRenderDesyncEvidenceHandler } from '../terminal-views/terminal-render-desync-evidence'
 import { registerOrcaProfileHandlers } from '../profiles/orca-profiles'
 import { registerCodexAccountHandlers } from '../accounts/codex-accounts'
@@ -70,11 +64,7 @@ import { registerAgentHookHandlers } from '../agent-hooks/agent-hooks'
 import { registerCodexConfigSyncHandlers } from '../accounts/codex-config-sync'
 import { getPtyIdForPaneKey } from '../pty/pane/key-state'
 import { registerClaudeAccountHandlers } from '../accounts/claude-accounts'
-import { registerOpenCodeGoCredentialsHandlers } from '../accounts/opencode-go-credentials'
-import { registerMiniMaxCredentialsHandlers } from '../accounts/minimax-credentials'
-import { registerZcodePlanCredentialsHandlers } from '../accounts/zcode-plan-credentials'
-import { registerGrokAccountHandlers } from '../accounts/grok-accounts'
-import { registerCursorAccountHandlers } from '../accounts/cursor-accounts'
+
 import { registerUpdaterHandlers } from '../../updater/lifecycle/main-window-updater'
 import { registerClipboardHandlers } from '../../window/clipboard/clipboard-ipc-handlers'
 import { setTrustedClipboardRendererWebContentsId } from '../../window/clipboard/clipboard-ipc-sender-trust'
@@ -104,9 +94,7 @@ import {
   closeNotificationDismissalsBeforeRelaunch,
   type CoreHandlerLifecycleOptions
 } from './core-handler-lifecycle'
-
 let registration: Promise<void> | null = null
-
 export async function registerCoreHandlers(
   store: Store,
   runtime: OrcaRuntimeService,
@@ -118,7 +106,7 @@ export async function registerCoreHandlers(
   automations?: AutomationService,
   commitMessageAgentEnv?: CommitMessageAgentEnvironmentResolvers,
   agentAwakeService?: AgentAwakeService,
-  crashReports?: CrashReportStore,
+  _crashReports?: CrashReportStore,
   keybindings?: KeybindingService,
   lifecycleOptions: CoreHandlerLifecycleOptions = {},
   pluginService?: PluginService,
@@ -149,23 +137,9 @@ export async function registerCoreHandlers(
     registerAgentHookHandlers(runtime, { getPtyIdForPaneKey })
     registerCodexConfigSyncHandlers(codexAccounts.runtimeHomeService)
     registerClaudeAccountHandlers(claudeAccounts)
-    registerOpenCodeGoCredentialsHandlers(rateLimits)
-    registerMiniMaxCredentialsHandlers(rateLimits)
-    registerZcodePlanCredentialsHandlers(rateLimits)
-    registerGrokAccountHandlers()
-    registerCursorAccountHandlers()
     registerRateLimitHandlers(rateLimits, codexAccounts)
     registerGitHubHandlers(store, stats, runtime)
     registerGitLabHandlers(store)
-    registerHostedReviewHandlers(store, stats)
-    registerLinearHandlers()
-    registerJiraHandlers()
-    registerJiraIssueSummaryGenerationHandlers(store, commitMessageAgentEnv)
-    registerBitbucketHandlers()
-    registerFeedbackHandlers()
-    if (crashReports) {
-      registerCrashReportingHandlers(crashReports)
-    }
     registerExportHandlers()
     registerStatsHandlers(stats)
     registerMemoryHandlers(store)
@@ -275,7 +249,6 @@ export async function registerCoreHandlers(
       }
     })
     registerUpdaterHandlers(store)
-    registerSpeechHandlers(store, commitMessageAgentEnv)
     void hostsReady.catch((error: unknown) =>
       console.warn('[startup] Host initialization failed:', error)
     )

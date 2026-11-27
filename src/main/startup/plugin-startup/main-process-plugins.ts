@@ -1,9 +1,10 @@
 import { join } from 'node:path'
+
 import { PluginImageCache } from '../../plugins/media/plugin-image-cache'
 import { installPluginImageProtocolHandler } from '../../plugins/media/plugin-image-protocol'
 import { getPluginDesktopFrameServices } from '../../plugins/panels/desktop-actions/plugin-frame-desktop-services'
 import { pluginHostVersion } from '../../../shared/plugins/installation/plugin-host-version'
-import { app, BrowserWindow, net } from 'electron'
+import { app, BrowserWindow } from 'electron'
 import { performance } from 'node:perf_hooks'
 import { PluginService } from '../../plugins/plugin-service'
 import { PluginKillListService } from '../../plugins/catalog/plugin-kill-list-service'
@@ -47,11 +48,7 @@ import { PluginStatusBarState } from '../../plugins/status-bar/plugin-status-bar
 import { createDesktopPluginAppearance } from '../../plugins/appearance/desktop-plugin-appearance'
 import { bindPluginEditorTypography } from '../../plugins/appearance/plugin-editor-typography'
 import { ALL_RPC_METHODS } from '../../runtime/rpc/methods/rpc-method-registry'
-
-const PLUGIN_AUTO_UPDATE_STARTUP_DELAY_MS = 60_000
-// Why: the official catalog fetch must not compete with first paint; opening the marketplace seeds sooner.
-const PLUGIN_MARKETPLACE_SEED_STARTUP_DELAY_MS = 15_000
-
+const PLUGIN_AUTO_UPDATE_STARTUP_DELAY_MS = 60000
 export async function initializeMainProcessPlugins(runtime: OrcaRuntimeService): Promise<void> {
   const store = state.store
   const keybindings = state.keybindings
@@ -62,13 +59,10 @@ export async function initializeMainProcessPlugins(runtime: OrcaRuntimeService):
   state.pluginKillListService = new PluginKillListService({
     pluginsDataDir: getPluginsDataDir(app.getPath('userData'))
   })
-  await state.pluginKillListService.initialize()
   state.pluginInstallStatsService = new PluginInstallStatsService({
     pluginsDataDir: getPluginsDataDir(app.getPath('userData')),
     // Why packaged only (like the safety list): dev and e2e runs must not reach the network unasked.
-    isFetchAllowed: () =>
-      store.getSettings().pluginSystemEnabled === true &&
-      (app.isPackaged || process.env.ORCA_PLUGIN_INSTALL_STATS === '1')
+    isFetchAllowed: () => false
   })
   state.pluginInstallStatsService.onChanged(() => {
     for (const window of BrowserWindow.getAllWindows()) {
@@ -86,19 +80,6 @@ export async function initializeMainProcessPlugins(runtime: OrcaRuntimeService):
     getKillListEntry: (pluginKey) => state.pluginKillListService?.find(pluginKey) ?? null,
     hostVersion: pluginHostVersion(app.getVersion())
   })
-  const requestOfficialMarketplaceSeed = (): void => {
-    if (store.getSettings().pluginSystemEnabled !== true) {
-      return
-    }
-    void state.pluginMarketplaceService
-      ?.seedOfficialSource()
-      .catch((error) =>
-        console.warn('[plugins] failed to configure the official marketplace:', error)
-      )
-    void state.pluginMarketplaceService
-      ?.seedCommunitySource()
-      .catch((error) => console.warn('[plugins] failed to add the community marketplace:', error))
-  }
   state.pluginMarketplaceInstaller = new PluginMarketplaceInstaller({
     marketplace: state.pluginMarketplaceService,
     userDataPath: app.getPath('userData'),
@@ -167,7 +148,7 @@ export async function initializeMainProcessPlugins(runtime: OrcaRuntimeService):
     isKillListed: (pluginKey) => Boolean(state.pluginKillListService?.find(pluginKey))
   })
   // Why packaged only (like the safety list): dev and e2e runs must not update fixtures unasked.
-  const autoUpdateScheduled = app.isPackaged || process.env.ORCA_PLUGIN_AUTO_UPDATE === '1'
+  const autoUpdateScheduled = false
   const syncPluginAutoUpdate = (runNow: boolean): void => {
     if (!autoUpdateScheduled) {
       return
@@ -220,17 +201,6 @@ export async function initializeMainProcessPlugins(runtime: OrcaRuntimeService):
   store.onSettingsChanged((updates) => {
     if (updates.pluginSystemEnabled === true) {
       requestBundledPluginBootstrap()
-      requestOfficialMarketplaceSeed()
-    }
-    if (app.isPackaged && updates.pluginSystemEnabled === true) {
-      void state.pluginKillListService
-        ?.refresh()
-        .catch((error) =>
-          console.warn('[plugins] failed to refresh plugin safety list; using cached state:', error)
-        )
-    }
-    if (app.isPackaged && updates.pluginSystemEnabled !== undefined) {
-      state.pluginKillListService?.syncPeriodicRefresh(updates.pluginSystemEnabled === true)
     }
     if (updates.pluginSystemEnabled !== undefined || updates.pluginUpdatePolicy !== undefined) {
       syncPluginAutoUpdate(true)
@@ -261,14 +231,6 @@ export async function initializeMainProcessPlugins(runtime: OrcaRuntimeService):
       setTimeout(() => syncPluginAutoUpdate(true), PLUGIN_AUTO_UPDATE_STARTUP_DELAY_MS).unref?.()
     })
     .catch((error) => console.warn('[plugins] failed to initialize plugin service:', error))
-  if (app.isPackaged && store.getSettings().pluginSystemEnabled === true) {
-    void state.pluginKillListService
-      .refresh()
-      .catch((error) =>
-        console.warn('[plugins] failed to refresh plugin safety list; using cached state:', error)
-      )
-    state.pluginKillListService.syncPeriodicRefresh(true)
-  }
   state.pluginService.onChanged((event) => {
     if (
       event.contentPacksChanged &&
@@ -290,11 +252,6 @@ export async function initializeMainProcessPlugins(runtime: OrcaRuntimeService):
     }
   })
   requestBundledPluginBootstrap()
-  setTimeout(() => {
-    if (net.isOnline()) {
-      requestOfficialMarketplaceSeed()
-    }
-  }, PLUGIN_MARKETPLACE_SEED_STARTUP_DELAY_MS).unref?.()
   // Filter hook/worktree events server-side by each plugin subscription.
   const forwardAgentStatus = createPluginAgentStatusForwarder(pluginDelegate, pluginService)
   agentHookServer.subscribeEnrichedStatus((enriched) => {

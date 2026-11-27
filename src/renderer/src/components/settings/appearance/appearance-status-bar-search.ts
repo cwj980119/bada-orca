@@ -1,6 +1,5 @@
 import type { StatusBarItem } from '../../../../../shared/ui-chrome/ui-chrome-types'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
-import { translate } from '@/i18n/i18n'
 import { translateSearchKeyword } from '../search/settings-search-keywords'
 import { getAntigravityStatusBarToggleSearchEntry } from './appearance-status-bar-antigravity-toggle-search'
 import { getMiniMaxStatusBarToggleSearchEntry } from './appearance-status-bar-minimax-toggle-search'
@@ -11,7 +10,9 @@ import { getMuseStatusBarToggleSearchEntry } from './appearance-status-bar-muse-
 import { getGitBlameStatusBarToggleSearchEntry } from './appearance-status-bar-git-blame-toggle-search'
 
 export const getStatusBarToggles = createLocalizedCatalog(
-  (): readonly {
+  (
+    t
+  ): readonly {
     id: StatusBarItem
     title: string
     description: string
@@ -20,8 +21,8 @@ export const getStatusBarToggles = createLocalizedCatalog(
   }[] => [
     {
       id: 'claude',
-      title: translate('auto.components.settings.appearance.search.931c53cd16', 'Claude usage'),
-      description: translate(
+      title: t('auto.components.settings.appearance.search.931c53cd16', 'Claude usage'),
+      description: t(
         'auto.components.settings.appearance.search.de50c6f516',
         'Show Claude token and cost usage in the status bar.'
       ),
@@ -45,15 +46,15 @@ export const getStatusBarToggles = createLocalizedCatalog(
           'anthropic'
         )
       ],
-      toggleDescription: translate(
+      toggleDescription: t(
         'settings.appearance.statusBar.claudeToggleDescription',
         'Show Claude token and cost usage for the active workspace.'
       )
     },
     {
       id: 'codex',
-      title: translate('auto.components.settings.appearance.search.40c10c4deb', 'Codex usage'),
-      description: translate(
+      title: t('auto.components.settings.appearance.search.40c10c4deb', 'Codex usage'),
+      description: t(
         'auto.components.settings.appearance.search.e9e4412545',
         'Show Codex token and cost usage in the status bar.'
       ),
@@ -71,15 +72,15 @@ export const getStatusBarToggles = createLocalizedCatalog(
         ...translateSearchKeyword('auto.components.settings.appearance.search.edbf0f63a0', 'cost'),
         ...translateSearchKeyword('auto.components.settings.appearance.search.97957e374e', 'openai')
       ],
-      toggleDescription: translate(
+      toggleDescription: t(
         'settings.appearance.statusBar.codexToggleDescription',
         'Show Codex token and cost usage for the active workspace.'
       )
     },
     {
       id: 'gemini',
-      title: translate('auto.components.settings.appearance.search.585be839e9', 'Gemini usage'),
-      description: translate(
+      title: t('auto.components.settings.appearance.search.585be839e9', 'Gemini usage'),
+      description: t(
         'auto.components.settings.appearance.search.9660c5b2f1',
         'Show Gemini token and cost usage in the status bar.'
       ),
@@ -100,7 +101,7 @@ export const getStatusBarToggles = createLocalizedCatalog(
         ...translateSearchKeyword('auto.components.settings.appearance.search.edbf0f63a0', 'cost'),
         ...translateSearchKeyword('auto.components.settings.appearance.search.51b0ccd6a2', 'google')
       ],
-      toggleDescription: translate(
+      toggleDescription: t(
         'settings.appearance.statusBar.geminiToggleDescription',
         'Show Gemini token and cost usage for the active workspace.'
       )
@@ -108,11 +109,8 @@ export const getStatusBarToggles = createLocalizedCatalog(
     getAntigravityStatusBarToggleSearchEntry(),
     {
       id: 'opencode-go',
-      title: translate(
-        'auto.components.settings.appearance.search.20e7d30150',
-        'OpenCode Go usage'
-      ),
-      description: translate(
+      title: t('auto.components.settings.appearance.search.20e7d30150', 'OpenCode Go usage'),
+      description: t(
         'auto.components.settings.appearance.search.7f72de7cbe',
         'Show OpenCode Go token and cost usage in the status bar.'
       ),
@@ -136,15 +134,15 @@ export const getStatusBarToggles = createLocalizedCatalog(
         ),
         ...translateSearchKeyword('auto.components.settings.appearance.search.edbf0f63a0', 'cost')
       ],
-      toggleDescription: translate(
+      toggleDescription: t(
         'settings.appearance.statusBar.opencodeGoToggleDescription',
         'Show OpenCode Go token and cost usage for the active workspace.'
       )
     },
     {
       id: 'kimi',
-      title: translate('auto.components.settings.appearance.search.c29089716e', 'Kimi usage'),
-      description: translate(
+      title: t('auto.components.settings.appearance.search.c29089716e', 'Kimi usage'),
+      description: t(
         'auto.components.settings.appearance.search.c927a155d5',
         'Show Kimi subscription usage in the status bar.'
       ),
@@ -164,7 +162,7 @@ export const getStatusBarToggles = createLocalizedCatalog(
           'moonshot'
         )
       ],
-      toggleDescription: translate(
+      toggleDescription: t(
         'settings.appearance.statusBar.kimiToggleDescription',
         'Show Kimi subscription usage for the active workspace.'
       )
@@ -176,8 +174,8 @@ export const getStatusBarToggles = createLocalizedCatalog(
     getMuseStatusBarToggleSearchEntry(),
     {
       id: 'ssh',
-      title: translate('auto.components.settings.appearance.search.20b33a61c8', 'Remote hosts'),
-      description: translate(
+      title: t('auto.components.settings.appearance.search.20b33a61c8', 'Remote hosts'),
+      description: t(
         'auto.components.settings.appearance.search.f17d66d0d2',
         'Show remote host connection status in the status bar.'
       ),
@@ -197,15 +195,15 @@ export const getStatusBarToggles = createLocalizedCatalog(
         ),
         ...translateSearchKeyword('auto.components.settings.appearance.search.fe192b060e', 'host')
       ],
-      toggleDescription: translate(
+      toggleDescription: t(
         'settings.appearance.statusBar.sshToggleDescription',
         'Show configured SSH and remote Orca hosts when any are available.'
       )
     },
     {
       id: 'resource-usage',
-      title: translate('auto.components.settings.appearance.search.b8dc238d07', 'Resource manager'),
-      description: translate(
+      title: t('auto.components.settings.appearance.search.b8dc238d07', 'Resource manager'),
+      description: t(
         'auto.components.settings.appearance.search.81ef5abc2f',
         'Show CPU, memory, terminal sessions, and workspace disk usage in the status bar.'
       ),
@@ -234,15 +232,15 @@ export const getStatusBarToggles = createLocalizedCatalog(
         ...translateSearchKeyword('auto.components.settings.appearance.search.90bdc043ea', 'disk'),
         ...translateSearchKeyword('auto.components.settings.appearance.search.cb1cc62cf8', 'space')
       ],
-      toggleDescription: translate(
+      toggleDescription: t(
         'settings.appearance.statusBar.resourceUsageToggleDescription',
         'Show the Resource Manager. Click it for CPU, memory, sessions, daemon controls, and workspace disk scans.'
       )
     },
     {
       id: 'ports',
-      title: translate('auto.components.settings.appearance.search.cf409b6c4d', 'Ports'),
-      description: translate(
+      title: t('auto.components.settings.appearance.search.cf409b6c4d', 'Ports'),
+      description: t(
         'auto.components.settings.appearance.search.0ececfa190',
         'Show live workspace ports in the status bar.'
       ),
@@ -265,7 +263,7 @@ export const getStatusBarToggles = createLocalizedCatalog(
           'workspace'
         )
       ],
-      toggleDescription: translate(
+      toggleDescription: t(
         'settings.appearance.statusBar.portsToggleDescription',
         'Show live workspace ports. Click it for workspace-scoped ports and external listeners.'
       )

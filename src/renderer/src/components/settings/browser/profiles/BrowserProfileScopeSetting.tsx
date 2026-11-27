@@ -14,7 +14,7 @@ export function BrowserProfileScopeSetting({
   updateSettings
 }: BrowserProfileScopeSettingProps): React.JSX.Element {
   const t = useTranslate()
-  const { title, description, keywords } = getBrowserProfileScopeSearchEntry()
+  const { title, description, keywords } = getBrowserProfileScopeSearchEntry(t)
   return (
     <SearchableSetting
       id="browser-profile-scope"

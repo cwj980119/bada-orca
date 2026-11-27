@@ -1,4 +1,5 @@
 import type { AgentLaunchChoices } from '../agent-launch/choices/agent-launch-choices'
+import type { IntranetSettings } from '../intranet/intranet-settings'
 import type { TelemetrySettings } from '../telemetry/telemetry-settings-types'
 import type { BrowserProfileScope } from '../browser/profiles/browser-profile-scope'
 import type { GlobalSettingsBase } from './global-settings-base'
@@ -47,6 +48,7 @@ import type { WorktreeVisibilityDefaults } from '../repository/repo-types'
 export type MiniMaxEndpoint = 'overseas' | 'cn'
 
 export type GlobalSettings = GlobalSettingsBase & {
+  intranet?: IntranetSettings
   workspaceDir: string
   /** Host-owned defaults used when a repository has no explicit visibility override. */
   worktreeVisibilityDefaults?: WorktreeVisibilityDefaults

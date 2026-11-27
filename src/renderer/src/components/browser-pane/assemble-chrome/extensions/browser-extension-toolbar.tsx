@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Pin, Puzzle, Settings2, Store } from 'lucide-react'
+import { Pin, Puzzle, Settings2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/components/ui/context-menu'
@@ -18,8 +18,7 @@ import type {
   BrowserExtensionToolbarAction,
   BrowserExtensionToolbarState
 } from '../../../../../../shared/browser/extensions/browser-extension-toolbar-types'
-import { trackBrowserExtensionsWebStoreOpened } from '@/diagnostics/telemetry/browser-extensions-telemetry'
-import { CHROME_WEB_STORE_HOME_URL } from '../../../../../../shared/browser/extensions/browser-extension-webstore'
+
 import {
   BrowserExtensionContextEntries,
   BrowserExtensionDropdownEntries,
@@ -243,7 +242,6 @@ export function BrowserExtensionsMenuSub({
   const t = useTranslate()
   const openSettingsPage = useAppStore((s) => s.openSettingsPage)
   const openSettingsTarget = useAppStore((s) => s.openSettingsTarget)
-  const openBrowserProfileTab = useAppStore((s) => s.openBrowserProfileTabInActiveWorkspace)
   const recordFeatureInteraction = useAppStore((s) => s.recordFeatureInteraction)
 
   return (
@@ -284,21 +282,7 @@ export function BrowserExtensionsMenuSub({
           ))
         )}
         <DropdownMenuSeparator />
-        <DropdownMenuItem
-          // Why this profile: an install from the store page lands where the store was opened.
-          onSelect={() =>
-            void openBrowserProfileTab(CHROME_WEB_STORE_HOME_URL, state.profileId).then(
-              (opened) => {
-                if (opened) {
-                  trackBrowserExtensionsWebStoreOpened('toolbar_menu')
-                }
-              }
-            )
-          }
-        >
-          <Store className="size-3.5" />
-          {t('browser.extensions.visitWebStore', 'Visit Chrome Web Store')}
-        </DropdownMenuItem>
+        {null}
         <DropdownMenuItem
           onSelect={() => {
             openSettingsPage()

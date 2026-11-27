@@ -64,7 +64,9 @@ function listen(server: Server, port: number): Promise<void> {
 }
 
 type LoopbackCallbackOptions<T> = {
+  rejectedPage?: string
   path: string
+  port?: number
   timeoutMs: number
   errors: LoopbackCallbackErrors
   read: (url: URL) => LoopbackCallbackHit<T>
@@ -209,7 +211,12 @@ export function serveLoopbackCallback<T>(
           return
         }
         if (hit.kind === 'reject') {
-          answer(response, 400, hit.message)
+          answer(
+            response,
+            400,
+            options.rejectedPage ?? hit.message,
+            options.rejectedPage ? ORCA_CLOUD_CALLBACK_RESPONSE_HEADERS : {}
+          )
           rejectFlow(hit.error)
           return
         }
@@ -239,7 +246,7 @@ export function serveLoopbackCallback<T>(
       clearTimeout(timeout)
       options.signal?.removeEventListener('abort', cancel)
     })
-    listen(server, 0).then(
+    listen(server, options.port ?? 0).then(
       () => {
         server.on('error', rejectFlow)
         const address = server.address()

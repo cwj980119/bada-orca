@@ -1,5 +1,4 @@
 import { GENERAL_SETTING_ANCHORS, generalSetting } from '../general/general-setting-anchors'
-import { translate } from '@/i18n/i18n'
 import { translateSearchKeyword } from '../search/settings-search-keywords'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 
@@ -19,10 +18,10 @@ function editorTypographyKeywords(): string[] {
 }
 
 /** Shared by the rows and the General search index so a match always reveals its row. */
-export const getEditorTypographySearchEntries = createLocalizedCatalog(() => ({
+export const getEditorTypographySearchEntries = createLocalizedCatalog((t) => ({
   fontSize: {
-    title: translate('auto.components.settings.editorTypography.253fc29ebb', 'Editor font size'),
-    description: translate(
+    title: t('auto.components.settings.editorTypography.253fc29ebb', 'Editor font size'),
+    description: t(
       'auto.components.settings.editorTypography.fontSizeDesc',
       'Base size for file editors and diff views. Leave empty to follow the terminal font size.'
     ),
@@ -32,8 +31,8 @@ export const getEditorTypographySearchEntries = createLocalizedCatalog(() => ({
     ]
   },
   fontWeight: {
-    title: translate('auto.components.settings.editorTypography.09d72edc6f', 'Editor font weight'),
-    description: translate(
+    title: t('auto.components.settings.editorTypography.09d72edc6f', 'Editor font weight'),
+    description: t(
       'auto.components.settings.editorTypography.fontWeightDesc',
       'Weight for file editors and diff views. Leave empty for regular weight (400).'
     ),
@@ -44,8 +43,8 @@ export const getEditorTypographySearchEntries = createLocalizedCatalog(() => ({
     ]
   },
   lineHeight: {
-    title: translate('auto.components.settings.editorTypography.8e8a87f9ed', 'Editor line height'),
-    description: translate(
+    title: t('auto.components.settings.editorTypography.8e8a87f9ed', 'Editor line height'),
+    description: t(
       'auto.components.settings.editorTypography.lineHeightDesc',
       'Line spacing as a multiple of the editor font size; values of 8 or more are read as pixels. Leave empty or 0 for automatic spacing.'
     ),
@@ -59,11 +58,8 @@ export const getEditorTypographySearchEntries = createLocalizedCatalog(() => ({
     ]
   },
   ligatures: {
-    title: translate(
-      'auto.components.settings.editorTypography.83db4f82b0',
-      'Editor font ligatures'
-    ),
-    description: translate(
+    title: t('auto.components.settings.editorTypography.83db4f82b0', 'Editor font ligatures'),
+    description: t(
       'auto.components.settings.editorTypography.ligaturesDesc',
       'Render ligatures such as => and !== in file editors and diff views.'
     ),
@@ -81,8 +77,8 @@ export const getEditorTypographySearchEntries = createLocalizedCatalog(() => ({
     ]
   },
   fontSmoothing: {
-    title: translate('auto.components.settings.editorTypography.d4b7264499', 'Font smoothing'),
-    description: translate(
+    title: t('auto.components.settings.editorTypography.d4b7264499', 'Font smoothing'),
+    description: t(
       'auto.components.settings.editorTypography.fontSmoothingDesc',
       'How terminals and code editors smooth text. Native draws heavier glyphs, closer to other macOS terminals.'
     ),

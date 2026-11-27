@@ -24,6 +24,7 @@ import { refreshOutstandingDeliveryTrigger } from './schema/migrate-v41'
 import { revokeAgentSessionPublicationFences } from '../../agent-session/agent-session-publication-fence'
 import { RUN_PANE_KEY_MATCH_SUFFIX_SQL } from './pane-key-match'
 import { installWorkerTerminalPriorOwnerIndex } from './worker-terminal/worker-terminal-prior-owner-index'
+import { RUN_CONTROL_GUARDS_SQL } from './runs/run-control-schema'
 
 class OrchestrationDbCore {
   readonly crewChanges = new CrewChanges()
@@ -49,8 +50,10 @@ class OrchestrationDbCore {
   private changedDispatchIds: Set<string> | null = null
   /** The user's auto-close switch; this runtime's choice also governs the remote workers it coordinates. */
   workerAutoReleaseEnabled: (() => boolean) | undefined
+  runControlChanged: (() => void) | undefined
+  runControlClosed: (() => void) | undefined
 
-  constructor(dbPath: (string & {}) | ':memory:') {
+  constructor(readonly dbPath: (string & {}) | ':memory:') {
     this.db = new Database(dbPath)
     // Before WAL and any table, so a new file returns free pages in bounded steps; an existing one needs a VACUUM.
     this.db.pragma('auto_vacuum = INCREMENTAL')
@@ -122,6 +125,7 @@ class OrchestrationDbCore {
         WHERE read = 0 AND delivered_at IS NULL AND delivery_contract <> 'audit_only';
       CREATE INDEX IF NOT EXISTS idx_messages_stop_reports
         ON messages(run_id) WHERE id LIKE 'msg\\_stop\\_%' ESCAPE '\\';
+      ${RUN_CONTROL_GUARDS_SQL}
     `)
     reconcileSettledWorkerDispatches(this.db)
     createCoordinatorMailRoutingTrigger.call(this as unknown as OrchestrationDb)
@@ -170,6 +174,7 @@ class OrchestrationDbCore {
   }
 
   close(): void {
+    this.runControlClosed?.()
     this.closed = true
     this.db.close()
   }

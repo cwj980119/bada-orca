@@ -1,16 +1,12 @@
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
+
 import { isHostShuttingDown } from '../quit/host-shutdown-state'
 import { mainProcessState as state } from '../main-process-state'
-import {
-  reclaimManagedRuntimeReleasesAtLaunch,
-  startManagedRuntimeAutoUpdates
-} from '../../runtime/rpc/methods/host-management/managed-runtime-install'
-
+import { reclaimManagedRuntimeReleasesAtLaunch } from '../../runtime/rpc/methods/host-management/managed-runtime-install'
 // Background chat-journal maintenance waits for this Electron host's serving milestone.
 const serving = Promise.withResolvers<void>()
 // Desktop's automatic journal work also waits for the first-window fence; serve has none.
 let windowFence: Promise<unknown> = Promise.resolve()
-
 /** Serve boots the saved-chat writer now; desktop waits for the first-window fence, so window creation keeps the disk. */
 export function beginChatJournalStartup(
   runtime: Pick<OrcaRuntimeService, 'beginStructuredAgentSessionStartupOpen'>,
@@ -31,7 +27,6 @@ export function beginChatJournalStartup(
     () => {}
   )
 }
-
 /** Serving milestone: maintenance, CI-line watches and runtime release reclaim start after the bounded first-window fence, never the renderer. */
 export function chatJournalHostServing(): void {
   serving.resolve()
@@ -39,9 +34,7 @@ export function chatJournalHostServing(): void {
     .catch(() => {})
     .then(() => {
       if (state.runtime) {
-        state.runtime.startPullRequestWatches({ admit: true })
         reclaimManagedRuntimeReleasesAtLaunch(state.runtime)
-        startManagedRuntimeAutoUpdates()
       }
     })
 }

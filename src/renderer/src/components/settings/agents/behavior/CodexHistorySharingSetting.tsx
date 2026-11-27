@@ -37,7 +37,7 @@ export function CodexHistorySharingSetting({
     settingKey: 'codexShareHistoryAcrossAccounts',
     localEnabled: settings.codexShareHistoryAcrossAccounts !== false,
     updateLocalSettings: updateSettings,
-    updateFailedMessage: getCodexHistorySharingUpdateFailed(hostLabel)
+    updateFailedMessage: getCodexHistorySharingUpdateFailed(hostLabel, t)
   })
   const enabled = setting.state === 'ready' ? setting.enabled : true
   return (

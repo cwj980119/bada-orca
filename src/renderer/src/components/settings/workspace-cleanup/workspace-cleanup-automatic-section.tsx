@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Loader2 } from 'lucide-react'
-import { useTranslate, type Translate } from '@/i18n/use-translate'
+import { useTranslate, type Translate, useIntlLocale } from '@/i18n/use-translate'
 import { formatUiRelativeTime } from '@/i18n/relative-time-format'
 import { cn } from '@/lib/class-names'
 import { formatBytes } from '../../../../../shared/text/format-bytes'
@@ -13,10 +13,10 @@ import { matchesSettingsSearch } from '../search/settings-search'
 import { getWorkspaceCleanupSettingsSearchParts } from './workspace-cleanup-settings-search'
 
 // Intl says "this minute" for both directions under a minute, which reads oddly in a sentence.
-function formatRunTime(diffMs: number, t: Translate): string {
+function formatRunTime(diffMs: number, t: Translate, intlLocale?: string): string {
   // Callers pass a past time as negative and a future one as zero or more.
   if (Math.abs(diffMs) >= 60_000) {
-    return formatUiRelativeTime(diffMs)
+    return formatUiRelativeTime(diffMs, intlLocale)
   }
   return diffMs < 0
     ? t('components.settings.workspaceCleanup.status.justNow', 'just now')
@@ -26,9 +26,10 @@ function formatRunTime(diffMs: number, t: Translate): string {
 function formatLastRun(
   run: WorkspaceCleanupReport['runs'][number],
   now: number,
-  t: Translate
+  t: Translate,
+  intlLocale?: string
 ): string {
-  const when = formatRunTime(Math.min(-1, run.finishedAt - now), t)
+  const when = formatRunTime(Math.min(-1, run.finishedAt - now), t, intlLocale)
   if (run.error) {
     return t(
       'components.settings.workspaceCleanup.status.lastRunFailed',
@@ -103,9 +104,10 @@ export function WorkspaceCleanupAutomaticSection({
   /** The rule rows. */
   children: React.ReactNode
 }): React.JSX.Element {
+  const intlLocale = useIntlLocale()
   const t = useTranslate()
   const query = useAppStateValue((state) => state.settingsSearchQuery)
-  const search = getWorkspaceCleanupSettingsSearchParts()
+  const search = getWorkspaceCleanupSettingsSearchParts(t)
   const lastRun = report?.runs[0]
   const running = cleaningUp || report?.running === true
   const runningText = t(
@@ -136,7 +138,7 @@ export function WorkspaceCleanupAutomaticSection({
     // A run can start in the same update that brings a new result; say the result first, then the
     // start, so neither is lost. The new run's id is only recorded alongside its announcement.
     const parts = [
-      newRun ? formatLastRun(newRun, readAt, t) : null,
+      newRun ? formatLastRun(newRun, readAt, t, intlLocale) : null,
       running && !announcement.running ? runningText : null
     ].filter((part): part is string => part !== null)
     const text = parts.length > 0 ? parts.join(' ') : null
@@ -159,12 +161,12 @@ export function WorkspaceCleanupAutomaticSection({
     details.push(runningText)
   } else {
     if (lastRun) {
-      details.push(formatLastRun(lastRun, readAt, t))
+      details.push(formatLastRun(lastRun, readAt, t, intlLocale))
     }
     if (report?.nextRunAt) {
       details.push(
         t('components.settings.workspaceCleanup.status.nextRun', 'Next run {{when}}.', {
-          when: formatRunTime(Math.max(0, report.nextRunAt - readAt), t)
+          when: formatRunTime(Math.max(0, report.nextRunAt - readAt), t, intlLocale)
         })
       )
     }

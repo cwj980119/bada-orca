@@ -1,5 +1,5 @@
-import { Download, ExternalLink } from 'lucide-react'
-import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
+import { Download } from 'lucide-react'
+
 import type { PluginLanguagePackRegistration } from '../../../../../shared/plugins/artifacts/plugin-language-pack-artifact'
 import {
   availableCatalogPacks,
@@ -14,8 +14,6 @@ import type {
   SettingsSearchableSelectOption
 } from '../form-controls/SettingsSearchableSelect'
 
-const COMMUNITY_TRANSLATIONS_URL = 'https://orca.dev/plugins?kind=translations'
-
 /** Prefix for a catalog pack's dropdown value: choosing it installs, not switches. */
 export const INSTALL_LANGUAGE_VALUE_PREFIX = 'install-language:'
 
@@ -27,18 +25,21 @@ type CommunityEntry = {
 }
 
 /** Built-ins, then installed and installable community packs; no loading row, so the menu never grows. */
-export function languageDropdownGroups({
-  builtIns,
-  installed,
-  catalog,
-  t
-}: {
-  builtIns: readonly SettingsSearchableSelectOption[]
-  installed: readonly PluginLanguagePackRegistration[]
-  /** Catalog packs once loaded; empty while loading, after a failure, or when installs are off. */
-  catalog: readonly CatalogLanguagePack[]
-  t: Translate
-}): SettingsSearchableSelectGroup[] {
+export function languageDropdownGroups(
+  {
+    builtIns,
+    installed,
+    catalog,
+    t
+  }: {
+    builtIns: readonly SettingsSearchableSelectOption[]
+    installed: readonly PluginLanguagePackRegistration[]
+    /** Catalog packs once loaded; empty while loading, after a failure, or when installs are off. */
+    catalog: readonly CatalogLanguagePack[]
+    t: Translate
+  },
+  intlLocale?: string
+): SettingsSearchableSelectGroup[] {
   const available = availableCatalogPacks(installed, catalog)
   const entries: CommunityEntry[] = [
     ...installed.map((pack) => ({
@@ -53,10 +54,14 @@ export function languageDropdownGroups({
       publisher: packPublisher(pack),
       installable: pack
     }))
-  ].sort((a, b) => languageNames(a.locale).native.localeCompare(languageNames(b.locale).native))
-  const sharedNames = sharedLanguageNames(entries)
+  ].sort((a, b) =>
+    languageNames(a.locale, intlLocale).native.localeCompare(
+      languageNames(b.locale, intlLocale).native
+    )
+  )
+  const sharedNames = sharedLanguageNames(entries, intlLocale)
   const community: SettingsSearchableSelectOption[] = entries.map((entry) => {
-    const names = languageNames(entry.locale)
+    const names = languageNames(entry.locale, intlLocale)
     // Why only for duplicates: one publisher per language needs no attribution in a menu.
     const byPublisher = sharedNames.has(names.native)
       ? t('languages.byPublisher', 'by {{publisher}}', { publisher: entry.publisher })
@@ -88,15 +93,6 @@ export function languageDropdownGroups({
             key: 'community',
             heading: t('languages.community', 'Community translations'),
             separated: true,
-            headingAction: {
-              label: t('languages.browseOnline', 'Browse'),
-              ariaLabel: t(
-                'languages.browseOnlineLabel',
-                'Browse community translations on orca.dev (opens in your browser)'
-              ),
-              icon: <ExternalLink className="size-3" />,
-              onSelect: () => openAppHttpLink(COMMUNITY_TRANSLATIONS_URL, { destination: 'system' })
-            },
             options: community
           }
         ]

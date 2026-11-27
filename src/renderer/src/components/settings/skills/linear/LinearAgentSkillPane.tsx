@@ -96,7 +96,7 @@ export function LinearAgentSkillPane(): React.JSX.Element {
         'auto.components.settings.LinearAgentSkillPane.description',
         'How Linear works in Orca: browse issues, start linked workspaces, and let agents update tickets with /orca-linear.'
       )}
-      keywords={getLinearAgentSkillPaneSearchEntries()[0].keywords}
+      keywords={getLinearAgentSkillPaneSearchEntries(t)[0].keywords}
       className="space-y-8"
     >
       <LinearAgentSkillGuide
@@ -121,7 +121,7 @@ export function LinearAgentSkillPane(): React.JSX.Element {
           'auto.components.settings.LinearAgentSkillPane.howToUseDescription',
           'Click a card to copy a prompt. Use these in a Linear-linked worktree after the skill is installed.'
         )}
-        examples={getLinearUsageExamples()}
+        examples={getLinearUsageExamples(t)}
         resolveIcon={resolveLinearExampleIcon}
         slashCommand={`/${ORCA_LINEAR_SKILL_NAME}`}
       />

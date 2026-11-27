@@ -1,6 +1,7 @@
 import { Trans } from 'react-i18next'
 import { LoaderCircle } from 'lucide-react'
 import { i18n } from '@/i18n/i18n'
+import { languageDisplayName } from '@/i18n/ui-intl-formatters'
 import { useTranslate } from '@/i18n/use-translate'
 import type { LanguageOfferSummary } from './device-language-offer'
 import type { LanguageOfferProgress } from './use-language-offer-action'
@@ -92,18 +93,21 @@ export function LanguagePackDiscoverySummary({
     )
   }
   if (hint.kind === 'community') {
-    // Why English literal: the active pack may be broken, so the escape hatch must stay readable.
     return (
-      <span lang="en">
+      <span>
         {error ? (
           <span className="text-destructive">{error}</span>
         ) : hint.publisher ? (
-          `Community translation by ${hint.publisher}.`
+          t('languages.communityBy', 'Community translation by {{publisher}}.', {
+            publisher: hint.publisher
+          })
         ) : (
-          'Community translation.'
+          t('languages.communityDescription', 'Community translation.')
         )}{' '}
         <button type="button" className={linkClassName} disabled={busy} onClick={onRestore}>
-          Switch back to {hint.previousName}
+          {t('languages.switchBackTo', 'Switch back to {{language}}', {
+            language: hint.previousName
+          })}
         </button>
       </span>
     )
@@ -120,7 +124,7 @@ export function LanguagePackDiscoverySummary({
             'languages.offerSentence',
             'Orca is available in {{language}} as a community translation.',
             {
-              language: hint.offer.englishName
+              language: languageDisplayName(hint.offer.locale)
             }
           )
         )}{' '}

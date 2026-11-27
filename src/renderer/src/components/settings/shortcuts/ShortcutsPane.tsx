@@ -141,7 +141,7 @@ export function ShortcutsPane(): React.JSX.Element {
     setRecordingActionId((current) => clearRecordingActionForShortcutMutation(current, actionId))
   }
 
-  const showPolicy = matchesSettingsSearch(searchQuery, getTerminalShortcutPolicySearchEntry())
+  const showPolicy = matchesSettingsSearch(searchQuery, getTerminalShortcutPolicySearchEntry(t))
 
   return (
     <div className="flex h-full min-h-0 flex-col gap-6 overflow-hidden">
@@ -150,7 +150,7 @@ export function ShortcutsPane(): React.JSX.Element {
           <SettingsGroup>
             <ShortcutTerminalPolicyControl
               terminalShortcutPolicy={terminalShortcutPolicy}
-              keywords={getTerminalShortcutPolicySearchEntry().keywords}
+              keywords={getTerminalShortcutPolicySearchEntry(t).keywords}
               updateSettings={updateSettings}
             />
           </SettingsGroup>

@@ -15,7 +15,7 @@ export function WorkspaceCleanupProtectionSection({
   onToggleKeepIgnoredFiles: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const search = getWorkspaceCleanupSettingsSearchParts()
+  const search = getWorkspaceCleanupSettingsSearchParts(t)
   return (
     <SettingsGroup title={t('components.settings.workspaceCleanup.protection.title', 'Protection')}>
       <SettingsRow

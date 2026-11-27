@@ -3,7 +3,7 @@ import { Undo2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { getIntlLocale, translate } from '@/i18n/i18n'
-import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
+import { useIntlLocale, useTranslate, type Translate } from '@/i18n/use-translate'
 import { botErrorMessage } from '@/components/bots/bot-presentation'
 import { type BotMemoryLine, parseBotMemoryFacts } from '../../../../../shared/bot-memory-lines'
 import type { BotMemoryHistoryView } from '../../../../../shared/bots/bot-memory-history'
@@ -20,90 +20,93 @@ function factText({ line }: BotMemoryLine): string {
 }
 
 /** What changed, in a few words. */
-function summary({ by, change }: BotMemoryHistoryView): string {
+function summary({ by, change }: BotMemoryHistoryView, t: Translate = translate): string {
   const { added, removed } = change
   // One row for the whole night, so it says so rather than naming one change.
   if (by.kind === 'tidy-up') {
-    return translate('settings.bots.memoryHistory.tidied', 'Tidied {{count}} lines', {
+    return t('settings.bots.memoryHistory.tidied', 'Tidied {{count}} lines', {
       count: added.length + removed.length
     })
   }
   if (by.kind === 'kept') {
     return added.length === 1
-      ? translate('settings.bots.memoryHistory.keptOne', 'Kept a line another chat wrote over')
-      : translate(
-          'settings.bots.memoryHistory.keptMany',
-          'Kept {{count}} lines other chats wrote over',
-          { count: added.length }
-        )
+      ? t('settings.bots.memoryHistory.keptOne', 'Kept a line another chat wrote over')
+      : t('settings.bots.memoryHistory.keptMany', 'Kept {{count}} lines other chats wrote over', {
+          count: added.length
+        })
   }
   if (added.length === 1 && removed.length <= 1) {
     const fact = factText(added[0])
     return removed.length === 0
-      ? translate('settings.bots.memoryHistory.added', 'Added: {{fact}}', { fact })
-      : translate('settings.bots.memoryHistory.edited', 'Edited: {{fact}}', { fact })
+      ? t('settings.bots.memoryHistory.added', 'Added: {{fact}}', { fact })
+      : t('settings.bots.memoryHistory.edited', 'Edited: {{fact}}', { fact })
   }
   if (added.length === 0 && removed.length === 1) {
-    return translate('settings.bots.memoryHistory.forgot', 'Forgot: {{fact}}', {
+    return t('settings.bots.memoryHistory.forgot', 'Forgot: {{fact}}', {
       fact: factText(removed[0])
     })
   }
   if (removed.length === 0) {
-    return translate('settings.bots.memoryHistory.addedMany', 'Added {{count}} lines', {
+    return t('settings.bots.memoryHistory.addedMany', 'Added {{count}} lines', {
       count: added.length
     })
   }
   return added.length === 0
-    ? translate('settings.bots.memoryHistory.forgotMany', 'Forgot {{count}} lines', {
+    ? t('settings.bots.memoryHistory.forgotMany', 'Forgot {{count}} lines', {
         count: removed.length
       })
-    : translate('settings.bots.memoryHistory.changedMany', 'Changed {{count}} lines', {
+    : t('settings.bots.memoryHistory.changedMany', 'Changed {{count}} lines', {
         count: added.length + removed.length
       })
 }
 
 /** Who made it. */
-function author({ by, chat }: BotMemoryHistoryView): string {
+function author({ by, chat }: BotMemoryHistoryView, t: Translate = translate): string {
   const named = chat
-    ? translate('settings.bots.memoryHistory.chat', 'Chat "{{title}}"', { title: chat })
-    : translate('settings.bots.memoryHistory.aChat', 'A chat')
+    ? t('settings.bots.memoryHistory.chat', 'Chat "{{title}}"', { title: chat })
+    : t('settings.bots.memoryHistory.aChat', 'A chat')
   switch (by.kind) {
     case 'chat':
       return by.source
-        ? translate('settings.bots.memoryHistory.chatFrom', '{{chat}} · from {{source}}', {
+        ? t('settings.bots.memoryHistory.chatFrom', '{{chat}} · from {{source}}', {
             chat: named,
             source: by.source
           })
         : named
     case 'kept':
-      return translate('settings.bots.memoryHistory.kept', 'Orca · {{chat}} wrote over it', {
+      return t('settings.bots.memoryHistory.kept', 'Orca · {{chat}} wrote over it', {
         chat: named
       })
     case 'owner':
-      return translate('settings.bots.memoryHistory.owner', 'You, in Settings')
+      return t('settings.bots.memoryHistory.owner', 'You, in Settings')
     case 'bot':
-      return translate('settings.bots.memoryHistory.bot', 'Forget, from {{chat}}', {
+      return t('settings.bots.memoryHistory.bot', 'Forget, from {{chat}}', {
         chat: named
       })
     case 'undo':
-      return translate('settings.bots.memoryHistory.undo', 'Undo')
+      return t('settings.bots.memoryHistory.undo', 'Undo')
     case 'tidy-up':
-      return translate(
+      return t(
         'settings.bots.memoryHistory.tidyUp',
         'Tidy-up · Undo puts back all of its MEMORY.md changes'
       )
   }
 }
 
-function dayLabel(at: number, now: Date): string {
+function dayLabel(
+  at: number,
+  now: Date,
+  t: Translate = translate,
+  intlLocale: string = getIntlLocale()
+): string {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()
   if (at >= today) {
-    return translate('settings.bots.memoryHistory.today', 'Today')
+    return t('settings.bots.memoryHistory.today', 'Today')
   }
   if (at >= today - DAY_MS) {
-    return translate('settings.bots.memoryHistory.yesterday', 'Yesterday')
+    return t('settings.bots.memoryHistory.yesterday', 'Yesterday')
   }
-  return new Date(at).toLocaleDateString(getIntlLocale(), { month: 'short', day: 'numeric' })
+  return new Date(at).toLocaleDateString(intlLocale, { month: 'short', day: 'numeric' })
 }
 
 function Row({
@@ -131,15 +134,15 @@ function Row({
         className="min-w-0 flex-1 py-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         onClick={onToggle}
       >
-        <span className="block truncate text-sm">{summary(row)}</span>
+        <span className="block truncate text-sm">{summary(row, t)}</span>
         <span className="block truncate text-xs text-muted-foreground">
           {row.undoable
-            ? author(row)
+            ? author(row, t)
             : t(
                 'settings.bots.memoryHistory.secret',
                 '{{author}} · Can’t be undone: it held a secret',
                 {
-                  author: author(row)
+                  author: author(row, t)
                 }
               )}
         </span>
@@ -190,6 +193,7 @@ export function BotMemoryHistory({
   version: string
   onChanged: () => Promise<void>
 }): React.JSX.Element | null {
+  const intlLocale = useIntlLocale()
   const t = useTranslate()
   // Days are named as of the load.
   const [loaded, setLoaded] = useState<{ rows: BotMemoryHistoryView[]; now: Date } | null>(null)
@@ -235,7 +239,7 @@ export function BotMemoryHistory({
   return (
     <ul className="space-y-0.5">
       {rows.flatMap((row, index) => {
-        const day = dayLabel(row.at, now)
+        const day = dayLabel(row.at, now, t, intlLocale)
         const item = (
           <Row
             key={row.id}
@@ -245,7 +249,7 @@ export function BotMemoryHistory({
             onUndo={() => void undoRow(row.id)}
           />
         )
-        return index > 0 && dayLabel(rows[index - 1].at, now) === day
+        return index > 0 && dayLabel(rows[index - 1].at, now, t, intlLocale) === day
           ? [item]
           : [
               <li key={`day:${row.id}`} className="px-2 pt-2 pb-0.5 text-xs text-muted-foreground">

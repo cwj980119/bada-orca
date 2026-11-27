@@ -1,12 +1,11 @@
 import type { SettingsSearchEntry } from '../../search/settings-search'
-import { translate } from '@/i18n/i18n'
 import { translateSearchKeyword } from '../../search/settings-search-keywords'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 
 export const getWslHostsExperimentalSearchEntry = createLocalizedCatalog(
-  (): SettingsSearchEntry => ({
-    title: translate('auto.components.settings.wslHostsExperimental.title', 'WSL distros as hosts'),
-    description: translate(
+  (t): SettingsSearchEntry => ({
+    title: t('auto.components.settings.wslHostsExperimental.title', 'WSL distros as hosts'),
+    description: t(
       'auto.components.settings.wslHostsExperimental.description',
       'Add a WSL 2 distro as a host. Orca runs its server inside the distro, so git, files and terminals in new projects there run natively in Linux.'
     ),

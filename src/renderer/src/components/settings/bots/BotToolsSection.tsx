@@ -118,7 +118,7 @@ function InheritedToolsRow(props: {
   const t = useTranslate()
   const [open, setOpen] = useState(false)
   const panelId = useId()
-  const agent = botAgentLabel(props.agent)
+  const agent = botAgentLabel(props.agent, t)
   const count = props.tools.length
   return (
     <div data-state={open ? 'open' : 'closed'} className="group">
@@ -216,14 +216,14 @@ export function BotToolsSection({ bot }: { bot: Bot }): React.JSX.Element {
     <section className="space-y-3">
       <SettingsSubsectionHeader
         title={t('settings.bots.tools.title', 'Tools')}
-        description={toolsLine(tools, botAgentLabel(bot.agent), intlLocale)}
+        description={toolsLine(tools, botAgentLabel(bot.agent, t), intlLocale, t)}
       />
       {tools && 'unsupported' in tools ? (
         <p className="text-xs text-muted-foreground">
           {t(
             'settings.bots.tools.unsupported',
             'This bot uses the tools set up in {{agent}} itself.',
-            { agent: botAgentLabel(bot.agent) }
+            { agent: botAgentLabel(bot.agent, t) }
           )}
         </p>
       ) : (

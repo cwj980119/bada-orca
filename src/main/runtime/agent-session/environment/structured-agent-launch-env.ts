@@ -1,12 +1,14 @@
 import { buildConfiguredProxyEnv } from '../../../../shared/network/network-proxy'
+import { intranetAgentEnvironment } from '../../../../shared/intranet/intranet-agent-environment'
 import { isTuiAgent } from '../../../../shared/agent-launch/catalog/tui-agent-config'
 import { resolveTuiAgentLaunchEnv } from '../../../../shared/agent-launch/choices/tui-agent-launch-defaults'
 import { overlayEnvironmentVariables } from '../../../../shared/shell/launch/environment-overlay'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
+import { withBadaAgentEnvironment } from '../../../intranet-sso/runtime-intranet-sso'
 
 export type StructuredAgentLaunchEnvSettings = Pick<
   GlobalSettings,
-  'agentDefaultEnv' | 'httpProxyUrl' | 'httpProxyBypassRules'
+  'agentDefaultEnv' | 'httpProxyUrl' | 'httpProxyBypassRules' | 'intranet'
 >
 
 /** The configured proxy minus every spelling of a variable an override sets; proxy readers prefer
@@ -34,14 +36,20 @@ export function structuredAgentLaunchEnv(
   platform: NodeJS.Platform = process.platform
 ): Record<string, string> {
   const agentEnv = isTuiAgent(agent) ? resolveTuiAgentLaunchEnv(agent, settings) : {}
-  return overlayEnvironmentVariables(
-    overlayEnvironmentVariables(
-      configuredProxyEnvUnder(settings, [agentEnv, accountEnv]),
-      agentEnv,
-      platform
-    ),
-    accountEnv,
-    platform
+  return withBadaAgentEnvironment(
+    intranetAgentEnvironment(
+      agent,
+      settings.intranet,
+      overlayEnvironmentVariables(
+        overlayEnvironmentVariables(
+          configuredProxyEnvUnder(settings, [agentEnv, accountEnv]),
+          agentEnv,
+          platform
+        ),
+        accountEnv,
+        platform
+      )
+    )
   )
 }
 

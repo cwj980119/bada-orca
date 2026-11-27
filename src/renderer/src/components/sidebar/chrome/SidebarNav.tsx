@@ -9,8 +9,9 @@ import { useMobileSidebarOnboardingBadge } from './mobile-sidebar-onboarding-bad
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { SetupGuideSidebarEntry } from '../../setup-guide/SetupGuideSidebarEntry'
+
 import { SidebarTaskNavButton } from './SidebarTaskNavButton'
+import { SidebarOrchestrationNavButton } from './SidebarOrchestrationNavButton'
 import { HideSidebarMenu } from './sidebar-nav-controls'
 import { useTranslate } from '@/i18n/use-translate'
 import { lazyWithRetry } from '@/app-shell/startup/lazy-with-retry'
@@ -18,9 +19,9 @@ import type { GlobalSettings } from '../../../../../shared/settings/global-setti
 import { useBotsEnabled } from '@/lib/bot-catalog'
 
 export function shouldShowMobileButton(
-  settings: Partial<Pick<GlobalSettings, 'showMobileButton'>> | null | undefined
+  _settings: Partial<Pick<GlobalSettings, 'showMobileButton'>> | null | undefined
 ): boolean {
-  return settings?.showMobileButton !== false
+  return false
 }
 
 export function shouldShowAutomationsButton(
@@ -125,8 +126,8 @@ const SidebarNav = React.memo(function SidebarNav() {
           ))}
         </span>
       </button>
-      <SetupGuideSidebarEntry />
       <SidebarTaskNavButton />
+      <SidebarOrchestrationNavButton />
       {showArtifactsButton ? (
         <ContextMenu>
           <ContextMenuTrigger asChild>

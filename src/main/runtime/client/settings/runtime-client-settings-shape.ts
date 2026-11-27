@@ -9,6 +9,7 @@ import type { NativeChatDefaultSettings } from '../../../../shared/agent-launch/
 
 export type RuntimeClientSettings = Pick<
   GlobalSettings,
+  | 'intranet'
   | 'defaultTuiAgent'
   | 'newWorkspaceSetupOnly'
   | 'disabledTuiAgents'
@@ -75,6 +76,7 @@ export type RuntimeHostDisplayLabelOverrides = Partial<
 
 export type RuntimeClientSettingsUpdate = Pick<
   Partial<GlobalSettings>,
+  | 'intranet'
   | 'agentStatusHooksEnabled'
   | 'claudeSubagentNavigationEnabled'
   | 'botsEnabled'

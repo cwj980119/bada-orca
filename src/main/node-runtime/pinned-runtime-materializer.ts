@@ -10,7 +10,7 @@ import {
 } from './runtime-archive-download'
 import { findOrcadCachePath } from './orcad-cache-path'
 import { orcadNodeRuntimeExecutable } from '../../shared/remote-runtime/orcad-distribution/orcad-artifacts'
-import { nodeDistMirrorUrl } from '../../shared/node-runtime/node-dist-mirror'
+
 import { configuredNodeDistMirror } from './node-dist-mirror-setting'
 import {
   NODE_RUNTIME_PIN,
@@ -32,6 +32,7 @@ export type PinnedRuntimeMaterializeOptions = {
 
 export type PinnedRuntimeArchive = {
   label: string
+  archiveFile?: string
   url: string
   archiveSha256: string
   /** Defaults to 200 MiB. */
@@ -47,7 +48,7 @@ export type PinnedRuntimeExecutable = PinnedRuntimeArchive & {
 }
 
 function archiveName(archive: PinnedRuntimeArchive): string {
-  return basename(new URL(archive.url).pathname)
+  return archive.archiveFile ?? basename(new URL(archive.url).pathname)
 }
 
 /** Cache archives by pin; verify their hash on every use. */
@@ -65,6 +66,11 @@ export async function materializeVerifiedRuntimeArchive(
   )
   if (cached.verified) {
     return cached.path
+  }
+  if (!archive.url) {
+    throw new Error(
+      `Stage the pinned ${archive.label} archive at ${cached.path} or configure an internal mirror.`
+    )
   }
   const temporaryDir = join(cacheDir, `.download-${process.pid}-${randomUUID()}`)
   await mkdir(temporaryDir, { recursive: true })
@@ -145,6 +151,11 @@ export async function materializeCachedRuntimeExecutable(
     }
     return runtimePath
   }
+  if (!runtime.url) {
+    throw new Error(
+      `Stage the pinned ${runtime.label} executable at ${runtimePath} or configure an internal mirror.`
+    )
+  }
   const runtimeDir = join(runtimePath, '..')
   await mkdir(runtimeDir, { recursive: true })
   const temporaryDir = join(runtimeDir, `.download-${process.pid}-${randomUUID()}`)
@@ -209,7 +220,15 @@ function nodeRuntimeArchive(target: NodeRuntimeTarget): PinnedRuntimeArchive {
   const asset = pinnedNodeRuntimeAsset(target)
   return {
     label: 'Node',
-    url: nodeRuntimeReleaseUrl(asset.source, asset.archive),
+    archiveFile: asset.archive,
+    url: configuredNodeDistMirror()
+      ? nodeRuntimeReleaseUrl(
+          asset.source,
+          asset.archive,
+          NODE_RUNTIME_PIN.version,
+          configuredNodeDistMirror()!
+        )
+      : '',
     archiveSha256: asset.archiveSha256
   }
 }
@@ -219,41 +238,7 @@ async function withNodeDistMirror<T>(
   options: PinnedRuntimeMaterializeOptions,
   run: (archive: PinnedRuntimeArchive, options: PinnedRuntimeMaterializeOptions) => Promise<T>
 ): Promise<T> {
-  const archive = nodeRuntimeArchive(target)
-  const asset = pinnedNodeRuntimeAsset(target)
-  // Mirrors host only the official tree; unofficial builds have one source URL.
-  const mirror = asset.source === 'official' ? configuredNodeDistMirror() : null
-  if (!mirror) {
-    return run(archive, options)
-  }
-  const mirrorUrl = nodeDistMirrorUrl(mirror, NODE_RUNTIME_PIN.version, asset.archive)
-  try {
-    // Do not delay official fallback with mirror retries.
-    return await run({ ...archive, url: mirrorUrl }, { ...options, retryDelaysMs: [] })
-  } catch (mirrorError) {
-    if (options.signal?.aborted) {
-      throw mirrorError
-    }
-    return run(archive, options).catch((error: unknown) => {
-      // Combine network failures only; cancellation/local errors retain their own identity.
-      if (options.signal?.aborted || !(error instanceof DesktopDownloadUnreachableError)) {
-        throw error
-      }
-      const mirrorReason =
-        mirrorError instanceof DesktopDownloadUnreachableError
-          ? mirrorError.reason
-          : `${mirrorUrl}: ${errorMessage(mirrorError)}`
-      throw new DesktopDownloadUnreachableError(
-        `${errorMessage(error)} (the mirror ${mirrorReason} failed too)`,
-        `${mirrorReason}; ${errorReason(error)}`,
-        error
-      )
-    })
-  }
-}
-
-function errorReason(error: unknown): string {
-  return error instanceof DesktopDownloadUnreachableError ? error.reason : errorMessage(error)
+  return run(nodeRuntimeArchive(target), options)
 }
 
 export function materializeNodeRuntimeArchive(

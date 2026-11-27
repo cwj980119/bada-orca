@@ -4,7 +4,6 @@ import { toast } from 'sonner'
 import { Button } from '../../../ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import { emulatorMessageText } from '@/lib/simulator/launch/emulator-error-copy'
-import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 
 type CodedMessage = { message?: string; messageCode?: unknown; messageParams?: unknown }
 
@@ -20,8 +19,6 @@ type MobileEmulatorAvailabilityDetailsProps = {
   configuredPath?: string | null
   onSetAndroidSdkPath: (path: string | null) => void | Promise<void>
 }
-
-const ANDROID_STUDIO_URL = 'https://developer.android.com/studio'
 
 function ToolchainStatusIcon({ ok }: { ok: boolean }): React.JSX.Element {
   return ok ? (
@@ -139,12 +136,7 @@ export function MobileEmulatorAvailabilityDetails({
           actions={
             <>
               {!android.sdkFound ? (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={(event) => openAppHttpLink(ANDROID_STUDIO_URL, { event })}
-                >
+                <Button type="button" size="sm" variant="outline" onClick={(_event) => 'none'}>
                   {t(
                     'auto.components.settings.MobileEmulatorSdkStatus.b94ff260e6',
                     'Download Android Studio'

@@ -19,7 +19,7 @@ export async function selectUiLanguage(
 ): Promise<boolean> {
   const revision = ++selectionRevision
   if (!isPluginUiLanguage(next)) {
-    await loadRendererUiLanguage(next)
+    await loadRendererUiLanguage(next, { reload: true })
   }
   const result = saving.then(async () => {
     if (revision !== selectionRevision || !canCommit()) {

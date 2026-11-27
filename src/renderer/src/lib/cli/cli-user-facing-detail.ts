@@ -1,4 +1,5 @@
 import { translate } from '@/i18n/i18n'
+import type { Translate } from '@/i18n/use-translate'
 
 const KNOWN_CLI_DETAILS: {
   test: RegExp | string
@@ -144,18 +145,16 @@ function registerPathToken(raw: string | undefined): string {
 }
 
 /** Map stable English "Register … to use Orca from …" status details. */
-function formatRegisterCliDetail(normalized: string): string | null {
+function formatRegisterCliDetail(normalized: string, t: Translate = translate): string | null {
   const wsl = normalized.match(/^Register\s*(.*?)\s+to use Orca from WSL\.?$/i)
   if (wsl) {
-    return translate(
-      'auto.lib.cli.detail.registerForWsl',
-      'Register {{path}} to use Orca from WSL.',
-      { path: registerPathToken(wsl[1]) }
-    )
+    return t('auto.lib.cli.detail.registerForWsl', 'Register {{path}} to use Orca from WSL.', {
+      path: registerPathToken(wsl[1])
+    })
   }
   const terminal = normalized.match(/^Register\s*(.*?)\s+to use Orca from the terminal\.?$/i)
   if (terminal) {
-    return translate(
+    return t(
       'auto.lib.cli.detail.registerForTerminal',
       'Register {{path}} to use Orca from the terminal.',
       { path: registerPathToken(terminal[1]) }
@@ -165,7 +164,7 @@ function formatRegisterCliDetail(normalized: string): string | null {
     /^Register\s*(.*?)\s+to use Orca from Command Prompt or PowerShell\.?$/i
   )
   if (windowsShell) {
-    return translate(
+    return t(
       'auto.lib.cli.detail.registerForWindowsShell',
       'Register {{path}} to use Orca from Command Prompt or PowerShell.',
       { path: registerPathToken(windowsShell[1]) }
@@ -174,25 +173,28 @@ function formatRegisterCliDetail(normalized: string): string | null {
   return null
 }
 
-export function formatCliUserFacingDetail(raw: string | null | undefined): string {
+export function formatCliUserFacingDetail(
+  raw: string | null | undefined,
+  t: Translate = translate
+): string {
   if (!raw?.trim()) {
     return ''
   }
   const normalized = stripElectronInvokePrefix(raw.trim())
-  const registerCopy = formatRegisterCliDetail(normalized)
+  const registerCopy = formatRegisterCliDetail(normalized, t)
   if (registerCopy) {
     return registerCopy
   }
   for (const known of KNOWN_CLI_DETAILS) {
     if (typeof known.test === 'string') {
       if (normalized === known.test || normalized.includes(known.test)) {
-        return translate(known.key, known.fallback)
+        return t(known.key, known.fallback)
       }
       continue
     }
     const match = normalized.match(known.test)
     if (match) {
-      return translate(known.key, known.fallback, known.vars?.(match, normalized))
+      return t(known.key, known.fallback, known.vars?.(match, normalized))
     }
   }
   return normalized

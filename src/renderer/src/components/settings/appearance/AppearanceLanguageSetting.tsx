@@ -23,7 +23,7 @@ import { currentFocusTarget, firstConnected } from '@/components/languages/focus
 import { previousUiLanguageName } from '@/components/languages/previous-ui-language-name'
 import { useLanguageReadiness } from '@/i18n/language-readiness'
 import { UI_LANGUAGE_CHOICES, getUiLanguageNativeLabel } from '@/i18n/supported-languages'
-import { useTranslate } from '@/i18n/use-translate'
+import { useTranslate, useIntlLocale } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
 import { SearchableSetting } from '../section-layout/SearchableSetting'
 import { SettingsRow } from '../form-controls/SettingsFormControls'
@@ -52,6 +52,7 @@ function useLanguageSettingOffer(
   offer: DeviceLanguageOffer | null
   catalog: ReturnType<typeof useLanguagePackCatalog>
 } {
+  const intlLocale = useIntlLocale()
   const previous = useAppStore((state) => state.settings?.uiLanguageBeforePlugin)
   const detection = useLanguageReadiness((state) => state.detection)
   const unsupported = detection?.status === 'unsupported'
@@ -70,7 +71,7 @@ function useLanguageSettingOffer(
     }
   }
   const offer = unsupported
-    ? deviceLanguageOffer(installed, catalog.packs, detection.detectedTag)
+    ? deviceLanguageOffer(installed, catalog.packs, detection.detectedTag, intlLocale)
     : null
   return {
     hint: offer ? { kind: 'offer', offer: offerSummary(offer) } : { kind: 'browse' },
@@ -83,6 +84,7 @@ export function AppearanceLanguageSetting({
   uiLanguage,
   forceVisible
 }: AppearanceLanguageSettingProps): React.JSX.Element {
+  const intlLocale = useIntlLocale()
   const t = useTranslate()
   const selection = useLanguageOfferAction()
   const [browserOpen, setBrowserOpen] = useState(false)
@@ -116,7 +118,7 @@ export function AppearanceLanguageSetting({
       browserOpener.current,
       document.querySelector<HTMLElement>(`#${LANGUAGE_ROW_ID} button[role="combobox"]`)
     )
-  const languageEntry = getLanguageEntries()[0]
+  const languageEntry = getLanguageEntries(t)[0]
   const languageTitle = t('settings.appearance.language.title', 'Language')
   const builtInOptions: SettingsSearchableSelectOption[] = UI_LANGUAGE_CHOICES.map(
     (choice, index) => ({
@@ -147,12 +149,15 @@ export function AppearanceLanguageSetting({
       disabled: true
     })
   }
-  const dropdownGroups = languageDropdownGroups({
-    builtIns: builtInOptions,
-    installed: languages.packs,
-    catalog: catalogSupported && catalog.loaded && !catalog.error ? catalog.packs : [],
-    t
-  })
+  const dropdownGroups = languageDropdownGroups(
+    {
+      builtIns: builtInOptions,
+      installed: languages.packs,
+      catalog: catalogSupported && catalog.loaded && !catalog.error ? catalog.packs : [],
+      t
+    },
+    intlLocale
+  )
   const allOptions = dropdownGroups.flatMap((group) => group.options)
   // Why: main shows no description; text appears only when there is something to act on.
   const showDescription = hint.kind !== 'browse' || pending !== null || error !== null

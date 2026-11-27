@@ -41,7 +41,7 @@ export function BotRunsOnPicker({
   /** The computer it runs on (`useBotCreateHost`). */
   hostChoice: BotCreateHostChoice
   /** The agent, already the first one that computer has, with its model and permissions. */
-  setup: BotAgentSetup
+  setup: BotAgentSetup | null
   /** The chosen computer's agent menu (`useBotAgentMenu`). */
   model: NewTabAgentMenuModel
   /** The agents that computer has. */
@@ -61,6 +61,19 @@ export function BotRunsOnPicker({
     Boolean(host.environmentId && updatable(host.environmentId)),
     t
   )
+  if (!setup) {
+    return (
+      <div className="space-y-2">
+        <BotComputerPicker hostChoice={hostChoice} />
+        <p className="text-xs text-muted-foreground">
+          {t(
+            'intranet.bots.noCli',
+            'No supported CLI was detected on this computer. Check its installation path in Agents settings, then scan again.'
+          )}
+        </p>
+      </div>
+    )
+  }
   const chosen = setup.agent
   // What was picked for the agent, as the picker's own trigger names it.
   const picked = [
@@ -113,7 +126,7 @@ export function BotRunsOnPicker({
         <Label>{t('bots.new.agent', 'Agent')}</Label>
         <BotAgentLaunchPicker
           model={model}
-          choices={choices.length ? choices : [chosen]}
+          choices={choices}
           value={setup}
           onChange={onSetupChange}
         />

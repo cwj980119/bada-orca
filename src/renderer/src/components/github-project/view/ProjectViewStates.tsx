@@ -12,7 +12,6 @@ import {
 } from '../../../../../shared/github/projects/project-types'
 
 import type { GitHubProjectViewError } from '../../../../../shared/github/projects/project-result-types'
-import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 
 const ORCA_FEATURE_REQUEST_URL = 'https://github.com/stablyai/orca/issues/new'
 
@@ -123,12 +122,7 @@ function ProjectViewTab({
               'Switch to a Table, Board, or Roadmap view to work with this project in Orca.'
             )}
           </p>
-          <Button
-            type="button"
-            size="xs"
-            variant="outline"
-            onClick={(event) => openAppHttpLink(ORCA_FEATURE_REQUEST_URL, { event })}
-          >
+          <Button type="button" size="xs" variant="outline" onClick={(_event) => 'none'}>
             {t(
               'auto.components.github.project.ProjectViewWrapper.4d2a77a119',
               'File feature request'

@@ -1,15 +1,11 @@
 import { getTerminalClipboardSearchEntries } from '../terminal-clipboard-search'
-import { translate } from '@/i18n/i18n'
 import { translateSearchKeyword } from '../../search/settings-search-keywords'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 
-export const getTerminalPaneAppearanceSearchEntries = createLocalizedCatalog(() => [
+export const getTerminalPaneAppearanceSearchEntries = createLocalizedCatalog((t) => [
   {
-    title: translate(
-      'auto.components.settings.terminal.search.6e795fc619',
-      'Inactive pane opacity'
-    ),
-    description: translate(
+    title: t('auto.components.settings.terminal.search.6e795fc619', 'Inactive pane opacity'),
+    description: t(
       'auto.components.settings.terminal.search.18dd5026c6',
       'Opacity applied to panes that are not currently active.'
     ),
@@ -20,8 +16,8 @@ export const getTerminalPaneAppearanceSearchEntries = createLocalizedCatalog(() 
     ]
   },
   {
-    title: translate('auto.components.settings.terminal.search.9ae234eae2', 'Divider thickness'),
-    description: translate(
+    title: t('auto.components.settings.terminal.search.9ae234eae2', 'Divider thickness'),
+    description: t(
       'auto.components.settings.terminal.search.e58d4040d0',
       'Thickness of the pane divider line.'
     ),
@@ -33,13 +29,10 @@ export const getTerminalPaneAppearanceSearchEntries = createLocalizedCatalog(() 
   }
 ])
 
-export const getTerminalScrollOnUserInputSearchEntry = createLocalizedCatalog(() => [
+export const getTerminalScrollOnUserInputSearchEntry = createLocalizedCatalog((t) => [
   {
-    title: translate(
-      'components.settings.TerminalInteraction.4c690cdfc3',
-      'Scroll to bottom on input'
-    ),
-    description: translate(
+    title: t('components.settings.TerminalInteraction.4c690cdfc3', 'Scroll to bottom on input'),
+    description: t(
       'components.settings.TerminalInteraction.scrollOnUserInputDescription',
       'Typing or pasting while scrolled up jumps to the latest output. Turn off to keep your place.'
     ),
@@ -61,13 +54,10 @@ export const getTerminalScrollOnUserInputSearchEntry = createLocalizedCatalog(()
   }
 ])
 
-export const getTerminalPaneInteractionSearchEntries = createLocalizedCatalog(() => [
+export const getTerminalPaneInteractionSearchEntries = createLocalizedCatalog((t) => [
   {
-    title: translate(
-      'auto.components.settings.terminal.search.scrollSpeed.dd481aaad2',
-      'Scroll speed'
-    ),
-    description: translate(
+    title: t('auto.components.settings.terminal.search.scrollSpeed.dd481aaad2', 'Scroll speed'),
+    description: t(
       'auto.components.settings.terminal.search.scrollSpeed.description',
       'Tune normal terminal scrollback, fast modifier scrolling, and full-screen TUI wheel speed.'
     ),
@@ -84,11 +74,11 @@ export const getTerminalPaneInteractionSearchEntries = createLocalizedCatalog(()
   },
   ...getTerminalScrollOnUserInputSearchEntry(),
   {
-    title: translate(
+    title: t(
       'auto.components.settings.terminal.search.1b00063795',
       'Ask before closing running terminals'
     ),
-    description: translate(
+    description: t(
       'auto.components.settings.terminal.search.ask_before_closing_running_terminals_description',
       'Show a confirmation before closing a terminal that has a running command or agent.'
     ),
@@ -106,8 +96,8 @@ export const getTerminalPaneInteractionSearchEntries = createLocalizedCatalog(()
     ]
   },
   {
-    title: translate('auto.components.settings.terminal.search.64f6b4fdf6', 'Focus follows mouse'),
-    description: translate(
+    title: t('auto.components.settings.terminal.search.64f6b4fdf6', 'Focus follows mouse'),
+    description: t(
       'auto.components.settings.terminal.search.17cc3ea102',
       "Hovering a terminal pane activates it without needing to click. Mirrors Ghostty's focus-follows-mouse setting. Selections and window switching stay safe."
     ),

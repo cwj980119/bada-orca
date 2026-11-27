@@ -218,10 +218,10 @@ export function TerminalSurfacePreview({ settings }: { settings: GlobalSettings 
           </div>
           <div className="flex items-baseline truncate">
             <TerminalDot color={theme?.green ?? '#4eba65'} />
-            <b>Read</b>(src/{CHAT_DEMO_FILE})
+            <b>{t('settings.agents.preview.read', 'Read')}</b>(src/{CHAT_DEMO_FILE})
           </div>
           <div className="truncate pl-[2ch]" style={dim}>
-            ⎿ Read 84 lines
+            ⎿ {t('settings.agents.preview.linesRead', 'Read {{count}} lines', { count: 84 })}
           </div>
           <div className="flex items-baseline">
             <TerminalDot color={foreground} />

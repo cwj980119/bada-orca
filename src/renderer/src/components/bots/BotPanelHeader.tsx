@@ -1,7 +1,7 @@
 // The top of a bot's Activity tab: its picture (edited in place), name, what it is doing now or does next,
 // and its settings.
-import { useMemo, useState } from 'react'
-import { Copy, MoreHorizontal, Pause, Play, Settings, Share2 } from 'lucide-react'
+import { useMemo } from 'react'
+import { Copy, MoreHorizontal, Pause, Play, Settings } from 'lucide-react'
 import { toast } from 'sonner'
 import { AgentStateDot } from '@/components/agent/status/AgentStateDot'
 import { Button } from '@/components/ui/button'
@@ -28,7 +28,6 @@ import { botErrorMessage } from './bot-presentation'
 import { setBotSettingsPlace } from './settings-view/bot-settings-place'
 import { BotPictureButton } from './BotPictureButton'
 import { BotRowLineText, useBotRowLine } from './BotRowActivityLine'
-import { BotShareFlow } from './sharing/BotShareFlow'
 import { formatWaitTime } from './bot-wait-copy'
 import { useBotWorkerWorkspaces } from './use-bot-worker-statuses'
 import { useBotUsageLimitStops } from './use-bot-usage-limit-stops'
@@ -163,7 +162,6 @@ export function BotPanelHeader({
     setBotSettingsPlace('panel', { botId: bot.id, page: null })
     setRightSidebarTab('bot-activity')
   }
-  const [sharing, setSharing] = useState(false)
   return (
     <div className="flex items-center gap-2.5 px-2 pb-1 pt-1 @max-[284px]:gap-1.5">
       <fieldset disabled={offline} className="contents">
@@ -241,10 +239,6 @@ export function BotPanelHeader({
               {bot.paused ? <Play /> : <Pause />}
               {bot.paused ? t('bots.row.resume', 'Resume bot') : t('bots.row.pause', 'Pause bot')}
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setSharing(true)}>
-              <Share2 />
-              {t('bots.share.shareBot', 'Share bot…')}
-            </DropdownMenuItem>
             {folderPath ? (
               <>
                 <DropdownMenuSeparator />
@@ -257,7 +251,6 @@ export function BotPanelHeader({
           </DropdownMenuContent>
         </DropdownMenu>
       </fieldset>
-      {sharing ? <BotShareFlow bot={bot} onClose={() => setSharing(false)} /> : null}
     </div>
   )
 }

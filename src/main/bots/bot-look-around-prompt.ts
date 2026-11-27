@@ -22,9 +22,7 @@ export function lookAroundPrompt(input: {
   return [
     `${LOOK_AROUND_PROMPT_OPENING} and suggest up to ${SUGGESTION_LIMITS.perRun} next steps for their Suggestions list.`,
     '',
-    'This run only reads. Read files, run read-only commands (`gh pr view|list|checks|diff`, `gh issue|run view|list`, `git log|show|diff|status|rev-parse|ls-files`, ' +
-      `\`${cli} bot connectors|list\`, \`${cli} slack find|read|check\`, \`${cli} linear issue|search|list-issues\`, \`${cli} automations list|show\`, \`${cli} repo list\`, \`${cli} worktree ps\`), and suggest. ` +
-      'Anything else is refused; do not retry it, suggest it instead. Do not edit MEMORY.md or any other file.',
+    `This run only reads local company work. Read files and use read-only git log/show/diff/status, ${cli} bot list, ${cli} repo list and ${cli} worktree ps. Do not contact public services, install packages or write files. Suggest changes rather than executing them.`,
     '',
     `Look for: ${input.focus.trim() || DEFAULT_FOCUS}`,
     '',

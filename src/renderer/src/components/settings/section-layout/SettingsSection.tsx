@@ -1,4 +1,5 @@
 import type React from 'react'
+import { isIntranetSettingsSection } from '../../../../../shared/intranet/intranet-features'
 import { createContext, useContext } from 'react'
 import { cn } from '@/lib/class-names'
 import { useAppStore } from '../../../store/index'
@@ -53,6 +54,9 @@ export function SettingsSection({
   const sectionIsActive = isActive ?? activeFromContext === id
   const hasQuery = query.trim() !== ''
   const matchesQuery = !searchEntries || matchesSettingsSearch(query, searchEntries)
+  if (!isIntranetSettingsSection(id)) {
+    return null
+  }
   if (!forceVisible) {
     if (hasQuery) {
       if (!sectionIsActive || !matchesQuery) {

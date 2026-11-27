@@ -4,7 +4,7 @@
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { z } from 'zod'
-import { matchesWebhookCall } from '../../../cloud/packages/connector-contract/src/webhook-matcher'
+import { matchesWebhookCall } from '../../shared/connectors/contract/webhook-matcher'
 import { automationWebhookTrigger } from '../../shared/automation-event-triggers'
 import type { Automation } from '../../shared/automations/automation-definition'
 import type { WebhookWhere } from '../../shared/connector-webhook-contract'

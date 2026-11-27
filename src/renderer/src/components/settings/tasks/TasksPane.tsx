@@ -179,7 +179,7 @@ export function TasksPane({ settings, updateSettings }: TasksPaneProps): React.J
           'auto.components.settings.TasksPane.providersDescription',
           'Each card walks through connection (and skill, for Linear) plus whether it appears in Tasks.'
         )}
-        keywords={getTasksPaneSearchKeywords()}
+        keywords={getTasksPaneSearchKeywords(t)}
         className="divide-y divide-border"
       >
         {TASK_PROVIDERS.map((provider) => {

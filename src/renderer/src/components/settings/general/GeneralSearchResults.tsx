@@ -15,8 +15,8 @@ export function GeneralSearchResults({
 }): React.JSX.Element {
   const t = useTranslate()
   const descriptors = [
-    ...getGeneralWorkspaceSearchDescriptors(),
-    ...getGeneralEditorSearchDescriptors()
+    ...getGeneralWorkspaceSearchDescriptors(t),
+    ...getGeneralEditorSearchDescriptors(t)
   ]
   const pages: GeneralSubPage[] = ['folder', 'worktrees', 'open-in', 'editor']
   return (

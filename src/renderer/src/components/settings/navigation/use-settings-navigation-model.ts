@@ -24,11 +24,13 @@ import { getGeneralEditorSearchDescriptors } from '../editor/general-editor-sear
 import { GENERAL_SUB_PAGE_ENTRY_ANCHORS } from '../general/general-setting-anchors'
 import { getGeneralSubPageTitle } from '../general/general-sub-pages'
 import { translate } from '@/i18n/i18n'
+import { useTranslate } from '@/i18n/use-translate'
 
 export function useSettingsNavigationModel(
   model: SettingsStoreModel,
   interactions: SettingsInteractionController
 ) {
+  const t = useTranslate()
   // Unrelated settings mutations must not recompute scrollback mode.
   if (model.settings?.terminalScrollbackRows !== model.prevScrollbackRows) {
     model.setPrevScrollbackRows(model.settings?.terminalScrollbackRows)
@@ -138,7 +140,7 @@ export function useSettingsNavigationModel(
   const searchCandidates = useMemo(() => {
     // General sub-page rows carry anchors in descriptors, not in their search entries.
     const generalAnchorByTitle = new Map<string, string>([
-      ...[...getGeneralWorkspaceSearchDescriptors(), ...getGeneralEditorSearchDescriptors()].map(
+      ...[...getGeneralWorkspaceSearchDescriptors(t), ...getGeneralEditorSearchDescriptors(t)].map(
         (descriptor) => [descriptor.entry.title, descriptor.sectionId] as const
       ),
       ...GENERAL_SUB_PAGE_ENTRY_ANCHORS.map(
@@ -148,7 +150,7 @@ export function useSettingsNavigationModel(
     return buildSettingsSearchResults(navSections, (section, entry) =>
       section.id === 'general' ? generalAnchorByTitle.get(entry.title) : undefined
     )
-  }, [navSections])
+  }, [navSections, t])
   const getSectionSearchEntries = (sectionId: string) => {
     const section = navSectionById.get(sectionId)
     return section ? getSettingsSectionSearchEntries(section) : []

@@ -1,4 +1,5 @@
 import { translate } from '@/i18n/i18n'
+import type { Translate } from '@/i18n/use-translate'
 import { translateUnassignedLabel } from '@/i18n/unassigned-label'
 import type { KeybindingActionId } from '../../../../../shared/keybindings/types'
 import { tuiAgentDisplayName } from '../../../../../shared/agent-launch/catalog/tui-agent-display-names'
@@ -58,9 +59,9 @@ export function translateKeybindingValidationError(message: string): string {
   return known ? translate(known.key, known.fallback) : message
 }
 
-export function translateShortcutGroupTitle(group: string): string {
+export function translateShortcutGroupTitle(group: string, t: Translate = translate): string {
   const key = GROUP_KEYS[group]
-  return key ? translate(key, group) : group
+  return key ? t(key, group) : group
 }
 
 export function translateShortcutFilterLabel(filter: ShortcutFilter): string {

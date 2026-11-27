@@ -1,10 +1,9 @@
 import { translateSearchKeyword } from '../search/settings-search-keywords'
-import { translate } from '@/i18n/i18n'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 
-export const getGeneralConfirmationSearchEntries = createLocalizedCatalog(() => ({
+export const getGeneralConfirmationSearchEntries = createLocalizedCatalog((t) => ({
   pinned: {
-    title: translate('settings.general.confirmations.pinned', 'Closing a pinned tab'),
+    title: t('settings.general.confirmations.pinned', 'Closing a pinned tab'),
     keywords: [
       ...translateSearchKeyword('settings.general.search.keywords.confirmations', 'confirmations'),
       ...translateSearchKeyword('auto.components.settings.general.search.867dddea41', 'pinned'),
@@ -13,18 +12,12 @@ export const getGeneralConfirmationSearchEntries = createLocalizedCatalog(() => 
       ...translateSearchKeyword('auto.components.settings.general.search.9f8558233a', 'confirm'),
       ...translateSearchKeyword('auto.components.settings.general.search.afa37a34e1', 'close'),
       ...translateSearchKeyword('settings.general.search.keywords.ask_before', 'ask before'),
-      translate(
-        'auto.components.settings.GeneralPane.5cb5475664',
-        'Confirm before closing pinned tabs'
-      )
+      t('auto.components.settings.GeneralPane.5cb5475664', 'Confirm before closing pinned tabs')
     ]
   },
   running: {
-    title: translate(
-      'settings.general.confirmations.running',
-      'Closing a running chat or terminal'
-    ),
-    description: translate(
+    title: t('settings.general.confirmations.running', 'Closing a running chat or terminal'),
+    description: t(
       'settings.general.confirmations.runningHelp',
       'Ask before stopping an agent or command that’s still running.'
     ),
@@ -42,7 +35,7 @@ export const getGeneralConfirmationSearchEntries = createLocalizedCatalog(() => 
       ...translateSearchKeyword('auto.components.settings.general.search.close', 'close'),
       ...translateSearchKeyword('auto.components.settings.general.search.omp', 'OMP'),
       ...translateSearchKeyword('settings.general.search.keywords.ask_before', 'ask before'),
-      translate(
+      t(
         'auto.components.settings.GeneralPane.confirm_running_work_close',
         'Confirm before closing active chats or terminals'
       )
@@ -50,7 +43,7 @@ export const getGeneralConfirmationSearchEntries = createLocalizedCatalog(() => 
   },
   workspace: {
     id: 'general-skip-delete-worktree-confirm',
-    title: translate('settings.general.confirmations.workspace', 'Deleting a workspace'),
+    title: t('settings.general.confirmations.workspace', 'Deleting a workspace'),
     keywords: [
       ...translateSearchKeyword('settings.general.search.keywords.confirmations', 'confirmations'),
       ...translateSearchKeyword('auto.components.settings.general.search.84c67d0108', 'delete'),
@@ -61,7 +54,7 @@ export const getGeneralConfirmationSearchEntries = createLocalizedCatalog(() => 
       ...translateSearchKeyword('auto.components.settings.general.search.7e9b556873', 'skip'),
       ...translateSearchKeyword('auto.components.settings.general.search.0efc9d96ad', 'prompt'),
       ...translateSearchKeyword('settings.general.search.keywords.ask_before', 'ask before'),
-      translate(
+      t(
         'auto.components.settings.GeneralWorkspaceSettingsSection.c2d4beaf3a',
         'Ask before deleting workspaces'
       )
@@ -69,8 +62,8 @@ export const getGeneralConfirmationSearchEntries = createLocalizedCatalog(() => 
   },
   automation: {
     id: 'general-skip-delete-automation-confirm',
-    title: translate('settings.general.confirmations.automation', 'Deleting an automation'),
-    description: translate(
+    title: t('settings.general.confirmations.automation', 'Deleting an automation'),
+    description: t(
       'settings.general.confirmations.automationHelp',
       'Its run history is deleted too.'
     ),
@@ -83,7 +76,7 @@ export const getGeneralConfirmationSearchEntries = createLocalizedCatalog(() => 
       ...translateSearchKeyword('auto.components.settings.general.search.7e9b556873', 'skip'),
       ...translateSearchKeyword('auto.components.settings.general.search.0efc9d96ad', 'prompt'),
       ...translateSearchKeyword('settings.general.search.keywords.ask_before', 'ask before'),
-      translate(
+      t(
         'auto.components.settings.GeneralWorkspaceSettingsSection.3ae2a59ce9',
         'Ask before deleting automations'
       )
@@ -91,8 +84,8 @@ export const getGeneralConfirmationSearchEntries = createLocalizedCatalog(() => 
   },
   artifact: {
     id: 'general-skip-delete-artifact-confirm',
-    title: translate('settings.general.confirmations.artifact', 'Deleting an artifact'),
-    description: translate(
+    title: t('settings.general.confirmations.artifact', 'Deleting an artifact'),
+    description: t(
       'settings.general.confirmations.artifactHelp',
       'Anyone with its public link loses access.'
     ),
@@ -107,7 +100,7 @@ export const getGeneralConfirmationSearchEntries = createLocalizedCatalog(() => 
       ...translateSearchKeyword('auto.components.settings.general.search.7e9b556873', 'skip'),
       ...translateSearchKeyword('auto.components.settings.general.search.0efc9d96ad', 'prompt'),
       ...translateSearchKeyword('settings.general.search.keywords.ask_before', 'ask before'),
-      translate(
+      t(
         'auto.components.settings.GeneralWorkspaceSettingsSection.2ffd7c4fc8',
         'Ask before deleting artifacts'
       )

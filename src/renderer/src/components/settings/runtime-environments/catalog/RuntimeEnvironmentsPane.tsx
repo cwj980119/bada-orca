@@ -150,8 +150,8 @@ export function RuntimeEnvironmentsPane({
     ? isRuntimeEnvironmentRemovalBlocked(settings.activeRuntimeEnvironmentId, pendingRemove.id)
     : false
   const searchEntry = canGeneratePairingUrl
-    ? getRuntimeEnvironmentsSearchEntry()
-    : getWebRuntimeEnvironmentsSearchEntry()
+    ? getRuntimeEnvironmentsSearchEntry(t)
+    : getWebRuntimeEnvironmentsSearchEntry(t)
   const reloadAll = (): void => {
     void loadEnvironments()
     void managedCatalog.reload().catch(() => {})

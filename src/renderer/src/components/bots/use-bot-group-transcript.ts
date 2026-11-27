@@ -1,25 +1,27 @@
 import { useEffect, useReducer } from 'react'
 import { onBotsChanged } from '@/lib/bots-changed-window-event'
 import { callBotRpc, type BotRef } from '@/lib/bot-hosts'
+import { stampBotGroupHosts } from '@/lib/bot-group-catalog-snapshot'
 import {
   reduceBotGroupTranscript,
   type BotGroupTranscript
 } from '../../../../shared/bots/bot-group-transcript'
 
-function readPage(
+async function readPage(
   group: BotRef,
   threadId: string | undefined,
-  beforeSequence?: number
+  beforeSequence?: number,
+  changes?: { afterChange?: number; revision?: number }
 ): Promise<BotGroupTranscript> {
-  return callBotRpc(group, 'bots.groups.read', {
+  const page = await callBotRpc<BotGroupTranscript>(group, 'bots.groups.read', {
     groupId: group.id,
     threadId,
-    beforeSequence
+    beforeSequence,
+    ...changes
   })
+  return { ...page, group: stampBotGroupHosts(group.hostId, [page.group])[0]! }
 }
 
-/** The room's transcript while visible: re-read on every host bots change, older pages on request.
- *  A thread's room is read when `threadId` is set. */
 export function useBotGroupTranscript(
   group: BotRef | undefined,
   threadId: string | undefined,
@@ -35,17 +37,39 @@ export function useBotGroupTranscript(
     }
     const ref = { hostId, id: groupId }
     let closed = false
-    let request = 0
-    const read = () => {
-      const current = ++request
-      void readPage(ref, threadId)
-        .then((page) => {
-          if (!closed && request === current) {
-            apply({ kind: 'recent', page })
-            setError(null)
+    let reading = false
+    let dirty = false
+    let cursor: number | undefined
+    let revision: number | undefined
+    const pump = async () => {
+      reading = true
+      try {
+        while (dirty && !closed) {
+          dirty = false
+          const page = await readPage(ref, threadId, undefined, { afterChange: cursor, revision })
+          if (closed) {
+            return
           }
-        })
-        .catch((error: unknown) => !closed && setError(String(error)))
+          apply({ kind: 'recent', page })
+          cursor = page.cursor
+          revision = page.group.revision
+          dirty = dirty || page.hasMoreChanges === true
+          setError(null)
+        }
+      } catch (error) {
+        dirty = false
+        if (!closed) {
+          setError(String(error))
+        }
+      } finally {
+        reading = false
+      }
+    }
+    const read = () => {
+      dirty = true
+      if (!reading) {
+        void pump()
+      }
     }
     read()
     const stopListening = onBotsChanged(read, hostId, { kinds: ['groups'] })

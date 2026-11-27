@@ -54,9 +54,9 @@ export function AdvancedPane({ settings, updateSettings }: AdvancedPaneProps): R
         )}
       >
         <SearchableSetting
-          title={getAdvancedSearchEntry().http1Compatibility.title}
-          description={getAdvancedSearchEntry().http1Compatibility.description}
-          keywords={getAdvancedSearchEntry().http1Compatibility.keywords}
+          title={getAdvancedSearchEntry(t).http1Compatibility.title}
+          description={getAdvancedSearchEntry(t).http1Compatibility.description}
+          keywords={getAdvancedSearchEntry(t).http1Compatibility.keywords}
           className="space-y-2 py-2"
           id="advanced-http1-compatibility"
         >
@@ -148,7 +148,7 @@ export function AdvancedPane({ settings, updateSettings }: AdvancedPaneProps): R
         id="advanced-uninstall"
         title={t('settings.uninstall.groupTitle', 'Uninstall')}
         className={
-          matchesSettingsSearch(searchQuery, [getAdvancedSearchEntry().uninstall])
+          matchesSettingsSearch(searchQuery, [getAdvancedSearchEntry(t).uninstall])
             ? undefined
             : 'hidden'
         }

@@ -1,98 +1,97 @@
 import type { BrowserWindow } from 'electron'
 import type {
-  LinuxPackageInstallInstructions,
-  UpdateCheckOptions,
-  UpdateStatus
-} from '../../shared/updater/update-status-types'
-import type {
   RemoteServerUpdateInstallResult,
   RemoteServerUpdaterSnapshot,
   RemoteServerUpdateSupport
 } from '../../shared/remote-runtime/host-catalog/remote-server-update'
 import type { ReleaseBuild, ReleaseChannel } from '../../shared/updater/release-channel'
-import type { ReleaseBuildListOptions } from './releases/updater-release-build-cache'
-import { UpdaterSetup, type UpdaterSetupOptions } from './lifecycle/updater-setup'
+import type {
+  LinuxPackageInstallInstructions,
+  UpdateCheckOptions,
+  UpdateStatus
+} from '../../shared/updater/update-status-types'
+import type { UpdaterSetupOptions } from './lifecycle/updater-setup'
 import type { UpdateInstallMode } from './lifecycle/updater-state'
-
-const updater = new UpdaterSetup()
+import type { ReleaseBuildListOptions } from './releases/updater-release-build-cache'
 
 export function resolveUpdateInstallMode(isServeMode: boolean): UpdateInstallMode {
-  return updater.resolveUpdateInstallMode(isServeMode)
+  return isServeMode ? 'unsupported-headless-serve' : 'interactive'
 }
 
 export function getUpdateStatus(): UpdateStatus {
-  return updater.getUpdateStatus()
+  return { state: 'idle' }
 }
 
 export function getRemoteServerUpdateSupport(): RemoteServerUpdateSupport {
-  return updater.getRemoteServerUpdateSupport()
+  return {
+    installMode: 'unsupported-headless-serve',
+    automatic: false,
+    reason: 'updater-unavailable'
+  }
 }
 
 export function getRemoteServerUpdaterSnapshot(runtimeId: string): RemoteServerUpdaterSnapshot {
-  return updater.getRemoteServerUpdaterSnapshot(runtimeId)
+  return {
+    appVersion: '',
+    runtimeId,
+    support: getRemoteServerUpdateSupport(),
+    status: getUpdateStatus()
+  }
 }
 
 export function checkForRemoteServerUpdate(
   runtimeId: string,
-  options?: UpdateCheckOptions
+  _options?: UpdateCheckOptions
 ): RemoteServerUpdaterSnapshot {
-  return updater.checkForRemoteServerUpdate(runtimeId, options)
+  return getRemoteServerUpdaterSnapshot(runtimeId)
 }
 
 export function downloadRemoteServerUpdate(runtimeId: string): RemoteServerUpdaterSnapshot {
-  return updater.downloadRemoteServerUpdate(runtimeId)
+  return getRemoteServerUpdaterSnapshot(runtimeId)
 }
 
-export function installRemoteServerUpdate(runtimeId: string): RemoteServerUpdateInstallResult {
-  return updater.installRemoteServerUpdate(runtimeId)
+export function installRemoteServerUpdate(_runtimeId: string): RemoteServerUpdateInstallResult {
+  throw new Error('This service is not included in the internal edition.')
 }
 
-export function checkForUpdates(): void {
-  updater.checkForUpdates()
-}
+export function checkForUpdates(): void {}
 
-export function checkForUpdatesFromMenu(options?: UpdateCheckOptions): void {
-  updater.checkForUpdatesFromMenu(options)
+export function checkForUpdatesFromMenu(_options?: UpdateCheckOptions): void {
+  throw new Error('This service is not included in the internal edition.')
 }
 
 export function downloadUpdate(): void {
-  updater.downloadUpdate()
+  throw new Error('This service is not included in the internal edition.')
 }
 
 export function quitAndInstall(): void {
-  updater.quitAndInstall()
+  throw new Error('This service is not included in the internal edition.')
 }
 
 export function isQuittingForUpdate(): boolean {
-  return updater.isQuittingForUpdate()
+  return false
 }
 
 export async function getLinuxPackageInstallInstructions(): Promise<LinuxPackageInstallInstructions> {
-  return updater.getLinuxPackageInstallInstructions()
+  throw new Error('This service is not included in the internal edition.')
 }
 
 export async function showLinuxPackage(): Promise<void> {
-  return updater.showLinuxPackage()
+  throw new Error('This service is not included in the internal edition.')
 }
 
 export async function listAvailableReleaseBuilds(
-  channel: ReleaseChannel,
-  options?: ReleaseBuildListOptions
+  _channel: ReleaseChannel,
+  _options?: ReleaseBuildListOptions
 ): Promise<ReleaseBuild[]> {
-  return updater.listAvailableReleaseBuilds(channel, options)
+  return []
 }
 
-export function dismissNudge(): void {
-  updater.dismissNudge()
-}
+export function dismissNudge(): void {}
 
-export function dismissAvailableUpdate(): void {
-  updater.dismissAvailableUpdate()
-}
+export function dismissAvailableUpdate(): void {}
 
 export function setupAutoUpdater(
-  mainWindow: BrowserWindow | null,
-  opts?: UpdaterSetupOptions
-): void {
-  updater.setupAutoUpdater(mainWindow, opts)
-}
+  _mainWindow: BrowserWindow | null,
+  _opts?: UpdaterSetupOptions
+): void {}

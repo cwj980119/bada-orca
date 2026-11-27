@@ -97,7 +97,7 @@ export function RuntimeServerRowMenuItems({
       ) : null}
       {onCheckForUpdates ? (
         <DropdownMenuItem
-          title={getUpdateCheckHint()}
+          title={getUpdateCheckHint(undefined, t)}
           onClick={(event) => onCheckForUpdates(getUpdateCheckClickOptions(event))}
         >
           <RefreshCw />

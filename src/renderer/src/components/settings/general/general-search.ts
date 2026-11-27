@@ -10,10 +10,10 @@ import { getGeneralProjectRuntimeSearchEntries } from './project-runtime/general
 import { getGeneralSupportSearchEntries } from './general-support-search'
 import { getUpdateDelayDescription, getUpdateDelayTitle } from '../updates/update-delay-copy'
 
-export const getGeneralWorkspaceSearchDescriptors = createLocalizedCatalog(() => [
+export const getGeneralWorkspaceSearchDescriptors = createLocalizedCatalog((t) => [
   generalSetting(GENERAL_SETTING_ANCHORS.folder, {
-    title: translate('auto.components.settings.general.search.0e030ce4e3', 'Workspace directory'),
-    description: translate(
+    title: t('auto.components.settings.general.search.0e030ce4e3', 'Workspace directory'),
+    description: t(
       'auto.components.settings.general.search.d0bc793689',
       'Root directory where workspace folders are created.'
     ),
@@ -25,11 +25,8 @@ export const getGeneralWorkspaceSearchDescriptors = createLocalizedCatalog(() =>
     ]
   }),
   generalSetting(GENERAL_SETTING_ANCHORS.worktrees, {
-    title: translate(
-      'auto.components.settings.general.search.externalWorktrees',
-      'External worktrees'
-    ),
-    description: translate(
+    title: t('auto.components.settings.general.search.externalWorktrees', 'External worktrees'),
+    description: t(
       'auto.components.settings.general.search.externalWorktreesDescription',
       'Choose whether worktrees created outside Orca appear by default.'
     ),
@@ -50,21 +47,21 @@ export const getGeneralWorkspaceSearchDescriptors = createLocalizedCatalog(() =>
     ]
   }),
   generalSetting(GENERAL_SETTING_ANCHORS.nesting, {
-    title: translate('settings.general.folder.perProject', 'Folder per project'),
-    description: translate(
+    title: t('settings.general.folder.perProject', 'Folder per project'),
+    description: t(
       'auto.components.settings.general.search.b9cffd374d',
       'Create workspaces inside a repo-named subfolder.'
     ),
     keywords: [
-      translate('auto.components.settings.general.search.11003cbcbd', 'Nest workspaces'),
+      t('auto.components.settings.general.search.11003cbcbd', 'Nest workspaces'),
       ...translateSearchKeyword('auto.components.settings.general.search.ec5049e510', 'nested'),
       ...translateSearchKeyword('auto.components.settings.general.search.9bde064915', 'subfolder'),
       ...translateSearchKeyword('auto.components.settings.general.search.93f6ec5e70', 'directory')
     ]
   }),
   generalSetting(GENERAL_SETTING_ANCHORS.openIn, {
-    title: translate('auto.components.settings.general.search.da5c42780e', 'Open in apps'),
-    description: translate(
+    title: t('auto.components.settings.general.search.da5c42780e', 'Open in apps'),
+    description: t(
       'auto.components.settings.general.search.a916662068',
       "Choose apps available from a workspace's Open in menu."
     ),
@@ -93,13 +90,10 @@ export const getGeneralWorkspaceSearchDescriptors = createLocalizedCatalog(() =>
   })
 ])
 
-export const getGeneralNavigationSearchEntries = createLocalizedCatalog(() => [
+export const getGeneralNavigationSearchEntries = createLocalizedCatalog((t) => [
   {
-    title: translate('auto.components.settings.general.search.b180c1041b', 'Tab order'),
-    description: translate(
-      'auto.components.settings.general.search.e53d585ed6',
-      'Recent or tab strip.'
-    ),
+    title: t('auto.components.settings.general.search.b180c1041b', 'Tab order'),
+    description: t('auto.components.settings.general.search.e53d585ed6', 'Recent or tab strip.'),
     keywords: [
       ...translateSearchKeyword('settings.general.search.keywords.tabs', 'tabs'),
       ...translateSearchKeyword(
@@ -116,13 +110,13 @@ export const getGeneralNavigationSearchEntries = createLocalizedCatalog(() => [
     ]
   },
   {
-    title: translate('settings.general.previewTabs.title', 'Preview tabs'),
-    description: translate(
+    title: t('settings.general.previewTabs.title', 'Preview tabs'),
+    description: t(
       'settings.general.previewTabs.description',
       'Single-clicking a file reuses one preview tab until you edit or pin it.'
     ),
     keywords: [
-      translate(
+      t(
         'auto.components.settings.GeneralPane.editor_preview_tabs',
         'Reuse a preview tab when browsing files'
       ),
@@ -137,17 +131,17 @@ export const getGeneralNavigationSearchEntries = createLocalizedCatalog(() => [
   }
 ])
 
-export const getGeneralCliSearchEntries = createLocalizedCatalog(() => [
+export const getGeneralCliSearchEntries = createLocalizedCatalog((t) => [
   {
-    title: translate('settings.general.cli.otherTerminals', '{{command}} in other terminals', {
+    title: t('settings.general.cli.otherTerminals', '{{command}} in other terminals', {
       command: 'orca'
     }),
-    description: translate(
+    description: t(
       'auto.components.settings.general.search.ca529079bf',
       'Register or remove the Orca CLI command.'
     ),
     keywords: [
-      translate('auto.components.settings.general.search.327e3fa70d', 'Orca CLI'),
+      t('auto.components.settings.general.search.327e3fa70d', 'Orca CLI'),
       ...translateSearchKeyword('settings.general.search.keywords.command_line', 'command line'),
       ...translateSearchKeyword('auto.components.settings.general.search.924a660a78', 'cli'),
       ...translateSearchKeyword('auto.components.settings.general.search.fb4f338a3d', 'path'),
@@ -168,23 +162,23 @@ export const getGeneralCliSearchEntries = createLocalizedCatalog(() => [
   },
   {
     targetSectionId: GENERAL_SETTING_ANCHORS.cliSkill,
-    title: translate('settings.general.cli.skillTitle', 'Orca skill for agents'),
-    description: translate(
+    title: t('settings.general.cli.skillTitle', 'Orca skill for agents'),
+    description: t(
       'auto.components.settings.general.search.244e3fb4c8',
       'Install the Orca skill so agents know to use the Orca CLI.'
     ),
     keywords: [
-      translate('auto.components.settings.general.search.2d9f7b42df', 'Agent skill'),
+      t('auto.components.settings.general.search.2d9f7b42df', 'Agent skill'),
       ...translateSearchKeyword('auto.components.settings.general.search.bda108e66c', 'skill'),
       ...translateSearchKeyword('auto.components.settings.general.search.baa263d6d8', 'agents')
     ]
   }
 ])
 
-export const getGeneralUpdateSearchEntries = createLocalizedCatalog(() => [
+export const getGeneralUpdateSearchEntries = createLocalizedCatalog((t) => [
   {
-    title: translate('auto.components.settings.general.search.0504f69ba0', 'Check for updates'),
-    description: translate(
+    title: t('auto.components.settings.general.search.0504f69ba0', 'Check for updates'),
+    description: t(
       'auto.components.settings.general.search.79ff46776e',
       'Check for app updates and install a newer Orca version.'
     ),

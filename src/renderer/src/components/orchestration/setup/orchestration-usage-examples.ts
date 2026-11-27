@@ -1,12 +1,11 @@
-import { translate } from '@/i18n/i18n'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import type { SkillUsageExample } from '../../../lib/skills/examples/skill-usage-example'
 
-export const getOrchestrationUsageExamples = createLocalizedCatalog((): SkillUsageExample[] => [
+export const getOrchestrationUsageExamples = createLocalizedCatalog((t): SkillUsageExample[] => [
   {
     id: 'handoff',
-    title: translate('auto.lib.orchestration.usage.examples.5e0d489fe1', 'Hand off an active task'),
-    summary: translate(
+    title: t('auto.lib.orchestration.usage.examples.5e0d489fe1', 'Hand off an active task'),
+    summary: t(
       'auto.lib.orchestration.usage.examples.handoffSummary',
       'Move ownership to another agent with enough context to continue.'
     ),
@@ -15,11 +14,8 @@ export const getOrchestrationUsageExamples = createLocalizedCatalog((): SkillUsa
   },
   {
     id: 'worktree-handoff',
-    title: translate(
-      'auto.lib.orchestration.usage.examples.ab0e9803b7',
-      'Hand off to another worktree'
-    ),
-    summary: translate(
+    title: t('auto.lib.orchestration.usage.examples.ab0e9803b7', 'Hand off to another worktree'),
+    summary: t(
       'auto.lib.orchestration.usage.examples.worktreeHandoffSummary',
       'Move work to an agent that is already running in a different branch.'
     ),
@@ -28,8 +24,8 @@ export const getOrchestrationUsageExamples = createLocalizedCatalog((): SkillUsa
   },
   {
     id: 'child-sequence',
-    title: translate('auto.lib.orchestration.usage.examples.bddc4c09b8', 'Run a phased workflow'),
-    summary: translate(
+    title: t('auto.lib.orchestration.usage.examples.bddc4c09b8', 'Run a phased workflow'),
+    summary: t(
       'auto.lib.orchestration.usage.examples.childSequenceSummary',
       'Use child agents one after another when each phase depends on the last.'
     ),
@@ -38,11 +34,11 @@ export const getOrchestrationUsageExamples = createLocalizedCatalog((): SkillUsa
   },
   {
     id: 'child-parallel',
-    title: translate(
+    title: t(
       'auto.lib.orchestration.usage.examples.9e37a5b1b3',
       'Run independent work in parallel'
     ),
-    summary: translate(
+    summary: t(
       'auto.lib.orchestration.usage.examples.childParallelSummary',
       'Split non-overlapping investigation or implementation tasks across child agents.'
     ),
@@ -51,11 +47,11 @@ export const getOrchestrationUsageExamples = createLocalizedCatalog((): SkillUsa
   },
   {
     id: 'child-worktrees',
-    title: translate(
+    title: t(
       'auto.lib.orchestration.usage.examples.f91fe27f2a',
       'Split a large change into smaller PRs'
     ),
-    summary: translate(
+    summary: t(
       'auto.lib.orchestration.usage.examples.prSplitSummary',
       'Give each child agent its own worktree so parallel implementation stays reviewable.'
     ),

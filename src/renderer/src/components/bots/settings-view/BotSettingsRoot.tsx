@@ -1,37 +1,32 @@
+import { IntranetBotConnectionNotice } from '../../settings/intranet/IntranetBotConnectionNotice'
 // The settings view's root: the bot's card, then Agent, Schedule, Soul and memory, Access and Notifications, then Delete.
-import { useContext, useState } from 'react'
+import { useContext } from 'react'
 import {
   Activity,
-  BookOpen,
   Bot as BotIcon,
   Brain,
   Eye,
   Laptop,
   Moon,
-  Plug,
   Server,
-  Share2,
   Shield,
   Smile,
-  Trash2,
-  Users,
-  Wrench
+  Trash2
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
-import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
-import { useAccessRequests } from '@/lib/bot-access-requests'
-import { useAppStore } from '@/store'
+import { useTranslate, useIntlLocale } from '@/i18n/use-translate'
+
 import { nativeChatPermissionModeLabel } from '@/components/native-chat/session/options/controls/native-chat-permission-mode-labels'
 import { savedChatPermissionMode } from '../../../../../shared/agent-launch/permissions/agent-chat-permission-mode'
 import {
   agentChatPermissionModes,
   chatAsksNoApprovals
 } from '../../../../../shared/agent-launch/permissions/agent-chat-permission-support'
-import { botMembersFrom, type Bot } from '../../../../../shared/bot-types'
+import type { Bot } from '../../../../../shared/bot-types'
 import { botLookAround, lookAroundSupported } from '../../../../../shared/bots/bot-look-around'
 import { botTidyUp } from '../../../../../shared/bots/bot-tidy-up'
-import { botToolsSupported } from '../../../../../shared/bot-tools'
+
 import type { BotUpdateParams } from '../../../../../shared/rpc-contract/bots-params'
 import type { BotHome } from '../../settings/bots/bot-home-files'
 import { useBotMemoryTopicCount } from '../../settings/bots/use-bot-memory-topics'
@@ -39,51 +34,21 @@ import { useBotNotificationToggles } from '../../settings/bots/use-bot-notificat
 import { useBotPictureSetting } from '../../settings/bots/use-bot-picture-setting'
 import { BotNameInlineEdit } from '../BotNameInlineEdit'
 import { BotPictureButton } from '../BotPictureButton'
-import { ACCOUNT_CONNECTORS, useBotConnectorState } from '../bot-connectors'
+
 import { botAgentLabel, botFolderDisplay } from '../bot-presentation'
-import {
-  lookAroundLine,
-  memoryLine,
-  namesLine,
-  tidyUpLine,
-  toolsLine,
-  whoCanAskLine
-} from '../bot-settings-row-states'
+import { lookAroundLine, memoryLine, tidyUpLine } from '../bot-settings-row-states'
 import { useBotSoulDescription } from '../bot-soul-description'
-import { useBotTools } from '../bot-tool-checks'
+
 import { useBotActivity } from '../use-bot-activity'
 import { useBotTidyUp } from '../use-bot-tidy-up'
 import { useDeleteBot } from '../use-delete-bot'
-import { BotShareFlow } from '../sharing/BotShareFlow'
-import { BotSharedFromLine } from './BotSharedFromLine'
-import { BotSharingGroup } from './BotSharingPage'
+
 import { useBotComputerName } from './BotComputerPage'
 import type { BotSettingsPage } from './bot-settings-place'
 import { SettingsControlsOffContext, SettingsInsetGroup, SettingsInsetRow } from './BotSettingsRows'
 import { BotItemsSettingsGroup } from './BotItemsSettingsGroup'
 
 type Update = (updates: BotUpdateParams['updates']) => Promise<Bot | null>
-
-function useAccessLines(bot: Bot): { connectors: string; whoCanAsk: string } {
-  const intlLocale = useIntlLocale()
-  const state = useBotConnectorState(bot)
-  const requests = useAccessRequests().filter(
-    (request) => request.botId === bot.id && request.hostId === bot.hostId
-  ).length
-  return {
-    connectors: namesLine(
-      state.catalog.filter(state.added).map((connector) => connector.label),
-      intlLocale
-    ),
-    whoCanAsk: whoCanAskLine(
-      ACCOUNT_CONNECTORS.filter((connector) => connector.id !== 'google').map((connector) => ({
-        label: connector.label,
-        people: botMembersFrom(bot.members, connector.id).length
-      })),
-      requests
-    )
-  }
-}
 
 function permissionLine(bot: Bot, t: ReturnType<typeof useTranslate>): string {
   if (chatAsksNoApprovals(bot.agent)) {
@@ -110,6 +75,7 @@ function ScheduleGroup({
 }): React.JSX.Element {
   const t = useTranslate()
   const lookAround = botLookAround(bot)
+  const intlLocale = useIntlLocale()
   const tidyUp = botTidyUp(bot)
   const { upNext } = useBotActivity(bot)
   const { view: tidyView } = useBotTidyUp(bot)
@@ -123,7 +89,7 @@ function ScheduleGroup({
       <SettingsInsetRow
         icon={<Eye />}
         title={lookAroundTitle}
-        detail={lookAroundLine(lookAround, upNext?.state.lastLookedAt)}
+        detail={lookAroundLine(lookAround, upNext?.state.lastLookedAt, undefined, t, intlLocale)}
         page="look-around"
         onOpen={() => open('look-around')}
         end={
@@ -137,7 +103,7 @@ function ScheduleGroup({
       <SettingsInsetRow
         icon={<Moon />}
         title={tidyUpTitle}
-        detail={tidyUpLine(tidyUp, tidyView?.last?.at)}
+        detail={tidyUpLine(tidyUp, tidyView?.last?.at, undefined, t, intlLocale)}
         page="tidy-up"
         onOpen={() => open('tidy-up')}
         end={
@@ -174,67 +140,9 @@ function SoulAndMemoryGroup({
       <SettingsInsetRow
         icon={<Brain />}
         title={t('settings.bots.memory', 'Memory')}
-        detail={memoryLine(topicFiles)}
+        detail={memoryLine(topicFiles, t)}
         page="memory"
         onOpen={() => open('memory')}
-      />
-    </SettingsInsetGroup>
-  )
-}
-
-function AccessGroup({
-  bot,
-  open
-}: {
-  bot: Bot
-  open: (page: BotSettingsPage) => void
-}): React.JSX.Element {
-  const t = useTranslate()
-  const intlLocale = useIntlLocale()
-  const lines = useAccessLines(bot)
-  const { view } = useBotTools(botToolsSupported(bot.agent) ? bot : null, 'finished')
-  const repos = useAppStore((state) => state.repos)
-  const skills = namesLine(
-    (bot.skillProjects ?? []).flatMap(
-      (id) => repos.find((repo) => repo.id === id)?.displayName ?? []
-    ),
-    intlLocale
-  )
-  return (
-    <SettingsInsetGroup title={t('bots.settingsView.access', 'Access')}>
-      <SettingsInsetRow
-        icon={<Plug />}
-        title={t('settings.bots.connectors', 'Connectors')}
-        detail={lines.connectors}
-        page="connectors"
-        onOpen={() => open('connectors')}
-      />
-      <SettingsInsetRow
-        icon={<Users />}
-        title={t('bots.settingsView.whoCanAsk', 'Who can ask')}
-        detail={lines.whoCanAsk}
-        page="who-can-ask"
-        onOpen={() => open('who-can-ask')}
-      />
-      <SettingsInsetRow
-        icon={<Wrench />}
-        title={t('settings.bots.tools.title', 'Tools')}
-        detail={
-          toolsLine(
-            view.status === 'ready' ? view.tools : null,
-            botAgentLabel(bot.agent),
-            intlLocale
-          ) ?? undefined
-        }
-        page="tools"
-        onOpen={() => open('tools')}
-      />
-      <SettingsInsetRow
-        icon={<BookOpen />}
-        title={t('settings.bots.skills.title', 'Skills')}
-        detail={skills}
-        page="skills"
-        onOpen={() => open('skills')}
       />
     </SettingsInsetGroup>
   )
@@ -290,12 +198,10 @@ export function BotSettingsRoot({
   const state = bot.paused
     ? t('bots.settingsPage.paused', 'Paused')
     : t('bots.settingsPage.active', 'Active')
-  const model = bot.launch?.model ?? t('bots.settingsView.chatDefault', 'your chat default')
-  const [sharing, setSharing] = useState(false)
+  const model = bot.launch?.model ?? t('intranet.bots.defaultModel', 'Configured default')
   const picture = useBotPictureSetting(bot, update)
   return (
     <>
-      {sharing ? <BotShareFlow bot={bot} onClose={() => setSharing(false)} /> : null}
       <div className="flex flex-wrap items-center gap-3 rounded-[10px] bg-foreground/[0.035] p-3">
         <div className="flex min-w-0 flex-1 basis-40 items-center gap-3">
           <fieldset disabled={controlsOff} className="contents">
@@ -317,19 +223,8 @@ export function BotSettingsRoot({
             <span className="block truncate text-xs leading-4 text-muted-foreground">
               {[botAgentLabel(bot.agent), state, computer].join(' · ')}
             </span>
-            <BotSharedFromLine bot={bot} />
           </div>
         </div>
-        <Button
-          variant="outline"
-          size="sm"
-          className="@max-[300px]/settings-view:w-full"
-          disabled={controlsOff}
-          onClick={() => setSharing(true)}
-        >
-          <Share2 />
-          {t('bots.settingsView.share', 'Share…')}
-        </Button>
       </div>
       <SettingsInsetGroup title={t('settings.bots.agent', 'Agent')}>
         <SettingsInsetRow
@@ -371,8 +266,7 @@ export function BotSettingsRoot({
       ) : null}
       <BotItemsSettingsGroup bot={bot} update={update} />
       {home ? <SoulAndMemoryGroup home={home} open={open} /> : null}
-      <AccessGroup bot={bot} open={open} />
-      <BotSharingGroup bot={bot} open={open} />
+      <IntranetBotConnectionNotice />
       <NotificationsGroup bot={bot} update={update} />
       <div>
         <Button

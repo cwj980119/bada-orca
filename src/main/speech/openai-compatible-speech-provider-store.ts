@@ -26,13 +26,12 @@ const providerSchema = z.object({
   apiKey: z.string().catch('')
 }) satisfies z.ZodType<OpenAiCompatibleSpeechProvider>
 
-/** Accepts a base like `https://api.groq.com/openai/v1` or the full transcriptions URL. */
 export function openAiCompatibleTranscriptionUrl(baseUrl: string): string {
   let url: URL
   try {
     url = new URL(baseUrl.trim())
   } catch {
-    throw new Error('Enter a full base URL, such as https://api.groq.com/openai/v1')
+    throw new Error('Enter the internal service base URL')
   }
   if (url.protocol !== 'https:' && url.protocol !== 'http:') {
     throw new Error('The base URL must start with https:// or http://')

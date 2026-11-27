@@ -36,18 +36,18 @@ export function ExperimentalPane({
 }: ExperimentalPaneProps): React.JSX.Element {
   const t = useTranslate()
   const searchQuery = useAppStore((s) => s.settingsSearchQuery)
-  const showPet = matchesSettingsSearch(searchQuery, [getExperimentalSearchEntry().pet])
+  const showPet = matchesSettingsSearch(searchQuery, [getExperimentalSearchEntry(t).pet])
   const showAgentDashboard = matchesSettingsSearch(searchQuery, [
-    getExperimentalSearchEntry().agentDashboard
+    getExperimentalSearchEntry(t).agentDashboard
   ])
   const showTerminalAttention = matchesSettingsSearch(searchQuery, [
-    getExperimentalSearchEntry().terminalAttention
+    getExperimentalSearchEntry(t).terminalAttention
   ])
   const showAgentHibernation = matchesSettingsSearch(searchQuery, [
-    getExperimentalSearchEntry().agentHibernation
+    getExperimentalSearchEntry(t).agentHibernation
   ])
   const showNewWorktreeCardStyle = matchesSettingsSearch(searchQuery, [
-    getExperimentalSearchEntry().newWorktreeCardStyle
+    getExperimentalSearchEntry(t).newWorktreeCardStyle
   ])
   const agentHibernationEnabled = settings.experimentalAgentHibernation === true
   // Use the planner’s clamped millisecond value/default while editing minutes.
@@ -69,7 +69,7 @@ export function ExperimentalPane({
               'auto.components.settings.ExperimentalPane.0e89a574ae',
               'Floating animated pet in the bottom-right corner.'
             )}
-            keywords={getExperimentalSearchEntry().pet.keywords}
+            keywords={getExperimentalSearchEntry(t).pet.keywords}
             className="space-y-3 py-3"
             id="experimental-pet"
           >
@@ -101,7 +101,7 @@ export function ExperimentalPane({
               'auto.components.settings.ExperimentalPane.88b7613afb',
               'Persistent pane highlight for terminal bell and agent-completion events.'
             )}
-            keywords={getExperimentalSearchEntry().terminalAttention.keywords}
+            keywords={getExperimentalSearchEntry(t).terminalAttention.keywords}
             className="space-y-3 py-3"
           >
             <div className="flex items-start justify-between gap-4">
@@ -142,7 +142,7 @@ export function ExperimentalPane({
               'auto.components.settings.ExperimentalPane.agentHibernation.description',
               'Stops idle background agent terminals after the configured idle window and resumes supported sessions when you open them again.'
             )}
-            keywords={getExperimentalSearchEntry().agentHibernation.keywords}
+            keywords={getExperimentalSearchEntry(t).agentHibernation.keywords}
             className="space-y-3 py-3"
             id="experimental-agent-hibernation"
           >
@@ -215,7 +215,7 @@ export function ExperimentalPane({
               'auto.components.settings.ExperimentalPane.worktreeCardStyle.copy',
               'Choose how workspace cards look in the sidebar.'
             )}
-            keywords={getExperimentalSearchEntry().newWorktreeCardStyle.keywords}
+            keywords={getExperimentalSearchEntry(t).newWorktreeCardStyle.keywords}
             className="space-y-3 py-3"
             id="experimental-new-worktree-card-style"
           >

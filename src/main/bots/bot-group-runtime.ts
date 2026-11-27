@@ -1,5 +1,13 @@
+import { BotsDbWorkerClient } from './db-worker/bots-db-worker-client'
+import type { BotGroupTranscript } from '../../shared/bots/bot-group-transcript'
 import type { z } from 'zod'
-import type { BotGroupCreate, BotGroupSend, BotGroupUpdate } from '../../shared/bots/bot-group'
+import { runIsClosed } from '../runtime/orchestration/db/runs/run-controls'
+import type {
+  BotGroupCreate,
+  BotGroupSend,
+  BotGroupUpdate,
+  BotGroupRead
+} from '../../shared/bots/bot-group'
 import type {
   StructuredMailboxPointerHost,
   StructuredMailOwner
@@ -8,6 +16,8 @@ import type { OrcaRuntimeService } from '../runtime/orca-runtime'
 import { isBotGroupMemberSession } from '../../shared/bots/bot-group'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
 import { BotGroupStore } from './bot-group-store'
+import { BotGroupDeliveryQueue } from './bot-group-delivery-queue'
+import { BotGroupRetrySchedule } from './bot-group-retry-schedule'
 import { migrateBotGroupHomes } from './bot-group-home-migration'
 import {
   createBotGroup,
@@ -18,8 +28,8 @@ import {
 } from './bot-group-membership'
 import {
   assertGroupQueuedMessageAllowed,
-  readBotGroup,
   resumePendingGroupDeliveries,
+  retryBotGroupDelivery,
   sendBotGroupMessage
 } from './bot-group-delivery'
 import { stopBotGroup } from './bot-group-stop'
@@ -36,6 +46,8 @@ import {
 import type { MessageRow } from '../runtime/orchestration/db/orchestration-records'
 
 const runtimes = new WeakMap<OrcaRuntimeService, BotGroupRuntime>()
+const groupReads = new BotsDbWorkerClient()
+const recoveryWatches = new WeakMap<OrcaRuntimeService, () => void>()
 export function runtimeBotGroups(runtime: OrcaRuntimeService): BotGroupRuntime {
   let groups = runtimes.get(runtime)
   if (!groups) {
@@ -75,6 +87,13 @@ export function markBotGroupRoomUnread(runtime: OrcaRuntimeService, sessionId: s
  *  theirs; other sessions pass through. */
 export function botMailOwner(runtime: OrcaRuntimeService): StructuredMailOwner {
   return {
+    mailAllowed: (messageId) => {
+      const db = runtime.getOrchestrationDb()
+      return (
+        !db.getBotRequest(messageId) ||
+        !runIsClosed(db, db.getMessageById(messageId)?.run_id ?? null)
+      )
+    },
     mailHeld: (sessionId) => pausedBotChatHoldsMail(runtime, sessionId),
     beforeSend: (input) =>
       isBotGroupMemberSession(input.sessionId) && runtimeBotGroups(runtime).reserveMailTurn(input),
@@ -102,6 +121,19 @@ export function startBotGroupsSoon(runtime: OrcaRuntimeService, isCurrent: () =>
     try {
       if (isCurrent()) {
         const groups = runtimeBotGroups(runtime)
+        recoveryWatches.get(runtime)?.()
+        recoveryWatches.set(
+          runtime,
+          runtime.onBotsWritten(() => {
+            if (isCurrent()) {
+              try {
+                groups.resumePending()
+              } catch (error) {
+                warn(error)
+              }
+            }
+          })
+        )
         void migrateBotGroupHomes(groups)
           .catch(warn)
           .then(() => groups.resumePending())
@@ -120,8 +152,21 @@ export class BotGroupRuntime {
   readonly queues = new Map<string, Promise<void>>()
   /** Operations whose native admission is in flight. */
   readonly deliveries = new Set<string>()
+  readonly deliveryQueue = new BotGroupDeliveryQueue()
+  readonly retrySchedule = new BotGroupRetrySchedule()
 
-  constructor(readonly runtime: OrcaRuntimeService) {
+  constructor(
+    readonly runtime: OrcaRuntimeService,
+    private readonly readRoom: (
+      input: z.infer<typeof BotGroupRead>
+    ) => Promise<BotGroupTranscript> = async (input) => {
+      const result = await groupReads.call('groups', runtime.getOrchestrationDb().dbPath, 'read', [
+        input
+      ])
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: the groups.read worker operation returns the same transcript contract as readBotGroup.
+      return result as BotGroupTranscript
+    }
+  ) {
     this.store = new BotGroupStore(runtime.getOrchestrationDb().db)
   }
 
@@ -135,11 +180,17 @@ export class BotGroupRuntime {
   removeBot = (botId: string) => removeBotFromGroups(this, botId)
   send = (input: z.infer<typeof BotGroupSend>) => sendBotGroupMessage(this, input)
   newThread = (groupId: string) => createBotGroupThread(this, groupId)
-  read = (groupId: string, beforeSequence?: number, threadId?: string) =>
-    readBotGroup(this, groupId, beforeSequence, threadId)
+  read = (
+    groupId: string,
+    beforeSequence?: number,
+    threadId?: string,
+    changes?: Pick<z.infer<typeof BotGroupRead>, 'afterChange' | 'revision'>
+  ) => this.readRoom({ groupId, beforeSequence, threadId, ...changes })
   stop = (groupId: string, botId?: string, threadId?: string) =>
     stopBotGroup(this, groupId, botId, threadId)
   resumePending = () => resumePendingGroupDeliveries(this)
+  retry = (groupId: string, operationId: string) =>
+    retryBotGroupDelivery(this, groupId, operationId)
   assertQueuedMessageAllowed = (sessionId: string, operationId: string) =>
     assertGroupQueuedMessageAllowed(this, sessionId, operationId)
   peerScope = (sessionId: string, targetBotId: string, rootItemId: string | null) =>

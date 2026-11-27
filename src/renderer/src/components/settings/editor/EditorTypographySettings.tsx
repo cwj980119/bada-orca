@@ -37,7 +37,7 @@ export function EditorTypographySettings({
   updateSettings
 }: EditorTypographySettingsProps): React.JSX.Element {
   const t = useTranslate()
-  const entries = getEditorTypographySearchEntries()
+  const entries = getEditorTypographySearchEntries(t)
   const editorFontFamily = resolveEditorFontFamily(settings)
   const ligatures = resolveEditorLigaturesMode(settings)
 

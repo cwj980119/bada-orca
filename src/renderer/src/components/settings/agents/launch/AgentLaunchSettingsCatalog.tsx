@@ -1,5 +1,4 @@
 import { useAppStateValue } from '@/store/retained-views/app-state-view'
-import { AgentCliUpdateButton } from '@/components/agent-cli-update/AgentCliUpdateButton'
 
 import { AgentLaunchChoiceEditor } from '@/components/agent/launch-settings/AgentLaunchChoiceEditor'
 import { agentChatPermissionModes } from '../../../../../../shared/agent-launch/permissions/agent-chat-permission-support'
@@ -60,20 +59,14 @@ import type { AgentCatalogRowProps } from '@/components/settings/agents/launch/A
 import { HostAgentEnvironmentEditor } from '@/components/settings/agents/launch/HostAgentEnvironmentEditor'
 import { buildCodexSessionSourceHomeControl } from '@/components/agent/launch-settings/codex-session-source-home-control'
 import { buildAgentOpensAs } from '@/lib/agent-session/launch/native-chat-provider-choice'
-import {
-  AgentChatRuntimeArea,
-  chatUnavailableOnThisDesktop
-} from '@/components/agent/launch-settings/AgentChatChoiceControls'
+
 import {
   chatProviderAgents,
-  managedRuntimeChatAgents,
   useHostStructuredAgentsVersion
 } from '@/runtime/native-chat/agent-catalogs/chat-provider-agents'
 import { LOCAL_EXECUTION_HOST_ID } from '../../../../../../shared/execution-host/execution-host'
 import { useTranslate } from '@/i18n/use-translate'
-
 export type AgentPermissionsRenderer = (props: AgentPermissionsSettingProps) => React.ReactNode
-
 export function AgentLaunchSettingsCatalog({
   settings,
   mutate,
@@ -129,9 +122,6 @@ export function AgentLaunchSettingsCatalog({
   const chatAgents = local
     ? recomputeOn([hostAgentsVersion], () => chatProviderAgents(LOCAL_EXECUTION_HOST_ID, undefined))
     : []
-  const managedChatAgents = recomputeOn([hostAgentsVersion], () =>
-    managedRuntimeChatAgents(LOCAL_EXECUTION_HOST_ID, undefined)
-  )
   // Agents whose chat program is here without their CLI, like a downloaded chat runtime, are installed for chat.
   const chatOnlyKey = useAppStateValue((state) => {
     if (detectionTarget.kind === 'ssh') {
@@ -148,7 +138,7 @@ export function AgentLaunchSettingsCatalog({
       .join(' ')
   })
   const chatOnly = new Set(chatOnlyKey.split(' '))
-  const catalog = getAgentCatalog()
+  const catalog = getAgentCatalog(t)
   const installedAgents = catalog.filter(
     (agent) => detectedIds?.has(agent.id) || chatOnly.has(agent.id)
   )
@@ -236,9 +226,6 @@ export function AgentLaunchSettingsCatalog({
     agent: (typeof catalog)[number],
     isDetected: boolean
   ): AgentCatalogRowProps => ({
-    cliUpdate: isDetected ? (
-      <AgentCliUpdateButton detectionTarget={detectionTarget} agent={agent.id} />
-    ) : undefined,
     agentId: agent.id,
     label: agent.label,
     homepageUrl: agent.homepageUrl,
@@ -338,12 +325,7 @@ export function AgentLaunchSettingsCatalog({
           })
         : undefined,
       reserveOpensAsSlot: Boolean(local),
-      chatRuntime:
-        chatAgents.includes(agent.id) &&
-        (managedChatAgents.has(agent.id) || chatUnavailableOnThisDesktop(agent.id)) &&
-        isTuiAgentEnabled(agent.id, settings.disabledTuiAgents) ? (
-          <AgentChatRuntimeArea agent={agent.id} label={agent.label} />
-        ) : undefined
+      chatRuntime: undefined
     }
   }
   return (

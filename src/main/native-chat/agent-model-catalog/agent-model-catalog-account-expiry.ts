@@ -31,6 +31,7 @@ type AgentLaunchSettings = Partial<
     GlobalSettings,
     | 'agentCmdOverrides'
     | 'agentDefaultEnv'
+    | 'intranet'
     | 'agentDefaultArgs'
     | 'nativeChatInheritShellEnvironment'
     | 'nativeChatShellEnvironmentVariables'
@@ -89,7 +90,8 @@ export function createAgentModelCatalogSettingsExpiry(
         value.terminalWindowsShell,
         value.terminalWindowsPowerShellImplementation,
         value.httpProxyUrl,
-        value.httpProxyBypassRules
+        value.httpProxyBypassRules,
+        value.intranet
       ])
     if (environment(launch) !== environment(settings)) {
       store.expireLaunchScopes()

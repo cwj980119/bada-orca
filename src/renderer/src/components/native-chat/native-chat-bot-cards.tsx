@@ -1,4 +1,6 @@
 import { NativeChatMemoryUpdatedRow } from './NativeChatMemoryUpdatedRow'
+
+// The cards a bot's chat draws in place of a status line: offers, import plans, setup cards, requests.
 // The cards a bot's chat draws in place of a status line: offers, import plans, setup cards, requests.
 import type { NativeChatTextBlock } from '../../../../shared/native-chat/native-chat-types'
 import {
@@ -15,14 +17,12 @@ import { NativeChatConnectorOfferCard } from './NativeChatConnectorOfferCard'
 import { NativeChatImportDoneCard } from './NativeChatImportDoneCard'
 import { NativeChatImportPlanCard } from './NativeChatImportPlanCard'
 import { NativeChatToolAddedCard } from './NativeChatToolAddedCard'
-
 type CardContext = {
   messageId: string
   timestamp: number | null
   /** The host's line, for a bot this window doesn't list. */
   fallback: string
 }
-
 const DESKTOP_BOT_CARDS: {
   [K in NativeChatBlockBotCardKind]: (
     card: NativeChatBotCardValues[K],
@@ -51,16 +51,17 @@ const DESKTOP_BOT_CARDS: {
     <NativeChatBotCreateOfferCard offer={offer} messageId={messageId} fallback={fallback} />
   )
 }
-
 function drawCard<K extends NativeChatBlockBotCardKind>(
-  card: { kind: K; value: NativeChatBotCardValues[K] },
+  card: {
+    kind: K
+    value: NativeChatBotCardValues[K]
+  },
   context: CardContext
 ): React.JSX.Element {
   const draw: (value: NativeChatBotCardValues[K], context: CardContext) => React.JSX.Element =
     DESKTOP_BOT_CARDS[card.kind]
   return draw(card.value, context)
 }
-
 /** The card for a status line that carries one, or null. */
 export function nativeChatBotCard(
   block: NativeChatTextBlock,
@@ -68,9 +69,10 @@ export function nativeChatBotCard(
   timestamp: number | null = null
 ): React.JSX.Element | null {
   const card = nativeChatBotCardOf(block)
-  return card ? drawCard(card, { messageId, timestamp, fallback: block.text }) : null
+  return card && card.kind === 'memoryUpdated'
+    ? drawCard(card, { messageId, timestamp, fallback: block.text })
+    : null
 }
-
 /** The card a whole message is drawn as. */
 export function nativeChatMessageBotCard(
   card: NativeChatMessageBotCard,

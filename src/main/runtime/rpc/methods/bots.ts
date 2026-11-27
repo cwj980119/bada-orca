@@ -12,7 +12,6 @@ import {
   type BotUpdateParams
 } from '../../../../shared/rpc-contract/bots-params'
 import { assertBotAgentRunsOnThisHost } from '../../../bots/bot-agent-host-refusal'
-import { googleSetupRuns } from '../../../google/google-setup-runs'
 import { readSharedBotActivity } from '../../../bots/bot-activity-host'
 import {
   requireStructuredHost,
@@ -23,7 +22,6 @@ import {
 import { readPairedBotRosters, withPairedBotRosters } from '../../../bots/paired-bot-rosters'
 import { botOfSession } from '../../../bots/bot-session-tabs'
 import { forgetDeletedBotTools } from './bots-tools'
-import { composioBotsOf } from './bots-composio'
 import { ownerOnly } from './bots-caller-gates'
 import { BOT_CREATE_METHOD } from './bots-create'
 import { BOT_AGENT_CHOICES_METHOD } from './bots-agent-choices'
@@ -39,6 +37,8 @@ import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
 import { botSkillProjectViews, relinkBotSkills } from '../../../bots/bot-skill-projects'
 import { listedBotsFacts } from './bots-list-facts'
 import { normalizeBotSidebarView } from '../../../../shared/bots/bot-sidebar-view'
+import { applyBotUpdates } from '../../../../shared/rpc-contract/bots-params'
+import { assertIntranetBotUpdate } from '../../../../shared/intranet/intranet-bot-model'
 
 async function updateBot(params: BotUpdateParams, context: RpcContext) {
   if (params.updates.slackMirror !== undefined) {
@@ -49,7 +49,14 @@ async function updateBot(params: BotUpdateParams, context: RpcContext) {
     ownerOnly(context, 'Only your owner changes your Who can ask or permissions, in Orca.')
   }
   assertBotAgentRunsOnThisHost(params.updates.agent)
-  const bot = await context.runtime.bots.update(params.botId, params.updates)
+  const bot = await context.runtime.bots.update(params.botId, (current) => {
+    assertIntranetBotUpdate(
+      applyBotUpdates(current, params.updates),
+      params.updates,
+      context.runtime.requireStore().getSettings().intranet
+    )
+    return params.updates
+  })
   if (params.updates.skillProjects !== undefined) {
     relinkBotSkills(bot, context.runtime.listRepos())
   }
@@ -123,19 +130,16 @@ export const BOT_METHODS = [
     // connectorStatus: signed out, needs sign-in (the app is signed in but the connector refuses it),
     // can't reach Orca Cloud, refused (connectorMessage says why), or ok; absent without Orca Cloud.
     handler: async (_params, { runtime }) => {
-      const webhooks = runtime.getWebhooks()
       const listing = runtime.bots.listing()
       return {
         ...listing,
         // The host's Bot options, so a phone lists its bots as this sidebar does.
         botSidebarView: normalizeBotSidebarView(runtime.getUIState().botSidebarView),
         ...(listing.bots.length > 0 ? await listedBotsFacts(runtime) : {}),
-        ...(webhooks ? { webhooks: webhooks.advertised() } : {}),
-        ...(runtime.getConnectorCloud()?.botListFacts() ?? {
-          threadReplies: false,
-          githubEvents2: false,
-          githubWorkflows: false
-        })
+        threadReplies: false,
+        githubEvents2: false,
+        githubWorkflows: false,
+        webhooks: false
       }
     }
   }),
@@ -226,16 +230,13 @@ export const BOT_METHODS = [
       const bot = runtime.bots.list().find((entry) => entry.id === params.botId)
       if (bot) {
         // Listed first so a crash mid-delete still cleans up; nothing goes while the bot is here.
-        await composioBotsOf(runtime).willDelete(bot.id)
         await forgetDeletedBotTools(runtime, bot)
       }
       const deleted = await runtime.bots.delete(params)
       if (bot) {
         releaseDeletedBotLinks(runtime, bot)
-        await composioBotsOf(runtime).forget(bot.id)
       }
       await dropUnreadBotRequests(runtime, params.botId, 'deleted')
-      googleSetupRuns().forget(params.botId)
       return deleted
     }
   }),

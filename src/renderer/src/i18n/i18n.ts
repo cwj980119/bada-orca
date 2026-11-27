@@ -51,12 +51,16 @@ async function fetchLocaleCatalog(url: string): Promise<Record<string, unknown>>
 
 // The provider, onboarding switcher and backend can ask for one locale at once; share the fetch.
 const catalogRequests = new Map<string, Promise<Record<string, unknown>>>()
+const catalogGenerations = new Map<string, number>()
 
 /** Undefined for English and unknown locales, which need no catalog load. */
-function loadLocaleCatalog(language: string): Promise<Record<string, unknown>> | undefined {
+function loadLocaleCatalog(
+  language: string,
+  reload = false
+): Promise<Record<string, unknown>> | undefined {
   const pending = catalogRequests.get(language)
   const url = LOCALE_CATALOG_URLS.get(language)
-  if (pending || !url) {
+  if ((!reload && pending) || !url) {
     return pending
   }
   const request = fetchLocaleCatalog(url).finally(() => {
@@ -148,16 +152,25 @@ export class RendererLanguageLoadError extends Error {
   }
 }
 
-export async function loadRendererUiLanguage(language: UiLanguage): Promise<string> {
+export async function loadRendererUiLanguage(
+  language: UiLanguage,
+  { reload = false }: { reload?: boolean } = {}
+): Promise<string> {
   const locale = orcaI18n.resolveResourceLanguage(resolveUiLocale(language))
-  const request = i18n.hasResourceBundle(locale, 'translation')
-    ? undefined
-    : loadLocaleCatalog(locale)
+  const request =
+    !reload && i18n.hasResourceBundle(locale, 'translation')
+      ? undefined
+      : loadLocaleCatalog(locale, reload)
   if (request) {
+    const generation = (catalogGenerations.get(locale) ?? 0) + 1
+    catalogGenerations.set(locale, generation)
     const completion = request.then((catalog) => {
-      if (!i18n.hasResourceBundle(locale, 'translation')) {
+      if (
+        catalogGenerations.get(locale) === generation &&
+        (reload || !i18n.hasResourceBundle(locale, 'translation'))
+      ) {
         // Freshly parsed and never mutated, so skip i18next's defensive deep copy.
-        i18n.addResourceBundle(locale, 'translation', catalog, false, false, { skipCopy: true })
+        i18n.addResourceBundle(locale, 'translation', catalog, false, reload, { skipCopy: true })
       }
       return locale
     })
@@ -198,4 +211,34 @@ export function setRendererPluginLanguagePacks(
   packs: readonly PluginLanguagePackRegistration[]
 ): void {
   orcaI18n.setPluginLanguagePacks(packs)
+}
+
+if (import.meta.hot) {
+  import.meta.hot.accept(
+    [
+      './locales/de.json?url',
+      './locales/es.json?url',
+      './locales/fr.json?url',
+      './locales/ja.json?url',
+      './locales/ko.json?url',
+      './locales/pt.json?url',
+      './locales/ru.json?url',
+      './locales/tr.json?url',
+      './locales/zh.json?url',
+      './locales/zh-Hant.json?url'
+    ],
+    async (modules) => {
+      const languages = Object.keys(NON_DEFAULT_LOCALE_URLS)
+      for (const [index, module] of modules.entries()) {
+        const locale = languages[index]
+        if (!module || !locale) {
+          continue
+        }
+        LOCALE_CATALOG_URLS.set(locale, module.default)
+        if (i18n.hasResourceBundle(locale, 'translation')) {
+          await loadRendererUiLanguage(locale as UiLanguage, { reload: true })
+        }
+      }
+    }
+  )
 }

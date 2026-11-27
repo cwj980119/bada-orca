@@ -24,17 +24,7 @@ export const SEARCH_ENGINE_LABELS: Record<SearchEngine, string> = {
   kagi: 'Kagi'
 }
 
-const SEARCH_ENGINE_URLS: Record<SearchEngine, string> = {
-  google: 'https://www.google.com/search?q=',
-  duckduckgo: 'https://duckduckgo.com/?q=',
-  bing: 'https://www.bing.com/search?q=',
-  kagi: 'https://kagi.com/search?q='
-}
-
 export const DEFAULT_SEARCH_ENGINE: SearchEngine = 'google'
-
-// Lone surrogates make encodeURIComponent throw; the phone's Android WebViews before Chromium 111 lack toWellFormed().
-const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g
 
 export function classifySchemeLessLocalDevAddress(rawInput: string): URL | null {
   const trimmed = rawInput.trim()
@@ -144,36 +134,8 @@ export function resolveRemoteFailureExternalUrl(rawUrl: string): string | null {
   return normalizeExternalBrowserUrl(rawUrl)
 }
 
-export function normalizeKagiSessionLink(rawLink: string): string | null {
-  const trimmed = rawLink.trim()
-  if (!trimmed) {
-    return null
-  }
-  try {
-    const parsed = new URL(trimmed)
-    const hostname = parsed.hostname.toLowerCase()
-    const token = parsed.searchParams.get('token')?.trim()
-    // Reject credentials/nondefault ports in saved Kagi session URLs; accept /search and /search/ emitted by settings.
-    const pathOk = parsed.pathname === '/search' || parsed.pathname === '/search/'
-    if (
-      parsed.protocol !== 'https:' ||
-      (hostname !== 'kagi.com' && hostname !== 'www.kagi.com') ||
-      !pathOk ||
-      parsed.username !== '' ||
-      parsed.password !== '' ||
-      parsed.port !== '' ||
-      !token
-    ) {
-      return null
-    }
-    parsed.searchParams.delete('q')
-    // Collapse duplicate token params so Kagi receives one bearer value per search.
-    parsed.searchParams.set('token', token)
-    parsed.hash = ''
-    return parsed.toString()
-  } catch {
-    return null
-  }
+export function normalizeKagiSessionLink(_rawLink: string): string | null {
+  return null
 }
 
 export function redactKagiSessionToken(rawUrl: string): string {
@@ -196,34 +158,12 @@ export function redactKagiSessionToken(rawUrl: string): string {
   return rawUrl
 }
 
-function buildKagiSessionSearchUrl(
-  query: string,
-  sessionLink: string | null | undefined
-): string | null {
-  if (!sessionLink) {
-    return null
-  }
-  const normalized = normalizeKagiSessionLink(sessionLink)
-  if (!normalized) {
-    return null
-  }
-  const parsed = new URL(normalized)
-  parsed.searchParams.set('q', query)
-  return parsed.toString()
-}
-
 export function buildSearchUrl(
-  query: string,
-  engine: SearchEngine = DEFAULT_SEARCH_ENGINE,
-  options: SearchUrlOptions = {}
+  _query: string,
+  _engine: SearchEngine = DEFAULT_SEARCH_ENGINE,
+  _options: SearchUrlOptions = {}
 ): string {
-  if (engine === 'kagi') {
-    const sessionSearchUrl = buildKagiSessionSearchUrl(query, options.kagiSessionLink)
-    if (sessionSearchUrl) {
-      return sessionSearchUrl
-    }
-  }
-  return `${SEARCH_ENGINE_URLS[engine]}${encodeURIComponent(query.replace(LONE_SURROGATE, '\uFFFD'))}`
+  return ORCA_BROWSER_BLANK_URL
 }
 
 export function looksLikeSearchQuery(input: string): boolean {

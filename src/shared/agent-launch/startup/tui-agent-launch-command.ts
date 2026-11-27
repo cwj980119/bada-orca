@@ -1,4 +1,5 @@
 import { analyzeAgentChoiceArgs } from '../choices/agent-choice-args'
+import { intranetAgentMcpArgs } from '../../intranet/intranet-agent-mcp-args'
 import {
   removeOverriddenAgentSessionArgs,
   resolveAgentSessionOptionLaunch
@@ -296,8 +297,14 @@ export function terminalSessionOptionInputs(args: {
     ...(choices.model ? { model: choices.model } : {}),
     ...(choices.permissionMode ? { permissionMode: choices.permissionMode } : {})
   }
+  const resourceArgs = intranetAgentMcpArgs(
+    args.agent,
+    args.settings?.intranet,
+    raw ?? '',
+    args.shell
+  )
   return {
-    agentArgs: raw,
+    agentArgs: resourceArgs || raw,
     ...(Object.keys(sessionOptions).length > 0
       ? { sessionOptions, sessionOptionsOverrideAgentArgs: true as const }
       : {})

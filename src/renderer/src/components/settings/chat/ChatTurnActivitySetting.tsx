@@ -26,7 +26,7 @@ export function ChatTurnActivitySetting({
 }): React.JSX.Element | null {
   const t = useTranslate()
   const query = useAppStore((state) => state.settingsSearchQuery)
-  const entries = getChatTurnActivityEntriesByKey()
+  const entries = getChatTurnActivityEntriesByKey(t)
   if (!forceVisible && !matchesSettingsSearch(query, Object.values(entries))) {
     return null
   }

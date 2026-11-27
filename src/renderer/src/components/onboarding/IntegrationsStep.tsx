@@ -8,7 +8,6 @@ import { IntegrationStatusPill } from '@/components/integrations/presentation/in
 import { cn } from '@/lib/class-names'
 import { OnboardingInlineCommandTerminal } from './OnboardingInlineCommandTerminal'
 import { useTranslate } from '@/i18n/use-translate'
-import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 
 type GitHubSetupState = 'checking' | 'connected' | 'not-installed' | 'not-authenticated'
 
@@ -76,11 +75,7 @@ export function GitHubRow(props: { compact?: boolean } = {}): React.JSX.Element 
         </div>
         <div className={cn('flex items-center gap-2', compact ? 'flex-wrap' : 'shrink-0')}>
           {state === 'not-installed' ? (
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={(event) => openAppHttpLink('https://cli.github.com', { event })}
-            >
+            <Button variant="outline" size="sm" onClick={(_event) => 'none'}>
               <ExternalLink className="size-3.5" />
               {t('auto.components.onboarding.IntegrationsStep.bd5d976fb2', 'Install gh')}
             </Button>

@@ -1,4 +1,5 @@
 import type { RuntimeDeviceGrant } from '../callers/rpc-method-permission'
+
 import type { DeviceRegistry } from './pairing/device-registry'
 import type { DeviceScope } from '../../../../shared/remote-runtime/session-graph/runtime-session-contracts'
 import type { TokenDeviceEntry } from './pairing/device-entry'
@@ -34,32 +35,25 @@ import {
   pendingVmCheckouts,
   publishPendingVmCheckoutRepoChanges
 } from '../../../ephemeral-vm/pending-vm-checkouts'
-
 export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
   getDeviceRegistry(): DeviceRegistry | null {
     return this.deviceRegistry
   }
-
   getE2EEPublicKey(): string | null {
     return this.e2eeKeypair?.publicKeyB64 ?? null
   }
-
   getE2EEKeypair(): E2EEKeypair | null {
     return this.e2eeKeypair
   }
-
   getMobileSocketWiring(): MobileSocketWiring | null {
     return this.mobileSocketWiring
   }
-
   getRelayRevokeOutbox(): RelayRevokeOutbox {
     return this.relayRevokeOutbox
   }
-
   getPushUnregisterOutbox(): PushUnregisterOutbox {
     return this.pushUnregisterOutbox
   }
-
   setMobileRelayBinding(deviceId: string, binding: RelayDeviceBinding): boolean {
     const current = this.deviceRegistry?.getDevice(deviceId)
     if (
@@ -84,20 +78,16 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
     }
     return updated
   }
-
   // Why: only the desktop shell can surface UI; headless serve leaves this unset.
   setOnUnpairedDeviceAuthFailure(callback: (() => void) | null): void {
     this.onUnpairedDeviceAuthFailure = callback
   }
-
   setMobileRelayPairingProvider(provider: MobileRelayPairingProvider | null): void {
     this.mobileRelayPairingProvider = provider
   }
-
   setMobileRelayPairingProviderInstaller(install: (() => Promise<unknown>) | null): void {
     this.mobileRelayPairingProviderInstaller = install
   }
-
   setMobileDesktopRelayHosts(hosts: MobileDesktopRelayHosts | null): void {
     this.mobileDesktopRelay?.dispose()
     this.mobileDesktopRelay = hosts
@@ -156,8 +146,10 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
         : null
     this.runtime.setPairedWorkspaceContextSource(this.mobileRelayHostCatalog)
   }
-
-  private listRelayedPhones(): { phoneKey: string; name: string }[] {
+  private listRelayedPhones(): {
+    phoneKey: string
+    name: string
+  }[] {
     const computerName = this.runtime.readMachineName()
     return (this.deviceRegistry?.listDevices() ?? [])
       .filter(
@@ -170,12 +162,10 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
         name: `${device.name} via ${computerName}`.slice(0, DELEGATED_PHONE_NAME_MAX_CHARS)
       }))
   }
-
   getWebSocketEndpoint(): string | null {
     const ws = this.transports.find((t) => t.kind === 'websocket')
     return ws?.endpoint ?? null
   }
-
   createPairingOffer(args: {
     address?: string | null
     name?: string
@@ -199,6 +189,12 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
         webClientUrl: string | null
         offerExpiresAt: number | null
       } {
+    if (args.scope === 'mobile') {
+      return pairingUnavailable(
+        'websocket_unavailable',
+        'Mobile access is disabled in this internal build.'
+      )
+    }
     if (this.pairingInitializationFailure) {
       return this.pairingInitializationFailure
     }
@@ -216,7 +212,6 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
     if (!publicKeyB64) {
       return pairingUnavailable('e2ee_key_unavailable', E2EE_KEY_UNAVAILABLE_GUIDANCE)
     }
-
     const advertised = resolveAdvertisedPairingEndpoint(rawEndpoint, args.address)
     if (!advertised.ok) {
       return pairingUnavailable(advertised.reason, advertised.guidance)
@@ -257,7 +252,6 @@ export class RuntimeRpcPairing extends RuntimeRpcNetworkExposure {
       offerExpiresAt: device.offerExpiresAt ?? null
     }
   }
-
   protected queueOrRetainRelayDeviceRevoke(deviceId: string, binding: RelayDeviceBinding): void {
     if (this.queueRelayDeviceRevoke(binding)) {
       return

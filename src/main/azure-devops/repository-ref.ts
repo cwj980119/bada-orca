@@ -1,5 +1,4 @@
 import { createRemoteRefProbeCache } from '../git/remotes/remote-ref-probe-cache'
-import { isAzureDevOpsOrganizationName } from '../../shared/git/remotes/azure-devops-organization-name'
 
 export type AzureDevOpsRepoRef = {
   host: string
@@ -73,22 +72,6 @@ function parseGitHttpPath(
   }
 }
 
-function makeCloudRef(
-  host: string,
-  organization: string,
-  project: string,
-  repository: string
-): AzureDevOpsRepoRef {
-  return {
-    host: host.toLowerCase(),
-    organization,
-    project,
-    repository,
-    apiBaseUrl: joinUrl('https://dev.azure.com', [organization, project]),
-    webBaseUrl: joinUrl('https://dev.azure.com', [organization, project, '_git', repository])
-  }
-}
-
 function makeServerRef(
   host: string,
   origin: string,
@@ -106,78 +89,24 @@ function makeServerRef(
   }
 }
 
-function parseDevAzureUrl(url: URL): AzureDevOpsRepoRef | null {
-  const parsed = parseGitHttpPath(url.pathname)
-  const organization = parsed?.prefix[0]
-  if (!parsed || !organization) {
-    return null
-  }
-  return makeCloudRef(url.hostname, organization, parsed.project, parsed.repository)
+function parseDevAzureUrl(_url: URL): AzureDevOpsRepoRef | null {
+  return null
 }
 
-function parseVisualStudioUrl(url: URL): AzureDevOpsRepoRef | null {
-  const parsed = parseGitHttpPath(url.pathname)
-  const suffix = '.visualstudio.com'
-  const host = url.hostname.toLowerCase()
-  if (!parsed || !host.endsWith(suffix)) {
-    return null
-  }
-  const organization = host.slice(0, -suffix.length)
-  if (!organization) {
-    return null
-  }
-  return {
-    host,
-    organization,
-    project: parsed.project,
-    repository: parsed.repository,
-    apiBaseUrl: joinUrl(url.origin, [...parsed.prefix, parsed.project]),
-    webBaseUrl: joinUrl(url.origin, [...parsed.prefix, parsed.project, '_git', parsed.repository])
-  }
+function parseVisualStudioUrl(_url: URL): AzureDevOpsRepoRef | null {
+  return null
 }
 
-function parseCloudSshPath(host: string, rawPath: string): AzureDevOpsRepoRef | null {
-  const sshHost = host.toLowerCase()
-  if (!isCloudSshHost(sshHost)) {
-    return null
-  }
-  const parts = splitPath(rawPath)
-  if (parts.length < 4 || parts[0].toLowerCase() !== 'v3') {
-    return null
-  }
-  const [, organization, project, repository] = parts
-  if (!organization || !project || !repository) {
-    return null
-  }
-  if (sshHost === 'ssh.dev.azure.com') {
-    return makeCloudRef('dev.azure.com', organization, project, repository)
-  }
-  // Older orgs' SSH host; match what their https://<org>.visualstudio.com remotes resolve to.
-  if (!isAzureDevOpsOrganizationName(organization)) {
-    return null
-  }
-  const webHost = `${organization.toLowerCase()}.visualstudio.com`
-  const origin = `https://${webHost}`
-  return {
-    host: webHost,
-    organization,
-    project,
-    repository,
-    apiBaseUrl: joinUrl(origin, [project]),
-    webBaseUrl: joinUrl(origin, [project, '_git', repository])
-  }
+function parseCloudSshPath(_host: string, _rawPath: string): AzureDevOpsRepoRef | null {
+  return null
 }
 
 function isCloudSshHost(host: string): boolean {
   return host === 'ssh.dev.azure.com' || host === 'vs-ssh.visualstudio.com'
 }
 
-function parseScpLike(remoteUrl: string): AzureDevOpsRepoRef | null {
-  const match = remoteUrl.match(/^(?:[^@/:]+@)?([^:\s/]+):([^\s]+?)(?:\.git)?$/)
-  if (!match) {
-    return null
-  }
-  return parseCloudSshPath(match[1], match[2])
+function parseScpLike(_remoteUrl: string): AzureDevOpsRepoRef | null {
+  return null
 }
 
 export function parseAzureDevOpsRepoRef(remoteUrl: string): AzureDevOpsRepoRef | null {

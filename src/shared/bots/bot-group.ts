@@ -93,7 +93,11 @@ export const BotGroupCreate = z.object({
   botIds: z.array(z.string().min(1)).min(1).max(32)
 })
 export const BotGroupRead = Room.extend({
-  beforeSequence: z.number().int().positive().optional()
+  beforeSequence: z.number().int().positive().optional(),
+  afterChange: z.number().int().nonnegative().optional(),
+  revision: z.number().int().positive().optional()
+}).refine((input) => input.beforeSequence === undefined || input.afterChange === undefined, {
+  message: 'Read earlier history or new changes, not both.'
 })
 export const BotGroupUpdate = Revision.extend({
   name: BotNameSchema.optional(),
@@ -104,9 +108,12 @@ export const BotGroupReorder = GroupId.extend({ sidebarOrder: z.number().int().n
 export const BotGroupSend = Revision.extend({
   threadId: Room.shape.threadId,
   messageId: z.string().uuid(),
-  text: z.string().trim().min(1).max(100_000)
+  text: z.string().trim().min(1).max(100_000),
+  maxPeerTurns: z.number().int().min(0).max(128).optional(),
+  timeoutMs: z.number().int().min(60_000).max(3_600_000).optional()
 })
 export const BotGroupStop = Room.extend({ botId: z.string().min(1).optional() })
+export const BotGroupRetry = GroupId.extend({ operationId: z.string().min(1) })
 export const BotGroupNewThread = GroupId.extend({})
 export const BotGroupDelete = GroupId
 

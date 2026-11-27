@@ -89,16 +89,16 @@ export function TerminalAppearanceSection({
   const isSearching = normalizeSettingsSearchQuery(searchQuery).length > 0
   const [previewFontFamily, setPreviewFontFamily] = useState<string | null>(null)
   const showDesktopThemeImports = !isWebClientLocation()
-  const darkThemeSearchEntries = getTerminalDarkThemeSearchEntries()
-  const lightThemeSearchEntries = getTerminalLightThemeSearchEntries()
-  const terminalTypographyEntries = getTerminalTypographySearchEntries()
-  const configImportEntries = getTerminalConfigImportSearchEntries()
+  const darkThemeSearchEntries = getTerminalDarkThemeSearchEntries(t)
+  const lightThemeSearchEntries = getTerminalLightThemeSearchEntries(t)
+  const terminalTypographyEntries = getTerminalTypographySearchEntries(t)
+  const configImportEntries = getTerminalConfigImportSearchEntries(t)
   const themeCatalogSearchEntries = [
-    ...getTerminalThemeTargetSearchEntries(),
+    ...getTerminalThemeTargetSearchEntries(t),
     ...darkThemeSearchEntries,
     ...lightThemeSearchEntries,
     ...(showDesktopThemeImports
-      ? [...getTerminalWarpImportSearchEntries(), ...getTerminalYamlImportSearchEntries()]
+      ? [...getTerminalWarpImportSearchEntries(t), ...getTerminalYamlImportSearchEntries(t)]
       : [])
   ]
   const darkThemeTargetScore = scoreThemeTargetIntent(searchQuery, darkThemeSearchEntries)
@@ -108,11 +108,11 @@ export function TerminalAppearanceSection({
   // Filter each advanced group independently so search cannot leave empty headers.
   const typographyMatches = matchesSettingsSearch(
     searchQuery,
-    getTerminalAdvancedTypographySearchEntries()
+    getTerminalAdvancedTypographySearchEntries(t)
   )
-  const cursorMatches = matchesSettingsSearch(searchQuery, getTerminalCursorSearchEntries())
-  const paneMatches = matchesSettingsSearch(searchQuery, getTerminalPaneAppearanceSearchEntries())
-  const windowMatches = matchesSettingsSearch(searchQuery, getTerminalWindowSearchEntries())
+  const cursorMatches = matchesSettingsSearch(searchQuery, getTerminalCursorSearchEntries(t))
+  const paneMatches = matchesSettingsSearch(searchQuery, getTerminalPaneAppearanceSearchEntries(t))
+  const windowMatches = matchesSettingsSearch(searchQuery, getTerminalWindowSearchEntries(t))
   const themeCatalogMatches = matchesSettingsSearch(searchQuery, themeCatalogSearchEntries)
   const previewAdvancedMatches = cursorMatches || paneMatches || windowMatches
   const showThemeCatalog = !isSearching || themeCatalogMatches || previewAdvancedMatches

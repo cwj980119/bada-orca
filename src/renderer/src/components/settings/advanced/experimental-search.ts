@@ -1,17 +1,16 @@
 import type { SettingsSearchEntry } from '../search/settings-search'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
-import { translate } from '@/i18n/i18n'
 import { translateSearchKeyword } from '../search/settings-search-keywords'
 import { getNewWorktreeCardStyleSearchEntry } from './new-worktree-card-style-search-entry'
 import { getEphemeralVmsSearchEntry } from '../virtual-machines/recipes/ephemeral-vms-search'
 import { getWslHostsExperimentalSearchEntry } from '../wsl/hosts/wsl-hosts-experimental-search'
 
 export const getExperimentalSearchEntry = createLocalizedCatalog(
-  () =>
+  (t) =>
     ({
       pet: {
-        title: translate('auto.components.settings.experimental.search.87d99e634b', 'Pet'),
-        description: translate(
+        title: t('auto.components.settings.experimental.search.87d99e634b', 'Pet'),
+        description: t(
           'auto.components.settings.experimental.search.6b5a56ac35',
           'Floating animated pet in the bottom-right corner.'
         ),
@@ -51,11 +50,11 @@ export const getExperimentalSearchEntry = createLocalizedCatalog(
         ]
       },
       agentDashboard: {
-        title: translate(
+        title: t(
           'auto.components.settings.experimental.search.agentDashboard.eaf17a7214',
           'Agent dashboard'
         ),
-        description: translate(
+        description: t(
           'auto.components.settings.experimental.search.agentDashboard.description',
           'Kanban board for monitoring agents across worktrees, in-window or as a pop-out.'
         ),
@@ -95,11 +94,8 @@ export const getExperimentalSearchEntry = createLocalizedCatalog(
         ]
       },
       terminalAttention: {
-        title: translate(
-          'auto.components.settings.experimental.search.9e4ddf776d',
-          'Terminal attention'
-        ),
-        description: translate(
+        title: t('auto.components.settings.experimental.search.9e4ddf776d', 'Terminal attention'),
+        description: t(
           'auto.components.settings.experimental.search.11877246fc',
           'Persistent pane highlight for terminal bell and agent-completion events.'
         ),
@@ -147,11 +143,11 @@ export const getExperimentalSearchEntry = createLocalizedCatalog(
         ]
       },
       agentHibernation: {
-        title: translate(
+        title: t(
           'auto.components.settings.experimental.search.agentHibernation.title',
           'Agent sleep'
         ),
-        description: translate(
+        description: t(
           'auto.components.settings.experimental.search.agentHibernation.description',
           'Stops idle background agent terminals after the configured idle window and resumes supported sessions when opened again. Agent sleep preserves launch options for agents started by Orca; manually started agents may resume with current Orca defaults.'
         ),

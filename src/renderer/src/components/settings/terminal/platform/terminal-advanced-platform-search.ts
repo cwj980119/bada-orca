@@ -1,4 +1,3 @@
-import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
 import { translateSearchKeyword } from '../../search/settings-search-keywords'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
@@ -18,18 +17,18 @@ export function getTerminalLimitSearchKeywords(t?: Translate): string[] {
   ]
 }
 
-export const getTerminalAdvancedSearchEntries = createLocalizedCatalog(() => [
+export const getTerminalAdvancedSearchEntries = createLocalizedCatalog((t) => [
   {
-    title: translate('settings.terminal.limit.label', 'Maximum running terminals'),
-    description: translate(
+    title: t('settings.terminal.limit.label', 'Maximum running terminals'),
+    description: t(
       'settings.terminal.limit.description',
       'Limits your running terminals across projects on this host.'
     ),
     keywords: getTerminalLimitSearchKeywords()
   },
   {
-    title: translate('auto.components.settings.terminal.search.edd38f8bb8', 'Scrollback rows'),
-    description: translate(
+    title: t('auto.components.settings.terminal.search.edd38f8bb8', 'Scrollback rows'),
+    description: t(
       'auto.components.settings.terminal.search.f7d56b6281',
       'Retained desktop terminal rows.'
     ),
@@ -45,8 +44,8 @@ export const getTerminalAdvancedSearchEntries = createLocalizedCatalog(() => [
     ]
   },
   {
-    title: translate('auto.components.settings.terminal.search.10344a316c', 'Word separators'),
-    description: translate(
+    title: t('auto.components.settings.terminal.search.10344a316c', 'Word separators'),
+    description: t(
       'auto.components.settings.terminal.search.3ab64c47d8',
       'Characters treated as word boundaries for double-click selection.'
     ),
@@ -63,10 +62,10 @@ export const getTerminalAdvancedSearchEntries = createLocalizedCatalog(() => [
   }
 ])
 
-export const getTerminalMacOptionSearchEntries = createLocalizedCatalog(() => [
+export const getTerminalMacOptionSearchEntries = createLocalizedCatalog((t) => [
   {
-    title: translate('auto.components.settings.terminal.search.9bd7229927', 'Option as Alt'),
-    description: translate(
+    title: t('auto.components.settings.terminal.search.9bd7229927', 'Option as Alt'),
+    description: t(
       'auto.components.settings.terminal.search.1f8b00f5ce',
       "Controls whether the macOS Option key sends Alt/Esc sequences or composes characters. Mirrors Ghostty's macos-option-as-alt."
     ),
@@ -95,14 +94,14 @@ export const getTerminalMacOptionSearchEntries = createLocalizedCatalog(() => [
 
 export const TERMINAL_MAC_YEN_SETTING_ID = 'terminal-mac-jis-yen-to-backslash'
 
-export const getTerminalMacYenSearchEntries = createLocalizedCatalog(() => [
+export const getTerminalMacYenSearchEntries = createLocalizedCatalog((t) => [
   {
     targetSectionId: TERMINAL_MAC_YEN_SETTING_ID,
-    title: translate(
+    title: t(
       'auto.components.settings.terminal.search.694b8764ac',
       'JIS Yen (¥) to Backslash (\\)'
     ),
-    description: translate(
+    description: t(
       'auto.components.settings.terminal.search.063914c486',
       'Controls whether pressing the JIS Yen (¥) key sends a backslash (\\) instead.'
     ),

@@ -21,7 +21,7 @@ import type {
   ConnectorGitHubUsersResponse
 } from '../../../shared/connector-bot-github-contract'
 import type { ConnectorConnectSource } from '../../../shared/connectors/connector-cloud-contract'
-import type { ConnectorConnectRedeem } from '../../../../cloud/packages/connector-contract/src/connect-messages'
+import type { ConnectorConnectRedeem } from '../../../shared/connectors/contract/connect-messages'
 import { botHostTarget } from './bot-hosts'
 
 /** A trip's end: the linked account, or null when it ends at "Open Orca" and its deep link redeems. */

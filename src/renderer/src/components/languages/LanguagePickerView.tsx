@@ -173,19 +173,19 @@ export function LanguagePickerView(props: LanguagePickerViewProps): React.JSX.El
           <div className={LANGUAGE_PICKER_FOOTER_CLASS}>
             <div className="-ml-2.5 flex min-w-0 items-center">
               {switchBackTo ? (
-                // Why English literal: the active community pack may be partial or broken.
                 <Button
                   size="sm"
                   variant="ghost"
                   className="group/quiet"
-                  lang="en"
                   disabled={footerBusy}
                   onClick={props.onSwitchBack}
                 >
                   <span className={QUIET_LABEL}>
                     <ArrowLeft className="size-3.5" />
                     <span>
-                      Switch back to <span lang={switchBackTo.lang}>{switchBackTo.name}</span>
+                      {t('languages.switchBackTo', 'Switch back to {{language}}', {
+                        language: switchBackTo.name
+                      })}
                     </span>
                   </span>
                 </Button>

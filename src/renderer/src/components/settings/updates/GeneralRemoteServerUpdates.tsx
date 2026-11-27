@@ -18,7 +18,7 @@ export function GeneralRemoteServerUpdates(): React.JSX.Element | null {
   const running = useAppStore((state) => state.remoteServerUpdatesRunning)
   const refresh = useAppStore((state) => state.refreshRemoteServerUpdates)
   const setDialogOpen = useAppStore((state) => state.setRemoteServerUpdateDialogOpen)
-  const updateCheckHint = getUpdateCheckHint()
+  const updateCheckHint = getUpdateCheckHint(undefined, t)
 
   if (entries.length === 0) {
     return null

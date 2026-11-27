@@ -147,7 +147,7 @@ export function BrowserExtensionsSection({
   const t = useTranslate()
   const enabled = settings.browserExtensionsEnabled !== false
   const confirm = useConfirmationDialog()
-  const entry = getBrowserExtensionsSearchEntry()
+  const entry = getBrowserExtensionsSearchEntry(t)
   const [listing, setListing] = useState<{
     profileId: string
     result: BrowserExtensionListResult

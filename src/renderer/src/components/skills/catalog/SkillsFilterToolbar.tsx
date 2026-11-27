@@ -22,9 +22,7 @@ import { SKILLS_PAGE_COLUMN } from './skills-page-column'
 import type { SkillsFilterState } from './skills-filter'
 import type { SkillsPageView } from './skills-page-view'
 import type { SkillAgentOption } from './skill-agent-filter'
-
 const SOURCE_KINDS: SkillSourceKind[] = ['home', 'repo', 'bundled', 'plugin']
-
 export function SkillsFilterToolbar({
   view,
   filters,
@@ -34,7 +32,6 @@ export function SkillsFilterToolbar({
   resultCount,
   linkCount,
   loading,
-  onViewChange,
   onFiltersChange,
   onRefresh
 }: {
@@ -123,22 +120,7 @@ export function SkillsFilterToolbar({
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           {/* Match chip pill shapes; the divider separates view selection from filters. */}
-          <ToggleGroup
-            type="single"
-            variant="outline"
-            size="sm"
-            spacing={1}
-            value={view}
-            onValueChange={(value) => onViewChange((value || 'skills') as SkillsPageView)}
-            aria-label={t('auto.components.skills.SkillsPage.viewSwitch', 'Show')}
-          >
-            <ToggleGroupItem value="skills" className="rounded-full px-2.5 text-xs">
-              {t('auto.components.skills.SkillsPage.f43ad6edf3', 'Skills')}
-            </ToggleGroupItem>
-            <ToggleGroupItem value="shared" className="rounded-full px-2.5 text-xs">
-              {t('auto.components.skills.SkillsPage.sharedLinks', 'Shared links')}
-            </ToggleGroupItem>
-          </ToggleGroup>
+          {null}
           {sharedView ? null : (
             <>
               <div className="h-4 w-px shrink-0 bg-border" aria-hidden />

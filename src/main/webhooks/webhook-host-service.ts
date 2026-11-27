@@ -3,7 +3,7 @@
 import {
   matchesWebhookCall,
   type WebhookFilters
-} from '../../../cloud/packages/connector-contract/src/webhook-matcher'
+} from '../../shared/connectors/contract/webhook-matcher'
 import {
   automationWebhookTrigger,
   type AutomationEventTrigger,

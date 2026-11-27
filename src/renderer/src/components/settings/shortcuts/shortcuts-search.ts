@@ -6,12 +6,9 @@ import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { localizeKeybindingDefinition } from './keybinding-title-copy'
 
 export const getTerminalShortcutPolicySearchEntry = createLocalizedCatalog(
-  (): SettingsSearchEntry => ({
-    title: translate(
-      'auto.components.settings.shortcuts.search.d6b5c7dd6d',
-      'Shortcuts in terminal'
-    ),
-    description: translate(
+  (t): SettingsSearchEntry => ({
+    title: t('auto.components.settings.shortcuts.search.d6b5c7dd6d', 'Shortcuts in terminal'),
+    description: t(
       'auto.components.settings.shortcuts.search.ebd7d81e1d',
       'Choose whether Orca or the focused terminal wins when shortcuts overlap.'
     ),

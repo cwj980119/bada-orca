@@ -12,6 +12,7 @@ const GRACE_MS = 2 * 60_000
 
 describe('orchestration worker automatic release', () => {
   const h = createOrchestrationWorkerReleaseHarness()
+  let userDataDir: string | undefined
 
   // This fixture's worker reports no transcript: release records that, and worker-read says so.
   async function expectOutputReference(dispatchId: string): Promise<void> {
@@ -24,6 +25,10 @@ describe('orchestration worker automatic release', () => {
   afterEach(() => {
     getWorkerTerminalAutoReleaseScheduler(h.runtime).clear()
     h.cleanup()
+    if (userDataDir) {
+      rmSync(userDataDir, { recursive: true, force: true })
+      userDataDir = undefined
+    }
     vi.useRealTimers()
   })
 
@@ -193,12 +198,9 @@ describe('orchestration worker automatic release', () => {
   })
 
   describe('across a restart', () => {
-    let userDataDir: string
-
     beforeEach(() => {
       userDataDir = mkdtempSync(join(tmpdir(), 'orca-auto-release-restart-'))
     })
-    afterEach(() => rmSync(userDataDir, { recursive: true, force: true }))
 
     function setupFileBacked(): void {
       vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })

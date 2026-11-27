@@ -1,12 +1,12 @@
-import { ipcMain, powerMonitor, session } from 'electron'
+import { app, ipcMain, powerMonitor, session, shell } from 'electron'
+import { assertIntranetRequest } from '../network/intranet-network'
+import { installElectronProxyRequestGuard } from '../network/electron-proxy-request-guard'
 import { setPtyHostBindings } from '../ipc/pty/pty-host-bindings'
 import { electronRuntimeDesktopSurface } from './electron-runtime-desktop-surface'
 import { setRuntimeDesktopSurface } from '../runtime/construction/runtime-desktop-surface'
 import { installElectronBrowserCommands } from './electron-browser-commands'
 import { electronHttpClient } from './electron-http-client'
 import { setMainHttpClient } from '../network/http-client'
-import { electronSpeechServiceFactories } from './electron-speech-services'
-import { setSpeechServiceFactories } from '../speech/speech-runtime-service'
 import { setWorktreeWatcherRemoval } from '../workspaces/removal/worktree-watcher-removal'
 import { desktopWorktreeWatcherRemoval } from '../ipc/filesystem/watchers/filesystem-watcher'
 import { setDefaultProxySessionResolver } from '../network/electron-default-proxy-session'
@@ -16,6 +16,15 @@ import {
 } from './electron-utility-worker-hosts'
 
 export function installElectronNativeServices(): void {
+  const openExternal = shell.openExternal.bind(shell)
+  shell.openExternal = (url, options) => {
+    assertIntranetRequest(url)
+    return openExternal(url, options)
+  }
+  app.on('session-created', (created) => {
+    created.setSpellCheckerEnabled(false)
+    installElectronProxyRequestGuard(created)
+  })
   // Bind PTY IPC/power at process scope: headless serve has no window yet and must not register no-op handlers.
   setPtyHostBindings({ ipc: ipcMain, power: powerMonitor })
   // Node hosts omit desktop surfaces and route notifications to paired clients instead.
@@ -26,8 +35,6 @@ export function installElectronNativeServices(): void {
   setDefaultProxySessionResolver(() => session.defaultSession)
   // Desktop integrations use Chromium networking; Node differs in proxy environment and user agent.
   setMainHttpClient(electronHttpClient)
-  // Only Electron supplies streaming speech services; other hosts reject speech calls.
-  setSpeechServiceFactories(electronSpeechServiceFactories)
   setWorktreeWatcherRemoval(desktopWorktreeWatcherRemoval)
   installElectronJournalReaderHost()
   installElectronHeavyWorkerHost()

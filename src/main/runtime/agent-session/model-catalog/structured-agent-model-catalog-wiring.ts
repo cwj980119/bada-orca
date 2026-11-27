@@ -1,4 +1,5 @@
 import type { AgentModelCatalogRunningAccountDeps } from '../../../native-chat/agent-model-catalog/agent-model-catalog-running-account'
+import { intranetModelDiscovery } from '../../../network/intranet-model-catalog'
 import type { StructuredAgentSessionHost } from '../../../native-chat/agent-session-wire/host/structured-agent-session-host'
 import { agentSessionPinnedLaunchDirectory } from '../records/agent-session-record-launch-directory'
 import { agentModelCatalogStore } from '../../../native-chat/agent-model-catalog/agent-model-catalog-store'
@@ -56,7 +57,7 @@ export function registeredModelCatalogDiscovery(
   const listsOnDemand = new Set<string>()
   for (const registration of registrations) {
     const { agent } = registration.definition
-    const discovery = registration.modelCatalog(context)
+    const discovery = intranetModelDiscovery(agent, context, registration.modelCatalog(context))
     if (discovery.kind === 'probe') {
       probes[agent] = discovery.probe
       if (discovery.listingNamesConfiguredModel) {

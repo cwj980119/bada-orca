@@ -16,17 +16,14 @@ import {
 } from '../editor/native-chat-composer-input'
 import { NativeChatSessionHistoryScopeContext } from '../../native-chat-session-history-scope'
 import type { NativeChatStructuredComposerTransport } from '@/components/native-chat/composer/submit/native-chat-structured-composer-transport'
-
 export const NATIVE_CHAT_RESUME_COMMAND = 'resume'
-
 const FORK_DRAFT = /^\/fork(?:\s+([\s\S]*))?$/i
 const MCP_DRAFT = /^\/mcp\s*$/i
-
 /** Replace the agent’s /resume catalog entry with Orca’s Session History command, and its /usage
  *  and /fork with Orca’s where this chat runs them. */
 export function withNativeChatResumeCommand(
   commands: readonly SlashCommandSuggestion[],
-  accountUsage = false,
+  _accountUsage = false,
   fork = false,
   t: Translate = translate
 ): SlashCommandSuggestion[] {
@@ -38,19 +35,6 @@ export function withNativeChatResumeCommand(
     ),
     argumentHint: t('components.native-chat.resumeCommand.argumentHint', '[search]'),
     orcaOwned: true
-  }
-  if (accountUsage) {
-    commands = [
-      {
-        name: 'usage',
-        description: t(
-          'components.native-chat.usage.description',
-          'Show usage for this chat’s Codex account'
-        ),
-        orcaOwned: true
-      },
-      ...commands.filter((command) => command.name !== 'usage')
-    ]
   }
   if (fork) {
     commands = [
@@ -70,7 +54,6 @@ export function withNativeChatResumeCommand(
     ? [...commands, resume]
     : [...commands.slice(0, at), resume, ...commands.slice(at)]
 }
-
 /** Parse optional /resume search text using host command syntax; null for other drafts. */
 export function parseNativeChatResumeDraft(draft: string): string | null {
   const firstToken = draft.split(/\s/, 1)[0] ?? ''
@@ -79,7 +62,6 @@ export function parseNativeChatResumeDraft(draft: string): string | null {
   }
   return draft.slice(firstToken.length).replace(/\s+/g, ' ').trim()
 }
-
 export type NativeChatResumeCommand = {
   matchesDraft: (draft: string) => boolean
   /** Opens Session History for a `/resume` draft; false means the draft is not Orca's. */
@@ -89,7 +71,6 @@ export type NativeChatResumeCommand = {
     pick: (item: TItem) => void
   ) => (item: TItem) => void
 }
-
 /** In a structured chat, `/resume [search]` opens its Session History and `/fork` forks it; neither
  *  reaches the agent. */
 export function useNativeChatResumeCommand(args: {
@@ -119,11 +100,18 @@ export function useNativeChatResumeCommand(args: {
   const structuredWorktreeId = structuredTransport?.worktreeId
   // A room's history spans its members' agents; with no chat agent, nothing replaces the room.
   const ownConversation = useContext(NativeChatSessionHistoryScopeContext) === 'conversation'
-  const usage = structuredTransport?.accountUsage
+  const usage = undefined
   const fork = structuredTransport?.fork
   const mcp = structuredTransport?.mcpPanel
   const openPanel = useCallback(
-    (draft: string, panel: { open: () => void } | undefined): void => {
+    (
+      draft: string,
+      panel:
+        | {
+            open: () => void
+          }
+        | undefined
+    ): void => {
       const rest = draft.replace(/^\/\S+\s*/, '')
       // Focus before opening so closing the modal returns to the editor even after a Send click.
       textareaRef.current?.focus()
@@ -140,7 +128,6 @@ export function useNativeChatResumeCommand(args: {
     },
     [setDraft, setCaret, setActiveSuggestion, setNotice, textareaRef]
   )
-
   const runFork = useCallback(
     (draft: string): void => {
       // Why: a message after /fork has nowhere to go yet; dropping it silently would lose it.
@@ -164,7 +151,6 @@ export function useNativeChatResumeCommand(args: {
     },
     [fork, setActiveSuggestion, setCaret, setDraft, setNotice, textareaRef]
   )
-
   const open = useCallback(
     (search: string): void => {
       const state = useAppStore.getState()
@@ -218,7 +204,6 @@ export function useNativeChatResumeCommand(args: {
       textareaRef
     ]
   )
-
   const matchesDraft = useCallback(
     (draft: string): boolean =>
       structured &&
@@ -248,7 +233,6 @@ export function useNativeChatResumeCommand(args: {
     },
     [fork, matchesDraft, mcp, open, openPanel, runFork, usage]
   )
-
   const interceptPick = useCallback(
     <TItem extends NativeChatPickerItem>(pick: (item: TItem) => void) =>
       (item: TItem) => {
@@ -283,6 +267,5 @@ export function useNativeChatResumeCommand(args: {
       },
     [autocomplete, clearSkillOrigin, fork, mcp, open, openPanel, runFork, textareaRef, usage]
   )
-
   return { consume, interceptPick, matchesDraft }
 }

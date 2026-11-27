@@ -33,7 +33,7 @@ export function DeleteAgentHistoryWithWorkspaceSetting({
   settings: GlobalSettings
 }): React.JSX.Element {
   const t = useTranslate()
-  const search = getDeleteAgentHistorySearchEntry()
+  const search = getDeleteAgentHistorySearchEntry(t)
   const updateSettingsOrThrow = useAppStore((state) => state.updateSettingsOrThrow)
   const environmentId = runtimeTargetEnvironmentId(hostScope.target)
   const hostName = useAppStateValue((state) =>

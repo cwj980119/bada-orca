@@ -15,7 +15,7 @@ import { BotConnectorRowFrame } from '@/components/bots/BotConnectorRow'
 import { searchRepos } from '@/lib/workspace/catalog/repo-search'
 import { useAppStore } from '@/store'
 import { translate } from '@/i18n/i18n'
-import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
+import { useIntlLocale, useTranslate, type Translate } from '@/i18n/use-translate'
 import { namesLine } from '@/components/bots/bot-settings-row-states'
 import { botAgentLabel } from '@/components/bots/bot-presentation'
 import {
@@ -34,8 +34,8 @@ import { useBotSkillProjects } from './use-bot-skill-projects'
 
 const SHOWN_SKILLS = 5
 
-function skillCount(count: number): string {
-  return translate('settings.bots.skills.count', '{{count}} skills', {
+function skillCount(count: number, t: Translate = translate): string {
+  return t('settings.bots.skills.count', '{{count}} skills', {
     count,
     defaultValue_one: '{{count}} skill'
   })
@@ -84,14 +84,14 @@ function useSshHostLabel(repo: Repo | undefined): string | null {
   return parsed?.kind === 'ssh' ? (labels.get(parsed.targetId) ?? parsed.targetId) : null
 }
 
-function remoteDescription(bot: Bot, host: string | null): string {
+function remoteDescription(bot: Bot, host: string | null, t: Translate = translate): string {
   return host
-    ? translate(
+    ? t(
         'settings.bots.skills.remoteSsh',
         'On {{host}} over SSH. {{bot}} runs on this computer, so it can’t load these yet.',
         { host, bot: bot.name }
       )
-    : translate(
+    : t(
         'settings.bots.skills.remote',
         'On another host. {{bot}} runs on this computer, so it can’t load these yet.',
         { bot: bot.name }
@@ -126,7 +126,7 @@ function ProjectRow(props: {
         name={view.name}
         description={
           view.status === 'remote'
-            ? remoteDescription(bot, host)
+            ? remoteDescription(bot, host, t)
             : t('settings.bots.skills.missing', 'This project is no longer in Orca.')
         }
         trailing={
@@ -155,7 +155,9 @@ function ProjectRow(props: {
         )}
         trailing={
           <>
-            <span className="text-xs whitespace-nowrap text-muted-foreground">{skillCount(0)}</span>
+            <span className="text-xs whitespace-nowrap text-muted-foreground">
+              {skillCount(0, t)}
+            </span>
             <RemoveButton onRemove={onRemove} />
           </>
         }
@@ -166,7 +168,7 @@ function ProjectRow(props: {
     <BotConnectorRowFrame
       icon={folderIcon}
       name={view.name}
-      description={skillCount(skills.length)}
+      description={skillCount(skills.length, t)}
       status={null}
       trailing={null}
     >
@@ -204,16 +206,16 @@ function ProjectRow(props: {
   )
 }
 
-function pickerDetail(view: BotSkillProjectView | undefined): string {
+function pickerDetail(view: BotSkillProjectView | undefined, t: Translate = translate): string {
   if (!view) {
     return ''
   }
   if (view.status === 'remote') {
-    return translate('settings.bots.skills.notYet', 'Not available yet')
+    return t('settings.bots.skills.notYet', 'Not available yet')
   }
   return view.skills.length > 0
-    ? skillCount(view.skills.length)
-    : translate('settings.bots.skills.noneShort', 'No skills')
+    ? skillCount(view.skills.length, t)
+    : t('settings.bots.skills.noneShort', 'No skills')
 }
 
 function LinkProjectRow(props: {
@@ -287,7 +289,7 @@ function LinkProjectRow(props: {
                     <Checkbox checked={linked} tabIndex={-1} aria-hidden />
                     <span className="min-w-0 flex-1 truncate">{repo.displayName}</span>
                     <span className="shrink-0 text-xs text-muted-foreground">
-                      {views ? pickerDetail(view) : null}
+                      {views ? pickerDetail(view, t) : null}
                     </span>
                   </span>
                 </CommandItem>
@@ -313,7 +315,7 @@ export function BotSkillsSection({
   const repos = useAppStore((state) => state.repos)
   const linked = bot.skillProjects ?? []
   const views = useBotSkillProjects(bot, linked)
-  const agent = botAgentLabel(bot.agent)
+  const agent = botAgentLabel(bot.agent, t)
   const listsSkills =
     BOT_AGENTS_LISTING_LINKED_SKILLS.includes(bot.agent) &&
     linked.some((id) => (views?.get(id)?.skills.length ?? 0) > 0)
@@ -323,7 +325,8 @@ export function BotSkillsSection({
         title={t('settings.bots.skills.title', 'Skills')}
         description={namesLine(
           linked.flatMap((id) => repos.find((repo) => repo.id === id)?.displayName ?? []),
-          intlLocale
+          intlLocale,
+          t
         )}
       />
       <div className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card shadow-xs">

@@ -45,8 +45,8 @@ export function AppearanceChatSection({
   const appearance = resolveNativeChatAppearanceSettings(settings.nativeChatAppearance)
   const matching = appearance.matchTerminalInterface
   const keybindings = useAppStore((state) => state.keybindings)
-  const increase = formatPrimaryShortcutLabel('zoom.in', keybindings)
-  const decrease = formatPrimaryShortcutLabel('zoom.out', keybindings)
+  const increase = formatPrimaryShortcutLabel('zoom.in', keybindings, t)
+  const decrease = formatPrimaryShortcutLabel('zoom.out', keybindings, t)
   const entries = getChatAppearanceEntriesByKey({ increase, decrease }, t)
   const update = (updates: NativeChatAppearanceSettings): void => {
     void writeNativeChatAppearance(

@@ -1,14 +1,13 @@
-import { translate } from '@/i18n/i18n'
 import { translateSearchKeyword } from '../../search/settings-search-keywords'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 
 // Light-mode rows render only after switching Theme mode to Light, so their results land on that switch.
 export const TERMINAL_THEME_MODE_SETTING_ID = 'terminal-theme-mode'
 
-export const getTerminalDarkThemeSearchEntries = createLocalizedCatalog(() => [
+export const getTerminalDarkThemeSearchEntries = createLocalizedCatalog((t) => [
   {
-    title: translate('auto.components.settings.terminal.search.ee9665265e', 'Dark theme'),
-    description: translate(
+    title: t('auto.components.settings.terminal.search.ee9665265e', 'Dark theme'),
+    description: t(
       'auto.components.settings.terminal.search.13f6310dd3',
       'Choose the terminal theme used in dark mode.'
     ),
@@ -22,8 +21,8 @@ export const getTerminalDarkThemeSearchEntries = createLocalizedCatalog(() => [
     ]
   },
   {
-    title: translate('auto.components.settings.terminal.search.88f3d1cec0', 'Dark divider color'),
-    description: translate(
+    title: t('auto.components.settings.terminal.search.88f3d1cec0', 'Dark divider color'),
+    description: t(
       'auto.components.settings.terminal.search.9c32726f47',
       'Controls the split divider line between panes in dark mode.'
     ),
@@ -36,12 +35,9 @@ export const getTerminalDarkThemeSearchEntries = createLocalizedCatalog(() => [
   }
 ])
 
-export const getTerminalThemeTargetSearchEntries = createLocalizedCatalog(() => [
+export const getTerminalThemeTargetSearchEntries = createLocalizedCatalog((t) => [
   {
-    title: translate(
-      'auto.components.settings.terminal.search.theme_target.329882bdda',
-      'Theme mode'
-    ),
+    title: t('auto.components.settings.terminal.search.theme_target.329882bdda', 'Theme mode'),
     keywords: [
       ...translateSearchKeyword('auto.components.settings.terminal.search.f66a7cf715', 'terminal'),
       ...translateSearchKeyword('auto.components.settings.terminal.search.0ce176909a', 'theme'),
@@ -57,14 +53,11 @@ export const getTerminalThemeTargetSearchEntries = createLocalizedCatalog(() => 
   }
 ])
 
-export const getTerminalLightThemeSearchEntries = createLocalizedCatalog(() => [
+export const getTerminalLightThemeSearchEntries = createLocalizedCatalog((t) => [
   {
     targetSectionId: TERMINAL_THEME_MODE_SETTING_ID,
-    title: translate(
-      'auto.components.settings.terminal.search.match_dark_mode_title',
-      'Match dark mode'
-    ),
-    description: translate(
+    title: t('auto.components.settings.terminal.search.match_dark_mode_title', 'Match dark mode'),
+    description: t(
       'auto.components.settings.terminal.search.f268092ee3',
       'Light mode can use its own terminal theme.'
     ),
@@ -90,8 +83,8 @@ export const getTerminalLightThemeSearchEntries = createLocalizedCatalog(() => [
     ]
   },
   {
-    title: translate('auto.components.settings.terminal.search.e4d3288a81', 'Light theme'),
-    description: translate(
+    title: t('auto.components.settings.terminal.search.e4d3288a81', 'Light theme'),
+    description: t(
       'auto.components.settings.terminal.search.1dee533bd9',
       'Choose the theme used when Orca is in light mode.'
     ),
@@ -106,8 +99,8 @@ export const getTerminalLightThemeSearchEntries = createLocalizedCatalog(() => [
   },
   {
     targetSectionId: TERMINAL_THEME_MODE_SETTING_ID,
-    title: translate('auto.components.settings.terminal.search.18a9f63aff', 'Light divider color'),
-    description: translate(
+    title: t('auto.components.settings.terminal.search.18a9f63aff', 'Light divider color'),
+    description: t(
       'auto.components.settings.terminal.search.77d9f9cd55',
       'Controls the split divider line between panes in light mode.'
     ),
@@ -120,45 +113,39 @@ export const getTerminalLightThemeSearchEntries = createLocalizedCatalog(() => [
   }
 ])
 
-export const getTerminalYamlImportSearchEntries = createLocalizedCatalog(() => [
+export const getTerminalYamlImportSearchEntries = createLocalizedCatalog((t) => [
   {
-    title: translate(
-      'auto.components.settings.terminal.search.yaml_import.title',
-      'Import from YAML'
-    ),
-    description: translate(
+    title: t('auto.components.settings.terminal.search.yaml_import.title', 'Import from YAML'),
+    description: t(
       'auto.components.settings.terminal.search.yaml_import.description',
       'Import theme YAML files as Orca terminal themes.'
     ),
     keywords: [
-      translate('auto.components.settings.terminal.search.yaml_import.keyword_yaml', 'yaml'),
-      translate('auto.components.settings.terminal.search.fd752b3cac', 'import'),
-      translate('auto.components.settings.terminal.search.f66a7cf715', 'terminal'),
-      translate('auto.components.settings.terminal.search.0ce176909a', 'theme'),
-      translate('auto.components.settings.terminal.search.warp_import.keyword_themes', 'themes'),
-      translate('auto.components.settings.terminal.search.yaml_import.keyword_custom', 'custom')
+      t('auto.components.settings.terminal.search.yaml_import.keyword_yaml', 'yaml'),
+      t('auto.components.settings.terminal.search.fd752b3cac', 'import'),
+      t('auto.components.settings.terminal.search.f66a7cf715', 'terminal'),
+      t('auto.components.settings.terminal.search.0ce176909a', 'theme'),
+      t('auto.components.settings.terminal.search.warp_import.keyword_themes', 'themes'),
+      t('auto.components.settings.terminal.search.yaml_import.keyword_custom', 'custom')
     ]
   }
 ])
 
-export const getTerminalWarpImportSearchEntries = createLocalizedCatalog(() => [
+export const getTerminalWarpImportSearchEntries = createLocalizedCatalog((t) => [
   {
-    title: translate(
-      'auto.components.settings.terminal.search.warp_import.title',
-      'Import from Warp'
-    ),
-    description: translate(
+    title: t('auto.components.settings.terminal.search.warp_import.title', 'Import from Warp'),
+    description: t(
       'auto.components.settings.terminal.search.warp_import.description',
       'Import Warp themes as Orca terminal themes.'
     ),
     keywords: [
-      translate('auto.components.settings.terminal.search.warp_import.keyword_warp', 'warp'),
-      translate('auto.components.settings.terminal.search.fd752b3cac', 'import'),
-      translate('auto.components.settings.terminal.search.f66a7cf715', 'terminal'),
-      translate('auto.components.settings.terminal.search.0ce176909a', 'theme'),
-      translate('auto.components.settings.terminal.search.warp_import.keyword_themes', 'themes'),
-      translate('auto.components.settings.terminal.search.warp_import.keyword_yaml', 'yaml'),
-      translate(
+      t('auto.components.settings.terminal.search.warp_import.keyword_warp', 'warp'),
+      t('auto.components.settings.terminal.search.fd752b3cac', 'import'),
+      t('auto.components.settings.terminal.search.f66a7cf715', 'terminal'),
+      t('auto.components.settings.terminal.search.0ce176909a', 'theme'),
+      t('auto.components.settings.terminal.search.warp_import.keyword_themes', 'themes'),
+      t('auto.components.settings.terminal.search.warp_import.keyword_yaml', 'yaml'),
+      t(
         'auto.components.settings.terminal.search.warp_import.keyword_legacy_title',
         'Import themes from Warp'
       )
@@ -166,13 +153,13 @@ export const getTerminalWarpImportSearchEntries = createLocalizedCatalog(() => [
   }
 ])
 
-export const getClaudeCodeThemeSyncSearchEntry = createLocalizedCatalog(() => [
+export const getClaudeCodeThemeSyncSearchEntry = createLocalizedCatalog((t) => [
   {
-    title: translate(
+    title: t(
       'components.settings.terminal.claudeCodeThemeSync.9353305ea6',
       'Match Claude Code to terminal theme'
     ),
-    description: translate(
+    description: t(
       'components.settings.terminal.claudeCodeThemeSync.description',
       'Claude Code on this computer uses your terminal colors and follows theme changes live, including outside Orca. Turning this off restores your previous Claude Code theme. Picking a theme in Claude Code stops the sync.'
     ),

@@ -37,7 +37,7 @@ import {
   ConnectorConnectRedeemSchema,
   ConnectorConnectStartRequestSchema,
   ConnectorConnectStartSchema
-} from '../../../cloud/packages/connector-contract/src/connect-messages'
+} from '../../shared/connectors/contract/connect-messages'
 import type { ConnectorCloud } from './connector-cloud'
 import type { ConnectorResult } from './connector-cloud-request'
 

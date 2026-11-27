@@ -1,4 +1,6 @@
 import { useSupportedGroupHookSettings } from '../repository/hooks/use-supported-group-hook-settings'
+import { ShieldCheck } from 'lucide-react'
+import { isIntranetSettingsSection } from '../../../../../shared/intranet/intranet-features'
 import type { ProjectGroupSettingsEntry } from '../repository/hooks/use-supported-group-hook-settings'
 import { useMemo } from 'react'
 import { useShallow } from 'zustand/react/shallow'
@@ -44,6 +46,10 @@ import { useUiLanguageRevision } from '@/i18n/use-ui-language-revision'
 import { useTranslate } from '@/i18n/use-translate'
 import type { Translate } from '@/i18n/use-translate'
 import type { SettingsNavSection } from '@/components/settings/navigation/settings-navigation-types'
+import {
+  INTRANET_MCP_SETTINGS_TARGET_ID,
+  INTRANET_SSO_SETTINGS_TARGET_ID
+} from './settings-navigation-types'
 import type { Repo } from '../../../../../shared/repository/repo-types'
 import type { SettingsNavigationBuildOptions } from './settings-navigation-build-options'
 
@@ -126,16 +132,57 @@ export function buildSettingsNavigationMetadata(
 
   // Match SETTINGS_NAV_GROUPS order so Settings and Cmd+J keep siblings together.
   return [
+    {
+      id: 'intranet',
+      title: t?.('intranet.title', 'Intranet & MCP') ?? 'Intranet & MCP',
+      description:
+        t?.(
+          'intranet.description',
+          'Configure company models, MCP servers, skills, knowledge sources and network access.'
+        ) ?? 'Configure internal models and servers.',
+      icon: ShieldCheck,
+      group: 'setup',
+      searchEntries: [
+        {
+          title: t?.('intranet.title', 'Intranet & MCP') ?? 'Intranet & MCP',
+          description:
+            t?.(
+              'intranet.searchDescription',
+              'Internal models, MCP servers, skills, knowledge sources and network settings.'
+            ) ?? 'Internal models, MCP servers, skills, knowledge sources and network settings.'
+        },
+        {
+          title: t?.('intranet.resources.mcpTitle', 'Company MCP servers') ?? 'Company MCP servers',
+          description:
+            t?.(
+              'intranet.resources.mcpShortcutHelp',
+              'Add and manage company tools and knowledge search servers.'
+            ) ?? 'Add and manage company tools and knowledge search servers.',
+          keywords: ['MCP', 'tools', 'knowledge', '사내 도구', '지식 검색', '서버'],
+          targetSectionId: INTRANET_MCP_SETTINGS_TARGET_ID
+        },
+        {
+          title: t?.('intranet.sso.title', 'BADA sign-in') ?? 'BADA sign-in',
+          description:
+            t?.(
+              'intranet.sso.description',
+              'Sign in with BADA to connect your account to Orca and company tools.'
+            ) ?? 'Configure BADA sign-in.',
+          keywords: ['SSO', 'OAuth2', 'OIDC', 'login', '사내 계정', '사내 인증', '로그인'],
+          targetSectionId: INTRANET_SSO_SETTINGS_TARGET_ID
+        }
+      ]
+    },
     ...buildCapabilitySettingsSections(options, t),
     ...buildSetupSettingsSections(options, t),
-    ...buildBotsPageSettingsSections(options),
+    ...buildBotsPageSettingsSections(options, t),
     ...buildWorkflowSettingsSections(options, terminalPaneSearchEntries, t),
     ...buildInterfaceSettingsSections(options, t),
     ...buildRemoteSettingsSections(options, runtimeEnvironmentsSearchEntry, t),
     // Directly above Projects, as bots sit above the projects in the sidebar.
-    ...buildBotSettingsSections(options),
+    ...buildBotSettingsSections(options, t),
     ...buildProjectSettingsSections(options, reposById, t)
-  ]
+  ].filter((section) => isIntranetSettingsSection(section.id))
 }
 
 export function useSettingsNavigationMetadata(): SettingsNavSection[] {

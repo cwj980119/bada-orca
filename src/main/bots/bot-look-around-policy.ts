@@ -14,30 +14,14 @@ export const REPLY_ONLY_REFUSAL = 'A tidy-up only replies: everything it needs i
 /** Read-only commands, by program then subcommand words; the subcommand must come first. */
 const READ_COMMANDS: Record<string, readonly (readonly string[])[]> = {
   orca: [
-    ['slack', 'find'],
-    ['slack', 'read'],
-    ['slack', 'check'],
-    ['bot', 'connectors'],
     ['bot', 'list'],
-    ['linear', 'issue'],
-    ['linear', 'search'],
-    ['linear', 'list-issues'],
     ['bot', 'suggest'],
+    ['bot', 'work', 'list'],
     ['automations', 'list'],
     ['automations', 'show'],
     ['repo', 'list'],
     ['worktree', 'ps'],
     ['worktree', 'list']
-  ],
-  gh: [
-    ['pr', 'view'],
-    ['pr', 'list'],
-    ['pr', 'checks'],
-    ['pr', 'diff'],
-    ['issue', 'view'],
-    ['issue', 'list'],
-    ['run', 'view'],
-    ['run', 'list']
   ],
   git: [['log'], ['show'], ['diff'], ['status'], ['branch'], ['rev-parse'], ['ls-files']]
 }

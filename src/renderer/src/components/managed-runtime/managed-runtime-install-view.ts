@@ -208,14 +208,17 @@ export function managedRuntimeInstallView(
 }
 
 /** Whether Orca's copy still needs the user: missing, outdated, damaged, failed, installing, or unreadable. */
-export function managedRuntimeInstallPending(snapshot: ManagedRuntimeInstallSnapshot): boolean {
+export function managedRuntimeInstallPending(
+  snapshot: ManagedRuntimeInstallSnapshot,
+  t?: Translate
+): boolean {
   if (snapshot.kind === 'readFailed') {
     return true
   }
   if (snapshot.kind !== 'known') {
     return false
   }
-  const view = managedRuntimeInstallView(snapshot, '')
+  const view = managedRuntimeInstallView(snapshot, '', undefined, t)
   // A working external copy needs nothing unless Orca's own install is running or failed.
   if (snapshot.state.source === 'external') {
     return view.action?.kind === 'cancel' || view.removing || view.error !== null

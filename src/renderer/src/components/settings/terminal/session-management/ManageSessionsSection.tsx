@@ -225,9 +225,9 @@ export function ManageSessionsSection(): React.JSX.Element {
       )}
     >
       <SearchableSetting
-        title={getManageSessionsSearchEntries()[0].title}
-        description={getManageSessionsSearchEntries()[0].description}
-        keywords={getManageSessionsSearchEntries()[0].keywords}
+        title={getManageSessionsSearchEntries(t)[0].title}
+        description={getManageSessionsSearchEntries(t)[0].description}
+        keywords={getManageSessionsSearchEntries(t)[0].keywords}
         className="space-y-3 py-3"
         id={MANAGE_SESSIONS_SECTION_ID}
       >

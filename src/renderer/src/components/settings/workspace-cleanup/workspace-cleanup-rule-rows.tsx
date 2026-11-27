@@ -90,7 +90,7 @@ export function WorkspaceCleanupRuleRows({
   const t = useTranslate()
   const idPrefix = useId()
   const query = useAppStateValue((state) => state.settingsSearchQuery)
-  const search = getWorkspaceCleanupSettingsSearchParts()
+  const search = getWorkspaceCleanupSettingsSearchParts(t)
   const advancedMatches =
     query.trim() !== '' &&
     matchesSettingsSearch(query, [search.automationRuns, search.orchestrationWorkers])

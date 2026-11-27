@@ -34,6 +34,9 @@ export class BotLaunchTools {
     bot: { botId: string; folder: string; agent: 'claude' | 'codex' },
     servers: readonly BotToolServer[]
   ): Promise<BotLaunchTools> {
+    if (servers.length) {
+      throw new Error('Bot 전용 도구 파일 대신 설정 → 사내 연결에서 MCP 서버를 등록해 주세요.')
+    }
     if (servers.some((server) => 'url' in server && Object.keys(server.headers ?? {}).length > 0)) {
       // Header values live in the credential store; one here was never migrated, so it never launches.
       throw new Error('A tool still holds its saved values. Reopen the bot’s tools to move them.')

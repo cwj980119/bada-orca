@@ -1,12 +1,12 @@
 import type React from 'react'
+
 import { useEffect, useRef } from 'react'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { useAppStore } from '../../../store/index'
 import { CliSection } from '../cli/install/CliSection'
 import { GeneralEditorSettingsSection } from '../editor/GeneralEditorSettingsSection'
 import { GeneralAutoSaveSetting } from '../editor/GeneralAutoSaveSetting'
-import { GeneralSupportSection } from './GeneralSupportSection'
-import { GeneralUpdateSettingsSection } from '../updates/GeneralUpdateSettingsSection'
+
 import { GeneralWorkspaceSettingsSection } from './GeneralWorkspaceSettingsSection'
 import {
   getGeneralCliSearchEntries,
@@ -29,7 +29,6 @@ import { GeneralConfirmationsSection } from './GeneralConfirmationsSection'
 import { GeneralSearchResults } from './GeneralSearchResults'
 import { getGeneralSubPageTitle, type GeneralSubPage } from './general-sub-pages'
 import { useOpenInMenuDraft } from './OpenInMenuSetting'
-
 export function getDesktopPlatformFromUserAgent(userAgent: string): 'darwin' | 'win32' | 'other' {
   if (userAgent.includes('Mac')) {
     return 'darwin'
@@ -39,7 +38,6 @@ export function getDesktopPlatformFromUserAgent(userAgent: string): 'darwin' | '
   }
   return 'other'
 }
-
 export function shouldShowProjectRuntimeSection(
   wslSupportedPlatform: boolean | undefined,
   searchQuery: string,
@@ -47,16 +45,13 @@ export function shouldShowProjectRuntimeSection(
 ): boolean {
   return Boolean(wslSupportedPlatform) && matchesSettingsSearch(searchQuery, entries)
 }
-
 export function getTabOrderControlSearchKeywords(
   entries = getGeneralNavigationSearchEntries()
 ): string[] {
   const entry = entries[0]
   return entry ? [entry.title, entry.description ?? '', ...(entry.keywords ?? [])] : []
 }
-
 const EMPTY_WSL_DISTROS: string[] = []
-
 type GeneralPaneProps = {
   settings: GlobalSettings
   updateSettings: (updates: Partial<GlobalSettings>) => void
@@ -70,16 +65,16 @@ type GeneralPaneProps = {
   subPage?: GeneralSubPage | null
   onSelectSubPage: (page: GeneralSubPage, sectionId?: string) => void
 }
-
 export function GeneralPane(props: GeneralPaneProps): React.JSX.Element {
+  const t = useTranslate()
   const query = useAppStore((state) => state.settingsSearchQuery)
   const refreshRemoteUpdates = useAppStore((state) => state.refreshRemoteServerUpdates)
   const remoteUpdatesRequested = useRef(false)
   const showAbout =
     !props.subPage &&
     matchesSettingsSearch(query, [
-      ...getGeneralUpdateSearchEntries(),
-      ...getGeneralSupportSearchEntries()
+      ...getGeneralUpdateSearchEntries(t),
+      ...getGeneralSupportSearchEntries(t)
     ])
   useEffect(() => {
     if (showAbout && !remoteUpdatesRequested.current) {
@@ -89,12 +84,13 @@ export function GeneralPane(props: GeneralPaneProps): React.JSX.Element {
   }, [showAbout, refreshRemoteUpdates])
   return <GeneralPaneView key={props.subPage ?? 'root'} {...props} query={query} />
 }
-
 function GeneralPaneView({
   subPage = null,
   query,
   ...props
-}: GeneralPaneProps & { query: string }): React.JSX.Element {
+}: GeneralPaneProps & {
+  query: string
+}): React.JSX.Element {
   const t = useTranslate()
   // This owner survives search presentation changes, but ends when its selected page is left.
   const openInDraft = useOpenInMenuDraft(props.settings.openInApplications)
@@ -133,7 +129,6 @@ function GeneralPaneView({
     </div>
   )
 }
-
 function GeneralRootSettings({
   query,
   showNavigation,
@@ -144,18 +139,17 @@ function GeneralRootSettings({
   wslAvailable,
   wslCapabilitiesLoading,
   wslDistros = EMPTY_WSL_DISTROS
-}: GeneralPaneProps & { query: string; showNavigation: boolean }): React.JSX.Element {
+}: GeneralPaneProps & {
+  query: string
+  showNavigation: boolean
+}): React.JSX.Element {
   const t = useTranslate()
-  const tabsEntries = getGeneralNavigationSearchEntries()
-  const runtimeEntries = getGeneralProjectRuntimeSearchEntries()
+  const tabsEntries = getGeneralNavigationSearchEntries(t)
+  const runtimeEntries = getGeneralProjectRuntimeSearchEntries(t)
   const showRuntime = shouldShowProjectRuntimeSection(wslSupportedPlatform, query, runtimeEntries)
-  const autoSaveEntries = getGeneralEditorSearchDescriptors()
+  const autoSaveEntries = getGeneralEditorSearchDescriptors(t)
     .filter((descriptor) => descriptor.page === null)
     .map(({ entry }) => entry)
-  const aboutMatches = matchesSettingsSearch(query, [
-    ...getGeneralUpdateSearchEntries(),
-    ...getGeneralSupportSearchEntries()
-  ])
   const worktreeDefaults = settings.worktreeVisibilityDefaults
   const visibilitySummary =
     Object.keys(worktreeDefaults?.sourcePreferences?.builtIn ?? {}).length ||
@@ -282,7 +276,7 @@ function GeneralRootSettings({
           ) : null}
         </SettingsGroup>
       ) : null}
-      {matchesSettingsSearch(query, getGeneralCliSearchEntries()) ? (
+      {matchesSettingsSearch(query, getGeneralCliSearchEntries(t)) ? (
         <CliSection
           currentPlatform={getDesktopPlatformFromUserAgent(navigator.userAgent)}
           settings={settings}
@@ -291,11 +285,7 @@ function GeneralRootSettings({
           wslCapabilitiesLoading={wslCapabilitiesLoading}
         />
       ) : null}
-      {aboutMatches ? (
-        <GeneralUpdateSettingsSection>
-          <GeneralSupportSection hasPrecedingSections={false} inline />
-        </GeneralUpdateSettingsSection>
-      ) : null}
+      {null}
     </>
   )
 }

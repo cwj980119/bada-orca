@@ -1,11 +1,10 @@
-import { translate } from '@/i18n/i18n'
 import { translateSearchKeyword } from '../../search/settings-search-keywords'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 
-export const getTerminalConfigImportSearchEntries = createLocalizedCatalog(() => [
+export const getTerminalConfigImportSearchEntries = createLocalizedCatalog((t) => [
   {
-    title: translate('auto.components.settings.terminal.search.a979df0083', 'Import from Ghostty'),
-    description: translate(
+    title: t('auto.components.settings.terminal.search.a979df0083', 'Import from Ghostty'),
+    description: t(
       'auto.components.settings.terminal.search.73e9422f19',
       'One-time import of supported Ghostty terminal settings.'
     ),
@@ -20,8 +19,8 @@ export const getTerminalConfigImportSearchEntries = createLocalizedCatalog(() =>
     ]
   },
   {
-    title: translate('auto.components.settings.terminal.search.kitty_import', 'Import from Kitty'),
-    description: translate(
+    title: t('auto.components.settings.terminal.search.kitty_import', 'Import from Kitty'),
+    description: t(
       'auto.components.settings.terminal.search.kitty_import_description',
       'One-time import of supported settings from kitty.conf.'
     ),

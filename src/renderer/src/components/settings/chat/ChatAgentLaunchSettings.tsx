@@ -65,7 +65,7 @@ export function ChatAgentLaunchSettings({
   const entry = getChatLaunchEntriesByKey(t).agents
   return (
     <SettingsGroup title={entry.title} description={entry.description}>
-      {getAgentCatalog().map((agent) => {
+      {getAgentCatalog(t).map((agent) => {
         const opensAs = recomputeOn([hostAgentsVersion], () =>
           buildAgentOpensAs({
             agent: agent.id,
@@ -121,8 +121,9 @@ function ChatAgentRow({
 
 /** Offers the agent's chat runtime install in its row until this computer has a current copy. */
 function ManagedChatAgentRow(props: ChatAgentRowProps): React.JSX.Element {
+  const t = useTranslate()
   const { runtime, signInRunning } = useAgentChatRuntimeInstall(props.agent)
-  if (runtime.kind !== 'active' || !managedRuntimeInstallPending(runtime.snapshot)) {
+  if (runtime.kind !== 'active' || !managedRuntimeInstallPending(runtime.snapshot, t)) {
     return <ChatAgentRow {...props} />
   }
   return (

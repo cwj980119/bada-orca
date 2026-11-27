@@ -17,7 +17,7 @@ export function GeneralConfirmationsSection({
 }): React.JSX.Element | null {
   const t = useTranslate()
   const query = useAppStore((state) => state.settingsSearchQuery)
-  const entries = getGeneralConfirmationSearchEntries()
+  const entries = getGeneralConfirmationSearchEntries(t)
   const rows: (SettingsSearchEntry & { id?: string; checked: boolean; onChange: () => void })[] = [
     {
       ...entries.pinned,

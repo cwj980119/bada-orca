@@ -47,8 +47,7 @@ export function botAgentSetupFromDraft(agent: BotAgent, draft: AgentPickerDraft)
   }
 }
 
-/** Each agent the host can run a bot on, as a chat that keeps its setup; the bot's own agent opens
- *  on what the bot saved. One it lacks is listed greyed with its reason. */
+/** Installed agents that can run this bot as a chat, keeping its saved setup. */
 function useBotAgentPickerEntries(
   observed: AgentPickerEntry[],
   choices: readonly BotAgent[],
@@ -59,15 +58,9 @@ function useBotAgentPickerEntries(
   const projections = useMemo(() => new WeakMap<AgentPickerEntry, Projection>(), [])
   const entries = observed
     .filter(
-      (entry) =>
-        choices.some((agent) => agent === entry.agent) ||
-        (isBotAgent(entry.agent) && entry.rows.some((row) => row.kind === 'chat-unavailable'))
+      (entry) => entry.surfaces.includes('chat') && choices.some((agent) => agent === entry.agent)
     )
     .map((entry): AgentPickerEntry => {
-      // One the host lacks stays listed, greyed, with its reason.
-      if (!choices.some((agent) => agent === entry.agent)) {
-        return entry.surfaces.length ? { ...entry, surfaces: [] } : entry
-      }
       const own = entry.agent === setup.agent
       // Another agent opens on its own defaults, keeping the bot's permission where it offers it.
       const permissionMode = permissionOn(entry.agent, setup.permissionMode)
@@ -153,7 +146,7 @@ export function BotAgentLaunchPicker({
     undefined,
     model,
     menuOpen,
-    catalogAgent ?? value.agent
+    choices.length ? (catalogAgent ?? value.agent) : undefined
   )
   const { entries, draftForEntry } = useBotAgentPickerEntries(
     observed,
@@ -178,6 +171,16 @@ export function BotAgentLaunchPicker({
     },
     [onChange, value.agent, value.permissionMode]
   )
+  if (!choices.length || !entries.length) {
+    return (
+      <p className="text-xs text-muted-foreground">
+        {t(
+          'intranet.bots.noCli',
+          'No supported CLI was detected on this computer. Check its installation path in Agents settings, then scan again.'
+        )}
+      </p>
+    )
+  }
   return (
     <div className="flex flex-col gap-1">
       <AgentLaunchPicker
@@ -211,18 +214,15 @@ export function BotAgentLaunchPicker({
         }
       />
       {inherit || value.launch ? null : (
-        // Without its own model the picker shows the owner's chat default, which the bot didn't choose.
         <p className="text-xs text-muted-foreground">
           {t(
-            'bots.new.usingChatDefault',
-            'Using your chat default. Background runs use your Agents setting.'
+            'intranet.bots.modelDefault',
+            'Claude Code and OpenCode use existing CLI settings when no company model is registered. You can start chatting without selecting a model.'
           )}
         </p>
       )}
       {/* With a leading item, that item is the way back. */}
       {!inherit && (value.launch || (withPermission && value.permissionMode)) ? (
-        // The way back from a pick: the bot's chats start on the chat defaults again, for
-        // everything this picker sets (Settings keeps the permission on its own row).
         <Button
           type="button"
           variant="link"
@@ -240,7 +240,7 @@ export function BotAgentLaunchPicker({
             )
           }
         >
-          {t('bots.new.useChatDefaults', 'Use chat defaults')}
+          {t('intranet.bots.useConfiguredDefault', 'Use configured default')}
         </Button>
       ) : null}
     </div>

@@ -1,11 +1,10 @@
-import { translate } from '@/i18n/i18n'
 import { translateSearchKeyword } from '../../search/settings-search-keywords'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 
-export const getLinearAgentSkillPaneSearchEntries = createLocalizedCatalog(() => [
+export const getLinearAgentSkillPaneSearchEntries = createLocalizedCatalog((t) => [
   {
-    title: translate('auto.components.settings.linear.agent.skill.search.title', 'Linear'),
-    description: translate(
+    title: t('auto.components.settings.linear.agent.skill.search.title', 'Linear'),
+    description: t(
       'auto.components.settings.linear.agent.skill.search.description',
       'Linear skill status, usage examples, and links to Task Sources setup.'
     ),

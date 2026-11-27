@@ -16,6 +16,7 @@ import { Label } from '@/components/ui/label'
 import { useBots } from '@/lib/bot-catalog'
 import { openBotGroup } from '@/lib/bot-group-catalog'
 import { refreshBotGroups } from '@/lib/bot-group-list'
+import { stampBotGroupHosts } from '@/lib/bot-group-catalog-snapshot'
 import type { BotGroup } from '../../../../shared/bots/bot-group'
 import type { Bot } from '../../../../shared/bot-types'
 import type { ExecutionHostId } from '../../../../shared/execution-host/execution-host'
@@ -35,10 +36,12 @@ import { useBotGroupDelete } from './use-bot-group-delete'
 
 export function BotGroupMembersDialog({
   group,
-  onClose
+  onClose,
+  onCreated
 }: {
   group?: BotGroup
   onClose: () => void
+  onCreated?: (group: BotGroup) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const allBots = useBots()
@@ -110,7 +113,12 @@ export function BotGroupMembersDialog({
       )
       await refreshBotGroups()
       if (!group) {
-        await openBotGroup(saved)
+        const created = stampBotGroupHosts(host.hostId, [saved])[0]!
+        if (onCreated) {
+          onCreated(created)
+        } else {
+          await openBotGroup(created)
+        }
       }
       onClose()
     } catch (error) {

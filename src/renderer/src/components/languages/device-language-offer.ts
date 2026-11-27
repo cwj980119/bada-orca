@@ -40,7 +40,8 @@ export function offerSummary(offer: DeviceLanguageOffer): LanguageOfferSummary {
 export function deviceLanguageOffer(
   installed: readonly PluginLanguagePackRegistration[],
   catalogPacks: readonly CatalogLanguagePack[],
-  detectedTag: string | null
+  detectedTag: string | null,
+  intlLocale?: string
 ): DeviceLanguageOffer | null {
   const installedMatch = recommendedLanguagePack(installed, detectedTag) ?? null
   const catalogMatch = installedMatch
@@ -50,7 +51,7 @@ export function deviceLanguageOffer(
   if (!locale) {
     return null
   }
-  const names = languageNames(locale)
+  const names = languageNames(locale, intlLocale)
   return {
     locale,
     name: names.native,

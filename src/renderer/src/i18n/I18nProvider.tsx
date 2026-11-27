@@ -19,6 +19,7 @@ export function I18nProvider({ children }: { children: ReactNode }): React.JSX.E
     uiLanguage === 'system' ? state.detection?.locale : null
   )
   const generation = useRef(0)
+  const lastRetry = useRef(retryCount)
   // The store keeps unchanged packs by reference, so this changes only when the selected pack's content does.
   const activePack = isPluginUiLanguage(uiLanguage)
     ? packs.find((pack) => pack.id === uiLanguage)
@@ -33,6 +34,8 @@ export function I18nProvider({ children }: { children: ReactNode }): React.JSX.E
       return
     }
     const request = ++generation.current
+    const reload = lastRetry.current !== retryCount
+    lastRetry.current = retryCount
     let cancelled = false
     const applyLocale = async (locale: string, error: boolean): Promise<void> => {
       if (cancelled || request !== generation.current) {
@@ -53,7 +56,10 @@ export function I18nProvider({ children }: { children: ReactNode }): React.JSX.E
             return
           }
         }
-        const [, locale] = await Promise.all([detection, loadRendererUiLanguage(uiLanguage)])
+        const [, locale] = await Promise.all([
+          detection,
+          loadRendererUiLanguage(uiLanguage, { reload })
+        ])
         await applyLocale(locale, false)
       } catch (error) {
         await detection

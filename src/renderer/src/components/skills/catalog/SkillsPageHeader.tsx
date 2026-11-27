@@ -1,4 +1,4 @@
-import { BookOpen, Download, History, Link2, MoreHorizontal, Share2, Trash2, X } from 'lucide-react'
+import { BookOpen, History, MoreHorizontal, Trash2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -13,20 +13,16 @@ import { skillCountLabel } from '../presentation/skill-display-labels'
 import { SKILLS_PAGE_COLUMN } from './skills-page-column'
 import { SkillsSourcesPopover } from './SkillsSourcesPopover'
 import type { SkillSourceInventoryEntry } from './skill-source-inventory'
-
 export function SkillsPageHeader({
   skillCount,
   sourceEntries,
   scannedSourceCount,
   hostLabel,
   onClose,
-  onStartShare,
   deleteSupported,
   deleteUnsupportedReason,
   onStartDelete,
-  onInstallFromLink,
-  onManageInstalls,
-  onOpenSharedLinks
+  onManageInstalls
 }: {
   skillCount: number
   sourceEntries: readonly SkillSourceInventoryEntry[]
@@ -84,14 +80,7 @@ export function SkillsPageHeader({
             ) : null}
           </div>
         </div>
-        <Button type="button" size="sm" onClick={onStartShare}>
-          <Share2 className="size-3.5" />
-          {t('auto.components.skills.SkillShareSelectionControls.01c5a15e02', 'Share skills')}
-        </Button>
-        <Button type="button" variant="outline" size="sm" onClick={onInstallFromLink}>
-          <Download className="size-3.5" />
-          {t('auto.components.skills.SkillsPage.aee7b99cc6', 'Install from link')}
-        </Button>
+        {null}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
@@ -108,10 +97,7 @@ export function SkillsPageHeader({
               <History />
               {t('auto.components.skills.SkillsPage.c13b82793c', 'Manage installs')}
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={onOpenSharedLinks}>
-              <Link2 />
-              {t('auto.components.skills.SkillsPage.sharedLinks', 'Shared links')}
-            </DropdownMenuItem>
+            {null}
             <Tooltip>
               <TooltipTrigger asChild>
                 <span className="pointer-events-auto block">

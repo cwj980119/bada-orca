@@ -1,3 +1,4 @@
+import { BOT_GROUP_CHANGES_SQL } from './bot-group-changes-sql'
 import {
   BotGroupLatestSchema,
   BotGroupSchema,
@@ -34,7 +35,8 @@ export class BotGroupStore {
       -- Same expression as roomMessages, so a room page reads only its own thread's rows; any build's writes keep it current.
       CREATE INDEX IF NOT EXISTS bot_group_messages_thread
         ON bot_group_messages(group_id, coalesce(json_extract(record, '$.threadId'), ''), sequence);
-      CREATE TABLE IF NOT EXISTS bot_group_sidebar (group_id TEXT PRIMARY KEY, sidebar_order INTEGER, latest TEXT);`)
+      CREATE TABLE IF NOT EXISTS bot_group_sidebar (group_id TEXT PRIMARY KEY, sidebar_order INTEGER, latest TEXT);
+      ${BOT_GROUP_CHANGES_SQL}`)
   }
 
   /** Groups saved with a home; one still to migrate is listed once it has one. */
@@ -165,6 +167,7 @@ export class BotGroupStore {
         `DELETE FROM bot_group_worker_operations WHERE operation_id IN (${operations})`,
         `DELETE FROM bot_group_operations WHERE message_id IN (${ofGroup})`,
         'DELETE FROM bot_group_pending WHERE group_id = ?',
+        'DELETE FROM bot_group_message_changes WHERE group_id = ?',
         'DELETE FROM bot_group_messages WHERE group_id = ?',
         'DELETE FROM bot_group_sidebar WHERE group_id = ?',
         'DELETE FROM bot_groups WHERE id = ?'
@@ -265,7 +268,7 @@ export class BotGroupStore {
   /** Every turn, in any group, whose native admission is still owed. */
   pending(): PendingGroupTurn[] {
     return this.db
-      .prepare('SELECT operation_id FROM bot_group_pending')
+      .prepare('SELECT operation_id FROM bot_group_pending ORDER BY rowid')
       .all()
       .flatMap((row) => {
         const message = this.operationMessage(String(row.operation_id))
@@ -307,7 +310,7 @@ export class BotGroupStore {
       .run(JSON.stringify({ ...message, turns }), message.id, message.groupId)
   }
 
-  private messageRow(row: Record<string, unknown>): BotGroupMessage {
+  messageRow(row: Record<string, unknown>): BotGroupMessage {
     const message = MessageRecordSchema.parse(JSON.parse(String(row.record)))
     const workers = this.db.prepare(
       'SELECT dispatch_id FROM bot_group_worker_operations WHERE operation_id = ? ORDER BY rowid'

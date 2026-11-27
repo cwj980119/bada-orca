@@ -1,3 +1,4 @@
+import { isIntranetAgent } from '../../../../shared/intranet/intranet-features'
 import { agentSessionAccountHome } from '../../../../shared/agent-session/lifecycle/accounts/agent-session-account-home'
 import { botAgentNeedsManagedRuntime } from '../../../../shared/bots/bot-agent-runtime'
 import { applyStructuredCodexWorkspaceTrust } from '../../../agent-launch/trust/agent-workspace-trust-spawn'
@@ -29,7 +30,6 @@ import {
 } from '../model-catalog/structured-agent-model-catalog-discovery'
 import { resolveStructuredAgentCommand } from '../../../native-chat/agent-launch/structured-agent-command-resolution'
 import { getProfileUserDataPath } from '../../../orca-profiles/profile-storage-paths'
-import { managedAgentCli } from '../../../managed-agent-cli/managed-agent-cli-registry'
 import type {
   StructuredAgentAccountHomeRequest,
   StructuredAgentChatProgram,
@@ -50,7 +50,6 @@ function acpChatProgram(spec: AcpLaunchSpec): StructuredAgentChatProgram {
       const options = { commandSettings, dataDirectory: getProfileUserDataPath() }
       return { ...resolveAcpLaunchCommand(spec, env, options), env }
     },
-    ...(managedRuntime ? { installable: () => managedRuntime.pin() !== null } : {}),
     ...(spec.hostBackend
       ? {
           hostAlternative: async (shellEnv, settings) =>
@@ -69,9 +68,7 @@ function cliChatProgram(agent: 'claude' | 'codex'): StructuredAgentChatProgram {
       const pathEnv = env.PATH ?? env.Path ?? null
       const options = { pathEnv, ...(homePath ? { homePath } : {}) }
       return { ...resolveStructuredAgentCommand(agent, commandSettings, options), env }
-    },
-    // Hosts without the user's own install can install Orca's copy.
-    installable: () => managedAgentCli(agent).available()
+    }
   }
 }
 
@@ -150,7 +147,7 @@ async function resolveCodexAccountHomePath(
 }
 
 // One roster supplies both metadata readers and the host's synchronous adapter factories.
-export const STRUCTURED_AGENT_RUNTIME_CATALOG: readonly StructuredAgentRuntimeCatalogEntry[] = [
+const RUNTIME_CATALOG_ENTRIES: readonly StructuredAgentRuntimeCatalogEntry[] = [
   { kind: 'pi', metadata: PI_RPC_RUNTIME_METADATA },
   {
     kind: 'codex',
@@ -196,6 +193,10 @@ export const STRUCTURED_AGENT_RUNTIME_CATALOG: readonly StructuredAgentRuntimeCa
     spec
   }))
 ]
+
+export const STRUCTURED_AGENT_RUNTIME_CATALOG = RUNTIME_CATALOG_ENTRIES.filter(({ metadata }) =>
+  isIntranetAgent(metadata.definition.agent)
+)
 
 export const STRUCTURED_AGENT_RUNTIME_METADATA: readonly StructuredAgentRuntimeMetadata[] =
   STRUCTURED_AGENT_RUNTIME_CATALOG.map(({ metadata }) => metadata)

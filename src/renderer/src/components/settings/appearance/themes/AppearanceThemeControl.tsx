@@ -1,5 +1,5 @@
 import type React from 'react'
-import { Loader2, Store, Zap } from 'lucide-react'
+import { Loader2, Zap } from 'lucide-react'
 import type { GlobalSettings } from '../../../../../../shared/settings/global-settings-types'
 import type { PluginThemeRegistration } from '../../../../../../shared/plugins/artifacts/plugin-theme-artifact'
 import {
@@ -24,7 +24,7 @@ import {
 } from '../../../plugins/state/plugin-theme-apply'
 import { findCodeEditorTheme } from '@/lib/editor/appearance/code-editor-theme'
 import { isWebClientLocation } from '@/app-shell/platform/web-client-location'
-import { requestPluginBrowse } from '@/store/plugins/navigation/plugin-preview-request'
+
 import { useCatalogAppThemes, type CatalogAppTheme } from './use-catalog-app-themes'
 import {
   disambiguatedContentPluginNames,
@@ -35,10 +35,6 @@ type BuiltInTheme = GlobalSettings['theme']
 
 const BUILT_IN = 'built-in'
 const FOLLOW_APP = 'follow-app'
-
-function browseThemesLabel(t: Translate = translate): string {
-  return t('auto.components.settings.AppearanceThemeControl.browseThemes', 'Browse themes')
-}
 
 function builtInLabel(t: Translate = translate): string {
   return t(
@@ -59,17 +55,8 @@ function noThemesLabel(t: Translate = translate): string {
 }
 
 /** Desktop only: the web client has no plugin catalog to open. */
-function browseThemesActions(t?: Translate): SettingsSearchableSelectAction[] {
-  return isWebClientLocation()
-    ? []
-    : [
-        {
-          key: 'browse-themes',
-          label: browseThemesLabel(t),
-          icon: <Store className="size-3.5" />,
-          onSelect: () => requestPluginBrowse('themes')
-        }
-      ]
+function browseThemesActions(_t?: Translate): SettingsSearchableSelectAction[] {
+  return []
 }
 
 /** `labels` holds every theme the picker lists, so two sharing a name show their publishers. */
@@ -126,12 +113,7 @@ export function AppearanceThemeControl({
   return (
     <div className="flex items-center gap-2">
       {/* Why desktop only: the web client has no plugin catalog to open. */}
-      {isWebClientLocation() ? null : (
-        <Button variant="outline" size="sm" onClick={() => requestPluginBrowse('themes')}>
-          <Store />
-          {browseThemesLabel(t)}
-        </Button>
-      )}
+      {isWebClientLocation() ? null : null}
       <SettingsSegmentedControl
         ariaLabel={label}
         value={settings.theme}

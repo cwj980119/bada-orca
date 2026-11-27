@@ -1,3 +1,9 @@
+import { EXTERNAL_AGENT_METHODS } from './orchestration/external-agent-methods'
+import { LOCAL_BOT_METHODS } from './local-bot-methods'
+import { INTRANET_MODEL_METHODS } from './intranet-models'
+import { INTRANET_SSO_METHODS } from './intranet-sso'
+import { INTRANET_MCP_METHODS } from './intranet-mcp'
+import { SSH_CLAUDE_DIAGNOSTIC_METHODS } from './ssh-claude-diagnostic'
 import { STATUS_METHODS } from './host-management/status'
 import { DESKTOP_WINDOW_METHODS } from './host-management/desktop-window'
 import { SIDEBAR_INPUT_METHODS } from './sidebar-inputs/sidebar-inputs'
@@ -29,13 +35,7 @@ import { USAGE_ANALYTICS_METHODS } from './host-management/usage-analytics'
 import { DIAGNOSTICS_METHODS } from './host-management/diagnostics'
 import { TERMINAL_DAEMON_METHODS } from './terminal/terminal-daemon'
 import { ACCOUNT_METHODS } from './accounts/accounts'
-import { ANTIGRAVITY_ACCOUNT_METHODS } from './accounts/antigravity-accounts'
-import { ORCA_ACCOUNT_METHODS } from './orca-account'
-import { GOOGLE_METHODS } from './google'
-import { GOOGLE_READ_METHODS } from './google-read'
-import { GOOGLE_FILES_METHODS } from './google-files'
-import { GOOGLE_WRITE_METHODS } from './google-write'
-import { USAGE_CREDENTIAL_METHODS } from './accounts/usage-credentials'
+
 import { PREFLIGHT_METHODS } from './preflight/preflight'
 import { COMPUTER_METHODS } from './computer/computer'
 import { SESSION_TAB_METHODS } from './session-tabs/session-tabs'
@@ -45,14 +45,12 @@ import { GIT_METHODS } from './source-control/git/git'
 import { GITHUB_METHODS } from './source-control/github/github'
 import { GITLAB_METHODS } from './source-control/gitlab/gitlab'
 import { HOSTED_REVIEW_METHODS } from './source-control/reviews/hosted-review'
-import { LINEAR_METHODS } from './integrations/linear/linear'
-import { LINEAR_AGENT_ACCESS_METHODS } from './integrations/linear/linear-agent-access'
-import { JIRA_METHODS } from './integrations/jira/jira'
+
 import { SSH_METHODS } from './ssh/ssh'
 import { MANAGED_SERVER_METHODS } from './host-management/managed-server'
 import { RECIPE_VM_WAKE_METHODS } from './host-management/recipe-vm-wake'
 import { ENVIRONMENT_DOCTOR_METHODS } from './host-management/environment-doctor'
-import { SPEECH_METHODS } from './speech/speech'
+
 import { CLIENT_UI_METHODS } from './client-state/client-ui'
 import { CLIENT_EVENT_METHODS } from './client-events/client-events'
 import { WORKSPACE_PORT_METHODS } from './workspace-ports/workspace-ports'
@@ -65,55 +63,25 @@ import { PLUGIN_INSTALL_METHODS } from './plugins/plugin-install-methods'
 import { SKILL_METHODS } from './skills/skills'
 import { CLIPBOARD_METHODS } from './clipboard/clipboard'
 import { HOST_CAPABILITY_METHODS } from './host-management/host-capabilities'
-import { MOBILE_WEB_BUNDLE_METHODS } from './mobile-delivery/mobile-web-bundle'
+
 import { RUNTIME_CLIENT_CAPABILITY_METHODS } from './client-events/runtime-client-capabilities'
 import { EMULATOR_METHODS } from './emulator/emulator'
 import { PAIRING_METHODS } from './pairing/pairing'
-import { MOBILE_RELAY_HOSTS_METHODS } from './pairing/mobile-relay-hosts'
+
 import { MOBILE_PROJECT_SECTIONS_METHODS } from './mobile-delivery/mobile-project-sections'
-import { UPDATER_METHODS } from './updater/updater'
+
 import { AUTOMATIC_WORK_METHODS } from './automations/automatic-work'
 import { AGENT_SESSION_METHODS } from './terminal/agent-session'
 import { STRUCTURED_AGENT_SESSION_METHODS } from './structured-sessions/structured-agent-session'
 import { STRUCTURED_AGENT_SESSION_ATTACHMENT_METHODS } from './structured-sessions/attachments/structured-agent-session-attachments'
 import { STRUCTURED_AGENT_SESSION_VISUAL_METHODS } from './structured-sessions/attachments/structured-agent-session-visual'
 import { STRUCTURED_AGENT_SESSION_AGENTS_METHODS } from './structured-sessions/catalog/structured-agent-session-agents'
-import { MANAGED_RUNTIME_INSTALL_METHODS } from './host-management/managed-runtime-install'
-import { AGENT_CLI_UPDATE_METHODS } from './host-management/agent-cli-update'
+
 import { ARTIFACT_METHODS } from './artifacts/artifacts'
 import { AGENT_HOOK_METHODS } from './agent-hooks/agent-hooks'
 import { AGENT_LAUNCH_METHODS } from './agent-launch/agent-launch'
 import { AGENT_CONVERSATION_METHODS } from './agent-conversations/agent-conversation-methods'
-import { CONNECTOR_METHODS } from './connectors/connector'
-import { CONNECTOR_SLACK_MIRROR_METHODS } from './connectors/connector-slack-mirror'
-import { BOT_GROUP_METHODS } from './bot-groups'
-import { BOT_METHODS } from './bots'
-import { BOT_TAKE_OVER_METHOD } from './bots-take-over'
-import { BOT_RUN_SEND_AGAIN_METHOD } from './bots-run-send-again'
-import { BOT_ACCESS_METHODS } from './bots-access'
-import { BOT_SLACK_METHODS } from './bots-slack'
-import { BOT_LINEAR_METHODS } from './bots-linear'
-import { BOT_GITHUB_METHODS } from './bots-github'
-import { BOT_CONNECT_METHODS } from './bots-connect'
-import { BOT_LOOK_AROUND_METHODS } from './bots-look-around'
-import { BOT_TIDY_UP_METHODS } from './bots-tidy-up'
-import { BOT_WORK_METHODS } from './bots-work'
-import { BOT_ITEMS_METHODS } from './bots-items'
-import { BOT_CONNECTOR_OFFER_METHOD } from './bots-connector-offer'
-import { GOOGLE_SETUP_METHODS } from './bots-google-setup'
-import { BOT_REQUEST_OUTCOME_METHOD } from './bots-request-outcome'
-import { WORKTREE_RELEASE_BOT_HOME_METHOD } from './bots-home-release'
-import { BOT_CREATE_OFFER_METHOD } from './bots-create-offer'
-import { BOT_TEMPLATE_METHODS } from './bots-templates'
-import { BOT_IMPORT_METHODS } from './bots-import'
-import { BOT_SHARE_METHODS } from './bots-share'
-import { BOT_SHARE_RECEIVE_METHODS } from './bots-share-receive'
-import { BOT_CONNECTORS_METHOD } from './bots-connectors'
-import { BOT_TOOLS_METHODS } from './bots-tools'
-import { BOT_TOOLS_OWNED_SIGN_IN_METHODS } from './bots-tools-owned-sign-in'
-import { BOT_COMPOSIO_METHODS } from './bots-composio'
-import { BOT_COMPOSIO_EVENTS_METHODS } from './bots-composio-events'
-import { WEBHOOK_METHODS } from './webhooks'
+
 import {
   LAYOUT_APPLY_METHODS,
   LAYOUT_VIEW_REPORT_METHODS,
@@ -144,43 +112,8 @@ const CORE_RPC_METHODS = [
   ...STRUCTURED_AGENT_SESSION_ATTACHMENT_METHODS,
   ...STRUCTURED_AGENT_SESSION_VISUAL_METHODS,
   ...STRUCTURED_AGENT_SESSION_AGENTS_METHODS,
-  ...MANAGED_RUNTIME_INSTALL_METHODS,
-  ...AGENT_CLI_UPDATE_METHODS,
   ...AGENT_LAUNCH_METHODS,
-  ...AGENT_CONVERSATION_METHODS,
-  ...CONNECTOR_METHODS,
-  ...CONNECTOR_SLACK_MIRROR_METHODS
-] as const
-
-const BOT_RPC_METHODS = [
-  ...BOT_METHODS,
-  BOT_TAKE_OVER_METHOD,
-  BOT_RUN_SEND_AGAIN_METHOD,
-  ...BOT_GROUP_METHODS,
-  ...BOT_ACCESS_METHODS,
-  ...BOT_SLACK_METHODS,
-  ...BOT_LINEAR_METHODS,
-  ...BOT_GITHUB_METHODS,
-  ...BOT_CONNECT_METHODS,
-  ...BOT_LOOK_AROUND_METHODS,
-  ...BOT_TIDY_UP_METHODS,
-  ...BOT_WORK_METHODS,
-  ...BOT_ITEMS_METHODS,
-  BOT_CONNECTOR_OFFER_METHOD,
-  ...GOOGLE_SETUP_METHODS,
-  BOT_REQUEST_OUTCOME_METHOD,
-  WORKTREE_RELEASE_BOT_HOME_METHOD,
-  BOT_CREATE_OFFER_METHOD,
-  ...BOT_TEMPLATE_METHODS,
-  ...BOT_IMPORT_METHODS,
-  ...BOT_SHARE_METHODS,
-  ...BOT_SHARE_RECEIVE_METHODS,
-  BOT_CONNECTORS_METHOD,
-  ...BOT_TOOLS_METHODS,
-  ...BOT_TOOLS_OWNED_SIGN_IN_METHODS,
-  ...BOT_COMPOSIO_METHODS,
-  ...BOT_COMPOSIO_EVENTS_METHODS,
-  ...WEBHOOK_METHODS
+  ...AGENT_CONVERSATION_METHODS
 ] as const
 
 const SERVICE_RPC_METHODS = [
@@ -195,19 +128,18 @@ const SERVICE_RPC_METHODS = [
   ...BROWSER_CLIENT_FILE_CHANNEL_METHODS,
   ...BROWSER_NETWORK_TUNNEL_METHODS,
   ...ORCHESTRATION_METHODS,
+  ...EXTERNAL_AGENT_METHODS,
+  ...LOCAL_BOT_METHODS,
+  ...INTRANET_MODEL_METHODS,
+  ...INTRANET_SSO_METHODS,
+  ...INTRANET_MCP_METHODS,
+  ...SSH_CLAUDE_DIAGNOSTIC_METHODS,
   ...NOTIFICATION_METHODS,
   ...STATS_METHODS,
   ...USAGE_ANALYTICS_METHODS,
   ...DIAGNOSTICS_METHODS,
   ...TERMINAL_DAEMON_METHODS,
   ...ACCOUNT_METHODS,
-  ...ANTIGRAVITY_ACCOUNT_METHODS,
-  ...ORCA_ACCOUNT_METHODS,
-  ...GOOGLE_METHODS,
-  ...GOOGLE_READ_METHODS,
-  ...GOOGLE_FILES_METHODS,
-  ...GOOGLE_WRITE_METHODS,
-  ...USAGE_CREDENTIAL_METHODS,
   ...PREFLIGHT_METHODS,
   ...COMPUTER_METHODS,
   ...SESSION_TAB_METHODS,
@@ -220,14 +152,10 @@ const SERVICE_RPC_METHODS = [
   ...GITHUB_METHODS,
   ...GITLAB_METHODS,
   ...HOSTED_REVIEW_METHODS,
-  ...LINEAR_METHODS,
-  ...LINEAR_AGENT_ACCESS_METHODS,
-  ...JIRA_METHODS,
   ...SSH_METHODS,
   ...MANAGED_SERVER_METHODS,
   ...RECIPE_VM_WAKE_METHODS,
   ...ENVIRONMENT_DOCTOR_METHODS,
-  ...SPEECH_METHODS,
   ...WORKSPACE_PORT_METHODS,
   ...LINK_PREVIEW_METHODS,
   ...PLUGIN_METHODS,
@@ -238,27 +166,15 @@ const SERVICE_RPC_METHODS = [
   ...SKILL_METHODS,
   ...CLIPBOARD_METHODS,
   ...HOST_CAPABILITY_METHODS,
-  ...MOBILE_WEB_BUNDLE_METHODS,
   ...RUNTIME_CLIENT_CAPABILITY_METHODS,
   ...CLIENT_EVENT_METHODS,
   ...CLIENT_UI_METHODS,
   ...EMULATOR_METHODS,
   ...PAIRING_METHODS,
-  ...MOBILE_RELAY_HOSTS_METHODS,
   ...MOBILE_PROJECT_SECTIONS_METHODS,
   // Switch point: a window-fed build publishes no sidebar input.
   ...(ORCA_SIDEBAR_INPUTS_IS_MAIN ? SIDEBAR_INPUT_METHODS : []),
-  ...UPDATER_METHODS,
   ...AUTOMATIC_WORK_METHODS
 ] as const
 
-type ConcatMethods<A extends readonly unknown[], B extends readonly unknown[]> = readonly [
-  ...A,
-  ...B
-]
-
-// Named segments keep declaration serialization bounded without erasing method params.
-export const ALL_RPC_METHODS: ConcatMethods<
-  ConcatMethods<typeof CORE_RPC_METHODS, typeof BOT_RPC_METHODS>,
-  typeof SERVICE_RPC_METHODS
-> = [...CORE_RPC_METHODS, ...BOT_RPC_METHODS, ...SERVICE_RPC_METHODS] as const
+export const ALL_RPC_METHODS = [...CORE_RPC_METHODS, ...SERVICE_RPC_METHODS] as const

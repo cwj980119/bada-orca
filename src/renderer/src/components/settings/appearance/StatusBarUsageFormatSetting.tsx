@@ -107,7 +107,7 @@ export function StatusBarUsageFormatSetting({
     ]
   ]
   const display = normalizeUsagePercentageDisplay(useAppStore((s) => s.usagePercentageDisplay))
-  const entry = getStatusBarUsageFormatEntry()
+  const entry = getStatusBarUsageFormatEntry(t)
   const template = format.template
   const hasTemplate = template.trim().length > 0
   // Why: the sample's reset times are relative to `now`, so a mount-time clock keeps the preview stable.

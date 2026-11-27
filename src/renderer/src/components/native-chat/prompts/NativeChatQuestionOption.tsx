@@ -1,5 +1,7 @@
 import { Check } from 'lucide-react'
 import { cn } from '@/lib/class-names'
+import { useTranslate } from '@/i18n/use-translate'
+import { nativeChatPromptCopy } from './native-chat-prompt-copy'
 
 // Stable, so it runs when the preview opens rather than on every render; the option list is height-capped.
 function revealPreview(element: HTMLPreElement | null): void {
@@ -29,6 +31,7 @@ export function NativeChatQuestionOption({
   /** Enter on the row: the card picks it, or confirms when it is the chosen single-select row. */
   onEnter: () => void
 }): React.JSX.Element {
+  const t = useTranslate()
   return (
     // The tile wraps the row and its preview, so the preview reads as part of the picked option.
     // One root whether or not the preview shows, so selecting never remounts the focused row.
@@ -79,7 +82,9 @@ export function NativeChatQuestionOption({
           {selected ? <Check className="size-3.5" strokeWidth={3} /> : badge}
         </span>
         <span className="min-w-0">
-          <span className="block break-words text-sm font-medium">{label}</span>
+          <span className="block break-words text-sm font-medium">
+            {nativeChatPromptCopy(label, t)}
+          </span>
           {description ? (
             <span className="mt-px block whitespace-pre-wrap break-words text-[length:calc(var(--text-sm)*13/14)] leading-snug text-muted-foreground">
               {description}

@@ -23,7 +23,7 @@ export function AppearanceChatContrastControls({
   forceVisiblePrimary
 }: ChatContrastControlsProps): React.JSX.Element {
   const t = useTranslate()
-  const entries = getChatContrastEntriesByKey()
+  const entries = getChatContrastEntriesByKey(t)
   const { contrast, matchTerminalInterface: matching } = appearance
   return (
     <>

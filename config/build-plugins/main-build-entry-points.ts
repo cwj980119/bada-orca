@@ -21,7 +21,6 @@ export const MAIN_BUILD_ENTRY_POINTS: Record<string, string> = {
   'claude-conversation-fork-worker-entry': resolve(
     'src/main/claude/transcripts/claude-conversation-fork-worker-entry.ts'
   ),
-  'stt-worker': resolve('src/main/speech/stt-worker.ts'),
   'warp-theme-parser-worker': resolve('src/main/warp-themes/warp-theme-parser-worker.ts'),
   'session-search-worker-entry': resolve(
     'src/main/ai-vault-search/worker/session-search-worker-entry.ts'
@@ -64,8 +63,6 @@ export const MAIN_BUILD_ENTRY_POINTS: Record<string, string> = {
   'workspace-space-scan-worker-entry': resolve(
     'src/main/workspaces/space-analysis/workspace-space-scan-worker-entry.ts'
   ),
-  // A long PDF's text extraction would freeze the window on the main thread.
-  'google-pdf-text-worker-entry': resolve('src/main/google/google-pdf-text-worker-entry.ts'),
   // Why: a first account setup can merge a large history tree with sync fs calls.
   'claude-profile-setup-worker-entry': resolve(
     'src/main/claude-accounts/profiles/setup/claude-profile-setup-worker-entry.ts'

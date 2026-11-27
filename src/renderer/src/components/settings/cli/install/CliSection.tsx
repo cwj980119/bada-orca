@@ -69,8 +69,14 @@ export function CliSection({
   const mountedRef = useMountedRef()
   const agentRuntime = useMemo(
     () =>
-      getSelectedAgentRuntime(settings, wslSupportedPlatform, wslAvailable, wslCapabilitiesLoading),
-    [settings, wslAvailable, wslCapabilitiesLoading, wslSupportedPlatform]
+      getSelectedAgentRuntime(
+        settings,
+        wslSupportedPlatform,
+        wslAvailable,
+        wslCapabilitiesLoading,
+        t
+      ),
+    [settings, wslAvailable, wslCapabilitiesLoading, wslSupportedPlatform, t]
   )
   const cliSkillFreshnessName = useLocalCliSkillFreshnessName(agentRuntime)
   const skillRuntime = useMemo(
@@ -175,7 +181,7 @@ export function CliSection({
                       'Checking CLI registration…'
                     )
                   : showDiagnostics
-                    ? formatCliUserFacingDetail(status?.detail) ||
+                    ? formatCliUserFacingDetail(status?.detail, t) ||
                       getInstallDescription(currentPlatform)
                     : t(
                         'settings.general.cli.description',
@@ -245,7 +251,7 @@ export function CliSection({
 
           {!loading && !isSupported && !isBrowserManaged && status?.detail ? (
             <p className="text-xs text-muted-foreground">
-              {formatCliUserFacingDetail(status.detail)}
+              {formatCliUserFacingDetail(status.detail, t)}
             </p>
           ) : null}
 

@@ -28,44 +28,44 @@ function textGenerationAgentIds(actionId: AiTextActionId): Set<string> {
   return new Set(listCommitMessageAgentCapabilities(actionId).map((capability) => capability.id))
 }
 
-export const getActionDescriptions = createLocalizedCatalog((): Record<AiActionId, string> => ({
-  conversationName: translate(
+export const getActionDescriptions = createLocalizedCatalog((t): Record<AiActionId, string> => ({
+  conversationName: t(
     'settings.chat.names.recipeDescription',
     'Generate a short name from the first message in a new chat.'
   ),
-  dictationCleanup: translate(
+  dictationCleanup: t(
     'settings.voice.cleanup.recipeDescription',
     'Clean up dictated text before it lands.'
   ),
-  commitMessage: translate(
+  commitMessage: t(
     'auto.components.settings.source.control.action.recipe.options.commitMessage',
     'Generate the commit message from staged changes.'
   ),
-  pullRequest: translate(
+  pullRequest: t(
     'auto.components.settings.source.control.action.recipe.options.pullRequest',
     'Generate the hosted review title and description.'
   ),
-  branchName: translate(
+  branchName: t(
     'auto.components.settings.source.control.action.recipe.options.branchName',
     'Rename Orca-created branches from the initial agent task.'
   ),
-  fixCommitFailure: translate(
+  fixCommitFailure: t(
     'auto.components.settings.source.control.action.recipe.options.fixCommitFailure',
     'Start an agent when a commit hook or git commit fails.'
   ),
-  fixPushFailure: translate(
+  fixPushFailure: t(
     'auto.components.settings.source.control.action.recipe.options.fixPushFailure',
     'Start an agent when a pre-push hook or git push fails.'
   ),
-  fixChecks: translate(
+  fixChecks: t(
     'auto.components.settings.source.control.action.recipe.options.fixChecks',
     'Start an agent from failed hosted-review checks.'
   ),
-  resolveConflicts: translate(
+  resolveConflicts: t(
     'auto.components.settings.source.control.action.recipe.options.resolveConflicts',
     'Start an agent for local or hosted-review merge conflicts.'
   ),
-  resolveComments: translate(
+  resolveComments: t(
     'auto.components.settings.source.control.action.recipe.options.resolveComments',
     'Start an agent from selected unresolved PR or MR comments.'
   )

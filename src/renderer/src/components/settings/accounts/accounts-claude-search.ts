@@ -1,11 +1,10 @@
-import { translate } from '@/i18n/i18n'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import { translateSearchKeyword } from '../search/settings-search-keywords'
 
-export const getAccountsClaudeSearchEntries = createLocalizedCatalog(() => [
+export const getAccountsClaudeSearchEntries = createLocalizedCatalog((t) => [
   {
-    title: translate('auto.components.settings.accounts.search.be3a748ebb', 'Claude accounts'),
-    description: translate(
+    title: t('auto.components.settings.accounts.search.be3a748ebb', 'Claude accounts'),
+    description: t(
       'auto.components.settings.accounts.search.dd75a73991',
       'Optional account switching for Claude while preserving shared chat context.'
     ),
@@ -23,11 +22,11 @@ export const getAccountsClaudeSearchEntries = createLocalizedCatalog(() => [
     ]
   },
   {
-    title: translate(
+    title: t(
       'accounts.claude.switchSessions.settingTitle',
       'When you switch accounts while Claude is running in terminals'
     ),
-    description: translate(
+    description: t(
       'accounts.claude.switchSessions.settingDescription',
       'Restarting continues each terminal conversation on the new account. Busy sessions stop their current work.'
     ),

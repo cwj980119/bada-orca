@@ -1,6 +1,6 @@
 import { Buffer } from 'node:buffer'
 
-export const DEFAULT_API_BASE_URL = 'https://api.bitbucket.org/2.0'
+export const DEFAULT_API_BASE_URL = ''
 
 export type BitbucketAuthConfig = {
   baseUrl: string
@@ -24,7 +24,7 @@ export function getEnvAuthConfig(): BitbucketAuthConfig {
 }
 
 export function hasAuth(config: BitbucketAuthConfig): boolean {
-  return Boolean(config.accessToken || (config.email && config.apiToken))
+  return Boolean(config.baseUrl && (config.accessToken || (config.email && config.apiToken)))
 }
 
 export function authHeaders(config: BitbucketAuthConfig): Record<string, string> {

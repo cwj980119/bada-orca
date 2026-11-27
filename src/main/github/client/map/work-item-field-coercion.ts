@@ -82,7 +82,6 @@ export function userFromUnknown(
   if (!login) {
     return null
   }
-  const databaseId = numberFromUnknown(raw.databaseId)
   return {
     login,
     name: typeof raw.name === 'string' ? raw.name : null,
@@ -91,9 +90,7 @@ export function userFromUnknown(
         ? raw.avatarUrl
         : typeof raw.avatar_url === 'string'
           ? raw.avatar_url
-          : databaseId !== undefined
-            ? `https://avatars.githubusercontent.com/u/${databaseId}?v=4`
-            : ''
+          : ''
   }
 }
 

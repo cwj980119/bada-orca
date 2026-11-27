@@ -11,12 +11,12 @@ export const getChatTurnActivityTitle = (t: Translate = translate): string =>
   t('components.settings.nativeChat.turnActivityTitle', 'Turn activity')
 
 export const getChatTurnActivityEntriesByKey = createLocalizedCatalog(
-  () =>
+  (t) =>
     ({
       turnDiffs: {
         targetSectionId: NATIVE_CHAT_TURN_DIFF_SETTING_SECTION_ID,
-        title: translate('components.settings.nativeChat.turnDiffsTitle', 'Turn diffs'),
-        description: translate(
+        title: t('components.settings.nativeChat.turnDiffsTitle', 'Turn diffs'),
+        description: t(
           'components.settings.nativeChat.turnDiffsCopy',
           'Shows the files each turn changed, with line counts, below the reply.'
         ),
@@ -30,11 +30,8 @@ export const getChatTurnActivityEntriesByKey = createLocalizedCatalog(
       },
       openedPullRequests: {
         targetSectionId: NATIVE_CHAT_OPENED_PULL_REQUESTS_SETTING_SECTION_ID,
-        title: translate(
-          'components.settings.nativeChat.openedPullRequestsTitle',
-          'Opened pull requests'
-        ),
-        description: translate(
+        title: t('components.settings.nativeChat.openedPullRequestsTitle', 'Opened pull requests'),
+        description: t(
           'components.settings.nativeChat.openedPullRequestsCopy',
           'Shows the pull requests each turn opened, with titles and line counts, below the reply.'
         ),
@@ -51,8 +48,8 @@ export const getChatTurnActivityEntriesByKey = createLocalizedCatalog(
       },
       ciResultLines: {
         targetSectionId: NATIVE_CHAT_CI_RESULT_LINES_SETTING_SECTION_ID,
-        title: translate('components.settings.nativeChat.ciResultLinesTitle', 'CI result lines'),
-        description: translate(
+        title: t('components.settings.nativeChat.ciResultLinesTitle', 'CI result lines'),
+        description: t(
           'components.settings.nativeChat.ciResultLinesCopy',
           'A line in the chat when CI finishes on a pull request the agent opened or pushed to.'
         ),

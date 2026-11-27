@@ -57,27 +57,22 @@ import { skillDeleteActionLabel } from './deletion/skill-delete-copy'
 import { shareSelectionActionLabel } from './presentation/skill-display-labels'
 import { SkillDeleteResultBand } from './deletion/SkillDeleteResultBand'
 import { useSkillDeleteFlow } from './deletion/use-skill-delete-flow'
-
 const EMPTY_SKILLS: DiscoveredSkill[] = []
 const NO_FILTERS: SkillsFilterState = {
   query: '',
   sourceKind: 'all',
   agent: 'all'
 }
-
 type SkillScanState = {
   runtimeTarget: RuntimeClientTarget
   result: SkillDiscoveryResult | null
-  error: { detail?: string } | null
+  error: {
+    detail?: string
+  } | null
 }
-
 export default function SkillsPage(): React.JSX.Element {
   const t = useTranslate()
   const closeSkillsPage = useAppStore((s) => s.closeSkillsPage)
-  const pendingSkillShareId = useAppStore((s) => s.pendingSkillShareId)
-  const clearPendingSkillShare = useAppStore((s) => s.clearPendingSkillShare)
-  const pendingSkillsSharedView = useAppStore((s) => s.pendingSkillsSharedView)
-  const clearPendingSkillsSharedView = useAppStore((s) => s.clearPendingSkillsSharedView)
   const runtimeTarget = useActiveSkillDiscoveryRuntimeTarget()
   const hostLabel = useSkillDiscoveryHostLabel(runtimeTarget)
   const [scanState, setScanState] = useState<SkillScanState | null>(null)
@@ -102,7 +97,6 @@ export default function SkillsPage(): React.JSX.Element {
   useEffect(() => {
     selectionModeRef.current = selectionMode
   }, [selectionMode])
-
   const loadSkills = useCallback(
     async (refresh = false): Promise<void> => {
       setLoading(true)
@@ -146,57 +140,33 @@ export default function SkillsPage(): React.JSX.Element {
     },
     [mountedRef, runtimeTarget]
   )
-
   useEffect(() => {
     void loadSkills()
   }, [loadSkills])
-
   useEffect(() => {
     const refresh = (): void => void loadSkills()
     window.addEventListener(INSTALLED_AGENT_SKILLS_CHANGED_EVENT, refresh)
     return () => window.removeEventListener(INSTALLED_AGENT_SKILLS_CHANGED_EVENT, refresh)
   }, [loadSkills])
-
-  useEffect(() => {
-    if (pendingSkillsSharedView) {
-      setView('shared')
-      setFilters(NO_FILTERS)
-      clearPendingSkillsSharedView()
-    }
-  }, [clearPendingSkillsSharedView, pendingSkillsSharedView])
-
-  useEffect(() => {
-    if (!pendingSkillShareId) {
-      return
-    }
-    setInstallLink(`https://app.orca.dev/skills/share/${pendingSkillShareId}`)
-    setInstallOpen(true)
-    clearPendingSkillShare()
-  }, [clearPendingSkillShare, pendingSkillShareId])
-
   const exitSelection = useCallback((): void => {
     setSelectionMode(null)
     setSelectedSkillIds(new Set())
   }, [])
-
   const deleteFlow = useSkillDeleteFlow(runtimeTarget, hostLabel, () => {
     exitSelection()
     // Refresh this page explicitly and notify other consumers separately to avoid a duplicate host scan.
     void loadSkills(true)
     window.dispatchEvent(new Event(INSTALLED_AGENT_SKILLS_REFRESHED_EVENT))
   })
-
   // Clear search between skills and shared links because their query domains differ.
   const exitSharedLinks = useCallback((): void => {
     setView('skills')
     setFilters(NO_FILTERS)
   }, [])
-
   const openSharedLinks = useCallback((): void => {
     setView('shared')
     setFilters(NO_FILTERS)
   }, [])
-
   useSkillsPageKeyboardNavigation({
     closeSkillsPage,
     exitSelection,
@@ -204,7 +174,6 @@ export default function SkillsPage(): React.JSX.Element {
     selectionMode,
     view
   })
-
   const skills = result?.skills ?? EMPTY_SKILLS
   const local = runtimeTarget?.kind === 'local'
   const agentByRootPath = useMemo(() => skillAgentByRootPath(result), [result])
@@ -231,7 +200,6 @@ export default function SkillsPage(): React.JSX.Element {
     setInstallLink('')
     setInstallOpen(true)
   }
-
   return (
     <main className="flex min-h-0 flex-1 flex-col bg-background">
       {selectionMode ? (

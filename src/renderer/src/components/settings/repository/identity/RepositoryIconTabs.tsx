@@ -158,7 +158,7 @@ export function RepositoryIconTabs({
 
       <TabsContent value="icon" className="space-y-3">
         <div className="grid grid-cols-10 gap-1.5">
-          {getRepoLucideIconOptions().map((option) => (
+          {getRepoLucideIconOptions(t).map((option) => (
             <Tooltip key={option.name}>
               <TooltipTrigger asChild>
                 <Button

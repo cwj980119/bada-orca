@@ -17,22 +17,19 @@ export function chatTerminalControlledTooltip(t: Translate = translate): string 
 }
 
 export const getChatContrastEntriesByKey = createLocalizedCatalog(
-  () =>
+  (t) =>
     ({
       matchTerminalInterface: {
-        title: translate(
-          'settings.appearance.chat.matchTerminalInterface',
-          'Match terminal interface'
-        ),
-        description: translate(
+        title: t('settings.appearance.chat.matchTerminalInterface', 'Match terminal interface'),
+        description: t(
           'settings.appearance.chat.matchTerminalInterfaceDescription',
           "Use your terminal interface's font and colors for the whole chat. Stays in sync if you change your terminal theme later."
         ),
         targetSectionId: 'chat-match-terminal-interface'
       },
       contrast: {
-        title: translate('settings.appearance.chat.contrast', 'Contrast'),
-        description: translate(
+        title: t('settings.appearance.chat.contrast', 'Contrast'),
+        description: t(
           'settings.appearance.chat.contrastDescription',
           'How bright chat text is against the background. The right end matches the older, brighter look.'
         ),
@@ -112,8 +109,8 @@ export function getChatAppearanceEntriesByKey(
         'settings.appearance.chat.textSizeDescription',
         'Messages, tool activity and the message box. {{increase}} / {{decrease}} in a chat change this too.',
         {
-          increase: shortcuts?.increase ?? formatPrimaryShortcutLabel('zoom.in'),
-          decrease: shortcuts?.decrease ?? formatPrimaryShortcutLabel('zoom.out')
+          increase: shortcuts?.increase ?? formatPrimaryShortcutLabel('zoom.in', undefined, t),
+          decrease: shortcuts?.decrease ?? formatPrimaryShortcutLabel('zoom.out', undefined, t)
         }
       )
     }

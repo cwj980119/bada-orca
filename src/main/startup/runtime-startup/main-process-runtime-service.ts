@@ -1,9 +1,9 @@
 import {
   desktopWorkspaceSleepPlatform,
-  installDesktopWorkspaceVmWaker,
-  configureDesktopCloudServices
+  installDesktopWorkspaceVmWaker
 } from '../../runtime/construction/desktop-workspace-services'
 import { wireRecipeWorkspaceRemoval } from '../../ephemeral-vm/recipe-workspace-removal-wiring'
+import { installDesktopIntranetSso } from '../intranet-sso-startup'
 import { wireGitHubIssueLinkTitleFill } from '../../github/workspace-links/github-issue-link-title-wiring'
 import {
   applySessionSearchSettingsChange,
@@ -41,9 +41,6 @@ import {
 } from '../agent-accounts/codex-launch-preparation'
 import { resolveHostAgentBaseEnvironment } from '../../runtime/agent-session/environment/structured-agent-shell-environment'
 import type { RuntimeDesktopWindowStatus } from '../../../shared/remote-runtime/session-graph/runtime-session-contracts'
-import { BotShareClient } from '../../bots/sharing/bot-share-client'
-import { skillPackageDownloadOrigins } from '../../skills/runtime-transfer/skill-client-mediated-transfer'
-import { join } from 'node:path'
 import {
   AgentStatusObservedPaneIdentities,
   recordObservedAgentStatusPaneIdentity
@@ -145,6 +142,7 @@ export function initializeMainProcessRuntime(): OrcaRuntimeService {
   app.once('will-quit', disposeIssueLinkTitleFill)
   bindTerminalPaneStatusLifecycle(runtime, store)
   state.runtime = runtime
+  installDesktopIntranetSso(runtime)
   providePairedDesktopComputerName(() => runtime.readMachineName())
   installDesktopWorkspaceVmWaker(runtime, () => app.getPath('userData'))
   runtime.attachAgentStatusStore(agentHookServer)
@@ -185,12 +183,6 @@ export function configureRuntimeServices(runtime: OrcaRuntimeService): void {
   if (!store || !claudeAccounts || !codexAccounts || !rateLimits) {
     throw new Error('Account services must be initialized before runtime wiring')
   }
-  configureDesktopCloudServices(runtime, () => state.store?.getSettings(), app.getPath('userData'))
-  runtime.setBotShareClient(BotShareClient.forProfile(app.getPath('userData')), {
-    temporaryRoot: join(app.getPath('userData'), 'bot-share-downloads'),
-    allowedOrigins: skillPackageDownloadOrigins(!app.isPackaged),
-    requireHttps: app.isPackaged
-  })
   runtime.setAccountServices({ claudeAccounts, codexAccounts, rateLimits })
   installWslOrcadAccountShim(store)
   runtime.setCommitMessageAgentEnvironmentResolvers({

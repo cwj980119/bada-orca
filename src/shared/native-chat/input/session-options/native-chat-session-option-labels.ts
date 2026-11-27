@@ -30,7 +30,8 @@ export const NATIVE_CHAT_SESSION_OPTION_COPY = {
   chooseInAgentPicker: 'Choose in agent picker…',
   setWhenSessionStarts: 'Set when the session starts.',
   availableAfterSessionStarts: 'Available after the session starts.',
-  sessionOptions: 'Session options'
+  sessionOptions: 'Session options',
+  modelNotReported: 'Model not reported'
 } as const
 
 export type NativeChatSessionOptionCopyId = keyof typeof NATIVE_CHAT_SESSION_OPTION_COPY
@@ -111,6 +112,9 @@ export function nativeChatSessionChoiceLabel(
   say: NativeChatSessionOptionSay,
   optionId?: string
 ): string {
+  if (choice.value === '' && choice.label === 'Model not reported') {
+    return say('modelNotReported')
+  }
   // `default` is only Standard inside a speed choice; other selects may use the value.
   if (optionId === 'serviceTier' && choice.value === 'default') {
     return say('standard')

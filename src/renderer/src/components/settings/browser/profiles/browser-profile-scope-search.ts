@@ -1,12 +1,11 @@
 import type { SettingsSearchEntry } from '../../search/settings-search'
-import { translate } from '@/i18n/i18n'
 import { translateSearchKeyword } from '../../search/settings-search-keywords'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 
 export const getBrowserProfileScopeSearchEntry = createLocalizedCatalog(
-  (): SettingsSearchEntry => ({
-    title: translate('settings.browser.profileScope.title', 'Profile for new tabs'),
-    description: translate(
+  (t): SettingsSearchEntry => ({
+    title: t('settings.browser.profileScope.title', 'Profile for new tabs'),
+    description: t(
       'settings.browser.profileScope.description',
       'Share one Default profile everywhere, or give each repo or workspace its own cookies and storage, so local dev servers stop sharing logins.'
     ),

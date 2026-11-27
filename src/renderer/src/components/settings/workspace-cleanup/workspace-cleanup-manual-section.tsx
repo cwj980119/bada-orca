@@ -11,7 +11,7 @@ import { getWorkspaceCleanupSettingsSearchParts } from './workspace-cleanup-sett
 export function WorkspaceCleanupManualSection(): React.JSX.Element {
   const t = useTranslate()
   const openModal = useAppStore((state) => state.openModal)
-  const search = getWorkspaceCleanupSettingsSearchParts()
+  const search = getWorkspaceCleanupSettingsSearchParts(t)
   return (
     <SettingsGroup title={t('components.settings.workspaceCleanup.manual.title', 'Manual cleanup')}>
       <SearchableSetting {...search.review}>

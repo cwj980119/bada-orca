@@ -174,17 +174,16 @@ export function nodeRuntimeAsset(target: string): NodeRuntimeAsset | undefined {
   return server ? NODE_RUNTIME_ASSETS[server] : undefined
 }
 
-const NODE_RUNTIME_BASE_URLS: Record<NodeRuntimeAssetSource, string> = {
-  official: 'https://nodejs.org/dist',
-  unofficial: 'https://unofficial-builds.nodejs.org/download/release'
-}
-
 export function nodeRuntimeReleaseUrl(
-  source: NodeRuntimeAssetSource,
+  _source: NodeRuntimeAssetSource,
   file: string,
-  version: string = NODE_RUNTIME_PIN.version
+  version: string = NODE_RUNTIME_PIN.version,
+  mirror?: string
 ): string {
-  return `${NODE_RUNTIME_BASE_URLS[source]}/v${version}/${file}`
+  if (!mirror) {
+    throw new Error('Configure an internal Node mirror or stage the pinned archive offline.')
+  }
+  return `${mirror.replace(/\/+$/, '')}/v${version}/${file}`
 }
 
 export function nodeRuntimeHeadersUrl(pin: NodeRuntimePin = NODE_RUNTIME_PIN): string {

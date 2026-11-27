@@ -1,55 +1,15 @@
 import type { TuiAgent } from './tui-agent'
+import { isIntranetAgent } from '../../intranet/intranet-features'
 import type { GlobalSettings } from '../../settings/global-settings-types'
 import { isTuiAgent } from './tui-agent-config'
 
 // Match desktop catalog order: this determines fallback priority without a selected default.
-export const TUI_AGENT_AUTO_PICK_ORDER = [
-  'claude',
-  'claude-agent-teams',
-  'openclaude',
-  'codex',
-  'grok',
-  'copilot',
-  'opencode2',
+export const TUI_AGENT_AUTO_PICK_ORDER: readonly TuiAgent[] = [
   'opencode',
-  'mimo-code',
-  'ante',
-  'trae',
-  'muse',
-  'dsh',
-  'qoder',
-  'qoder-cn',
-  'zcode',
-  'pi',
-  'omp',
-  'prime-agent',
-  'gemini',
-  'antigravity',
-  'aider',
-  'goose',
-  'amp',
-  'kilo',
-  'kiro',
-  'crush',
-  'aug',
-  'autohand',
-  'cline',
-  'codebuff',
-  'freebuff',
-  'command-code',
-  'continue',
-  'cursor',
-  'droid',
-  'kimi',
-  'mistral-vibe',
-  'qwen-code',
-  'rovo',
-  'hermes',
-  'devin',
-  'openclaw',
-  'codebuddy',
-  'jcode'
-] as const satisfies readonly TuiAgent[]
+  'opencode2',
+  'claude',
+  'codex'
+]
 
 // Fresh installs show Agent Teams; the migration separately preserves legacy hidden defaults.
 export const DEFAULT_DISABLED_TUI_AGENTS = [] as const satisfies readonly TuiAgent[]
@@ -67,6 +27,7 @@ export function pickTuiAgent(
   const detectedSet = detected instanceof Set ? detected : new Set(detected)
   if (
     preferred &&
+    isIntranetAgent(preferred) &&
     (detectedSet.has(preferred) || chosenUsable?.(preferred)) &&
     !disabledSet.has(preferred)
   ) {
@@ -100,7 +61,7 @@ export function haveSameDisabledTuiAgents(left: unknown, right: unknown): boolea
 }
 
 export function isTuiAgentEnabled(agent: TuiAgent, disabled?: Iterable<unknown> | null): boolean {
-  return !normalizeDisabledTuiAgents(disabled).includes(agent)
+  return isIntranetAgent(agent) && !normalizeDisabledTuiAgents(disabled).includes(agent)
 }
 
 export function buildAgentAvailabilitySettingsUpdate(
@@ -126,5 +87,5 @@ export function filterEnabledTuiAgents<T extends TuiAgent>(
   disabled?: Iterable<unknown> | null
 ): T[] {
   const disabledSet = new Set(normalizeDisabledTuiAgents(disabled))
-  return [...agents].filter((agent) => !disabledSet.has(agent))
+  return [...agents].filter((agent) => isIntranetAgent(agent) && !disabledSet.has(agent))
 }

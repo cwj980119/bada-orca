@@ -21,7 +21,7 @@ import {
 } from '@/components/bots/slack/SlackWorkspacesSettings'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { translate } from '@/i18n/i18n'
-import { useTranslate } from '@/i18n/use-translate'
+import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { useHostBots } from '@/lib/bot-catalog'
 import { useBotHostOrcaAccount } from '@/lib/bot-host-orca-account'
 import { botHostTarget } from '@/lib/bot-hosts'
@@ -116,7 +116,8 @@ export function BotAccountGroup({ account }: { account: BotSettingsAccount }): R
 function connectorSummary(
   id: BotConnector['id'],
   bots: readonly Bot[],
-  googleConnected: boolean
+  googleConnected: boolean,
+  t: Translate = translate
 ): string {
   const connected =
     id === 'linear'
@@ -127,15 +128,15 @@ function connectorSummary(
           ? googleConnected
           : slackWorkspaces(bots).length > 0
   if (connected) {
-    return translate('settings.bots.slackConnected', 'Connected')
+    return t('settings.bots.slackConnected', 'Connected')
   }
   return id === 'linear'
-    ? translate('settings.bots.noLinearBots', 'No bots on Linear yet')
+    ? t('settings.bots.noLinearBots', 'No bots on Linear yet')
     : id === 'github'
-      ? translate('settings.bots.noGitHubBots', 'No bots on GitHub yet')
+      ? t('settings.bots.noGitHubBots', 'No bots on GitHub yet')
       : id === 'google'
-        ? translate('settings.bots.googleNotConnected', 'Not connected yet')
-        : translate('settings.bots.noSlackWorkspaces', 'No Slack workspaces yet')
+        ? t('settings.bots.googleNotConnected', 'Not connected yet')
+        : t('settings.bots.noSlackWorkspaces', 'No Slack workspaces yet')
 }
 
 /** Where people can reach one computer's bots, and why not when its server isn't signed in. */
@@ -171,7 +172,7 @@ function ComputerConnectors({ computer }: { computer: BotSettingsComputer }): Re
             <span className="min-w-0 flex-1">{connector.label}</span>
             <span className="text-xs text-muted-foreground">
               {available(connector)
-                ? connectorSummary(connector.id, bots, googleConnected)
+                ? connectorSummary(connector.id, bots, googleConnected, t)
                 : t('settings.bots.comingSoon', 'Coming soon')}
             </span>
           </li>
@@ -196,7 +197,7 @@ function ComputerBots({ computer }: { computer: BotSettingsComputer }): React.JS
           icon={<BotAvatar bot={bot} className="size-6 rounded-md text-xs" />}
           title={bot.name}
           detail={[
-            botAgentLabel(bot.agent),
+            botAgentLabel(bot.agent, t),
             bot.paused
               ? t('bots.settingsPage.paused', 'Paused')
               : t('bots.settingsPage.active', 'Active')

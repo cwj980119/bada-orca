@@ -14,7 +14,6 @@ import { ProviderHostScopeControl } from '../../provider-accounts/ProviderHostSc
 import { usePreflightCardStatuses } from './source-control-preflight-card-status'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
-import { openAppHttpLink } from '@/lib/browser/navigation/app-http-link-open'
 
 function integrationStatusLabel(
   status: 'connected' | 'unavailable' | 'not-installed' | 'not-authenticated' | 'checking',
@@ -124,11 +123,7 @@ export function GitHubIntegrationCard(): React.JSX.Element {
                 )}
               </p>
               <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={(event) => openAppHttpLink('https://cli.github.com', { event })}
-                >
+                <Button variant="outline" size="sm" onClick={(_event) => 'none'}>
                   <ExternalLink className="size-3.5 mr-1.5" />
                   {t(
                     'auto.components.settings.cli.source.control.integration.cards.7755c28af5',
@@ -159,13 +154,7 @@ export function GitHubIntegrationCard(): React.JSX.Element {
                 )}
               </div>
               <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={(event) =>
-                    openAppHttpLink('https://cli.github.com/manual/gh_auth_login', { event })
-                  }
-                >
+                <Button variant="outline" size="sm" onClick={(_event) => 'none'}>
                   <ExternalLink className="size-3.5 mr-1.5" />
                   {t(
                     'auto.components.settings.cli.source.control.integration.cards.8cbc39f862',
@@ -240,13 +229,7 @@ export function GitLabIntegrationCard(): React.JSX.Element {
                 )}
               </p>
               <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={(event) =>
-                    openAppHttpLink('https://gitlab.com/gitlab-org/cli#installation', { event })
-                  }
-                >
+                <Button variant="outline" size="sm" onClick={(_event) => 'none'}>
                   <ExternalLink className="size-3.5 mr-1.5" />
                   {t(
                     'auto.components.settings.cli.source.control.integration.cards.54a640af7a',
@@ -277,16 +260,7 @@ export function GitLabIntegrationCard(): React.JSX.Element {
                 )}
               </div>
               <div className="flex items-center gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={(event) =>
-                    openAppHttpLink(
-                      'https://gitlab.com/gitlab-org/cli/-/blob/main/docs/source/auth/login.md',
-                      { event }
-                    )
-                  }
-                >
+                <Button variant="outline" size="sm" onClick={(_event) => 'none'}>
                   <ExternalLink className="size-3.5 mr-1.5" />
                   {t(
                     'auto.components.settings.cli.source.control.integration.cards.8cbc39f862',

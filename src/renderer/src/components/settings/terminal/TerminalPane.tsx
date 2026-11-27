@@ -276,7 +276,7 @@ export function TerminalPane({
   const visibleSections = [
     defaultShellSection,
     isWindows &&
-    matchesSettingsSearch(searchQuery, getTerminalWindowsAdministratorSearchEntry()) ? (
+    matchesSettingsSearch(searchQuery, getTerminalWindowsAdministratorSearchEntry(t)) ? (
       <SettingsGroup
         key="windows-administrator"
         title={t('auto.components.settings.DefaultWindowsProjectRuntimeSetting.windows', 'Windows')}
@@ -285,7 +285,7 @@ export function TerminalPane({
       </SettingsGroup>
     ) : null,
     showWindowsHostSettings &&
-    matchesSettingsSearch(searchQuery, getTerminalWindowsShellSearchEntry()) ? (
+    matchesSettingsSearch(searchQuery, getTerminalWindowsShellSearchEntry(t)) ? (
       <TerminalWindowsShellSection
         key="windows-shell"
         updateSettings={updateSettings}
@@ -293,15 +293,15 @@ export function TerminalPane({
         gitBashAvailable={gitBashAvailable}
       />
     ) : null,
-    matchesSettingsSearch(searchQuery, getTerminalRenderingSearchEntries()) ? (
+    matchesSettingsSearch(searchQuery, getTerminalRenderingSearchEntries(t)) ? (
       <TerminalRenderingSection
         key="rendering"
         settings={settings}
         updateSettings={updateSettings}
       />
     ) : null,
-    matchesSettingsSearch(searchQuery, getTerminalPaneInteractionSearchEntries()) ||
-    matchesSettingsSearch(searchQuery, getTerminalRightClickToPasteSearchEntry()) ? (
+    matchesSettingsSearch(searchQuery, getTerminalPaneInteractionSearchEntries(t)) ||
+    matchesSettingsSearch(searchQuery, getTerminalRightClickToPasteSearchEntry(t)) ? (
       <TerminalInteractionSection
         key="pane-interaction"
         settings={settings}
@@ -309,18 +309,18 @@ export function TerminalPane({
         searchQuery={searchQuery}
       />
     ) : null,
-    matchesSettingsSearch(searchQuery, getManageSessionsSearchEntries()) ? (
+    matchesSettingsSearch(searchQuery, getManageSessionsSearchEntries(t)) ? (
       <ManageSessionsSection key="manage-sessions" />
     ) : null,
-    matchesSettingsSearch(searchQuery, getTerminalAdvancedSearchEntries()) ||
+    matchesSettingsSearch(searchQuery, getTerminalAdvancedSearchEntries(t)) ||
     (showWindowsPowerShellImplementation &&
       matchesSettingsSearch(
         searchQuery,
-        getTerminalWindowsPowershellImplementationSearchEntry()
+        getTerminalWindowsPowershellImplementationSearchEntry(t)
       )) ||
     (isMac &&
-      (matchesSettingsSearch(searchQuery, getTerminalMacOptionSearchEntries()) ||
-        matchesSettingsSearch(searchQuery, getTerminalMacYenSearchEntries()))) ? (
+      (matchesSettingsSearch(searchQuery, getTerminalMacOptionSearchEntries(t)) ||
+        matchesSettingsSearch(searchQuery, getTerminalMacYenSearchEntries(t)))) ? (
       <TerminalAdvancedSection
         key="advanced"
         hostScope={hostScope}

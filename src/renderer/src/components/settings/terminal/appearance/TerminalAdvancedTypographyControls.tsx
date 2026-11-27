@@ -34,7 +34,7 @@ export function TerminalAdvancedTypographyControls({
   updateSettings
 }: TerminalAdvancedTypographyControlsProps): React.JSX.Element {
   const t = useTranslate()
-  const searchEntries = getTerminalAdvancedTypographySearchEntries()
+  const searchEntries = getTerminalAdvancedTypographySearchEntries(t)
 
   return (
     <>

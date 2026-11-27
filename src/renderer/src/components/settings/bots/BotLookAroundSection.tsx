@@ -14,7 +14,7 @@ import {
   SelectValue
 } from '@/components/ui/select'
 import { translate } from '@/i18n/i18n'
-import { useTranslate } from '@/i18n/use-translate'
+import { useTranslate, useIntlLocale, type Translate } from '@/i18n/use-translate'
 import type { Bot } from '../../../../../shared/bot-types'
 import {
   botLookAround,
@@ -41,22 +41,27 @@ function isEvery(value: string): value is LookAroundEvery {
 }
 
 /** "Today, 12:04 PM · took 3 min · 4 suggestions", or when the first look comes. */
-function lastLookedText(state: UpNextState | undefined, count: number): string {
+function lastLookedText(
+  state: UpNextState | undefined,
+  count: number,
+  t: Translate = translate,
+  intlLocale?: string
+): string {
   if (!state?.lastLookedAt) {
     return state?.nextAt
-      ? translate('settings.bots.lookAround.firstLook', 'First look: {{time}}', {
-          time: formatAutomationDateTime(state.nextAt)
+      ? t('settings.bots.lookAround.firstLook', 'First look: {{time}}', {
+          time: formatAutomationDateTime(state.nextAt, t, intlLocale)
         })
-      : translate(
+      : t(
           'settings.bots.lookAround.notArmed',
           'The first look comes a few hours after your first conversation.'
         )
   }
   const minutes = Math.max(1, Math.round((state.tookMs ?? 0) / 60_000))
   return [
-    formatAutomationDateTime(state.lastLookedAt),
-    translate('settings.bots.lookAround.took', 'took {{value}} min', { value: minutes }),
-    translate('settings.bots.lookAround.suggestions', '{{value}} suggestions', { value: count })
+    formatAutomationDateTime(state.lastLookedAt, t, intlLocale),
+    t('settings.bots.lookAround.took', 'took {{value}} min', { value: minutes }),
+    t('settings.bots.lookAround.suggestions', '{{value}} suggestions', { value: count })
   ].join(' · ')
 }
 
@@ -67,6 +72,7 @@ export function BotLookAroundSection({
   bot: Bot
   update: (updates: BotUpdateParams['updates']) => Promise<Bot | null>
 }): React.JSX.Element | null {
+  const intlLocale = useIntlLocale()
   const t = useTranslate()
   const setting = botLookAround(bot)
   const { upNext } = useBotActivity(bot)
@@ -94,7 +100,7 @@ export function BotLookAroundSection({
     <section className="space-y-4">
       <SettingsSubsectionHeader
         title={t('settings.bots.lookAround.title', 'Look around')}
-        description={lookAroundLine(setting, state?.lastLookedAt)}
+        description={lookAroundLine(setting, state?.lastLookedAt, undefined, t, intlLocale)}
         action={
           <Switch
             checked={setting.on}
@@ -119,7 +125,7 @@ export function BotLookAroundSection({
             description={t(
               'settings.bots.lookAround.everyDescription',
               'Each look uses your {{agent}} plan, like a short chat.',
-              { agent: botAgentLabel(bot.agent) }
+              { agent: botAgentLabel(bot.agent, t) }
             )}
             control={
               <Select
@@ -189,7 +195,7 @@ export function BotLookAroundSection({
             label={t('settings.bots.lookAround.lastLooked', 'Last looked')}
             description={
               <>
-                {lastLookedText(state, upNext?.items.length ?? 0)}
+                {lastLookedText(state, upNext?.items.length ?? 0, t, intlLocale)}
                 {state?.error ? (
                   <>
                     <br />

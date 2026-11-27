@@ -77,19 +77,18 @@ export type ComposioConnections = {
 }
 
 // `~/project` opens the signed-in owner's current project, as Composio's own docs link it.
-const COMPOSIO_PROJECT = 'https://dashboard.composio.dev/~/project'
 /** The Composio pages Orca sends the owner to; never the dashboard's home. */
 export const COMPOSIO_PAGES = {
-  apiKeys: `${COMPOSIO_PROJECT}/settings/api-keys`,
-  // Webhooks is a tab here; it has no documented link of its own.
-  settings: `${COMPOSIO_PROJECT}/settings`,
-  authConfigs: `${COMPOSIO_PROJECT}/auth-configs`,
-  users: `${COMPOSIO_PROJECT}/users`,
-  usage: `${COMPOSIO_PROJECT}/settings/usage`
+  apiKeys: '',
+  settings: '',
+  authConfigs: '',
+  users: '',
+  usage: ''
 } as const
 /** Composio's page for one app, with how to make the developer app it signs in through. */
-export const composioAppGuideUrl = (slug: string): string =>
-  `https://docs.composio.dev/toolkits/${encodeURIComponent(slug)}`
+export const composioAppGuideUrl = (_slug: string): string => {
+  return ''
+}
 export const COMPOSIO_TOOL_NAME = 'composio'
 /** The source Orca's tool relay fills with the owner's current Composio key on each call. */
 export const COMPOSIO_HEADER_SOURCE = 'composio'
@@ -98,8 +97,9 @@ export const COMPOSIO_SESSION_MCP_URL =
   /^https:\/\/backend\.composio\.dev\/tool_router\/([\w-]+)\/mcp$/
 
 /** The logo Composio serves for any app without a key; an unknown slug gets a stand-in image. */
-export const composioLogoUrl = (slug: string): string =>
-  `https://logos.composio.dev/api/${encodeURIComponent(slug)}`
+export const composioLogoUrl = (_slug: string): string => {
+  return ''
+}
 
 /** The Composio user a bot's sign-ins belong to, so each bot connects its own apps. */
 export const composioUserOfBot = (botId: string): string => `orca-bot-${botId}`

@@ -17,7 +17,7 @@ import { BitbucketCredentialsDialog } from './bitbucket-credentials-dialog'
 import { useTranslate } from '@/i18n/use-translate'
 
 const API_TOKEN_DOCS_URL = 'https://support.atlassian.com/bitbucket-cloud/docs/using-api-tokens/'
-const DEFAULT_API_BASE_URL = 'https://api.bitbucket.org/2.0'
+const DEFAULT_API_BASE_URL = 'https://git.company.internal'
 
 export function BitbucketIntegrationCard(): React.JSX.Element {
   const t = useTranslate()

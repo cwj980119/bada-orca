@@ -70,6 +70,12 @@ export function WarpThemeImportModal({
   handleOpenChange
 }: WarpThemeImportModalProps): React.JSX.Element {
   const t = useTranslate()
+  const sourceLabel =
+    preview?.sourceLabel === 'Warp themes'
+      ? t('settings.terminal.warpSource', 'Warp themes')
+      : preview?.sourceLabel === 'Selected Warp themes'
+        ? t('settings.terminal.warpSelectedSource', 'Selected Warp themes')
+        : preview?.sourceLabel
   const themes = preview?.themes ?? []
   const allSelected = themes.length > 0 && themes.every((theme) => selectedThemeIds.has(theme.id))
   const selectedCount = selectedThemeIds.size
@@ -145,7 +151,7 @@ export function WarpThemeImportModal({
                     ? t(
                         'auto.components.settings.WarpThemeImportModal.found_in_source',
                         ' in {{value0}}',
-                        { value0: preview.sourceLabel }
+                        { value0: sourceLabel }
                       )
                     : ''}
                 </span>

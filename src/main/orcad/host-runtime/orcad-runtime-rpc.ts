@@ -1,4 +1,5 @@
 import { OrcaRuntimeRpcServer } from '../../runtime/rpc/server/runtime-rpc'
+
 import type { OrcaRuntimeService } from '../../runtime/orca-runtime'
 import type { OrcadOptions } from '../serve-startup/orcad-start-contract'
 import { resolveOrcadWebClientRoot } from '../serve-startup/orcad-command-arguments'
@@ -6,13 +7,17 @@ import {
   clearDesktopRuntimeFallbackPort,
   orcadWsPortOptions
 } from '../serve-startup/orcad-ws-port-policy'
-
 export function createOrcadRuntimeRpcServer(
   runtime: OrcaRuntimeService,
   userDataPath: string,
   options: OrcadOptions,
   bindHost: string
 ): OrcaRuntimeRpcServer {
+  if (!['127.0.0.1', '::1', 'localhost'].includes(bindHost)) {
+    throw new Error(
+      'This internal build serves only on loopback. Connect through an authenticated SSH tunnel.'
+    )
+  }
   clearDesktopRuntimeFallbackPort(userDataPath)
   return new OrcaRuntimeRpcServer({
     runtime,

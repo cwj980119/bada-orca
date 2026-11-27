@@ -18,6 +18,7 @@ export type SettingsNavInstallStatus =
   | 'checking'
 
 const SETTINGS_NAV_TARGETS = [
+  'intranet',
   'general',
   'workspace-cleanup',
   'integrations',
@@ -82,6 +83,8 @@ export const CODEX_TERMINAL_SERVER_ISOLATION_SETTINGS_TARGET_ID =
   'agents-codex-terminal-server-isolation'
 export const GLOBAL_WORKTREE_VISIBILITY_SETTINGS_TARGET_ID = 'general-global-worktree-visibility'
 export const NODE_DIST_MIRROR_SETTINGS_TARGET_ID = 'advanced-node-dist-mirror'
+export const INTRANET_MCP_SETTINGS_TARGET_ID = 'intranet-mcp-servers'
+export const INTRANET_SSO_SETTINGS_TARGET_ID = 'intranet-sso'
 
 export type SettingsNavigationTarget = {
   pane: SettingsNavTarget

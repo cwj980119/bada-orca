@@ -224,7 +224,8 @@ export function acpStructuredLaunchPart(
           linkedRoot && loaded.includes(linkedRoot) ? [] : linked.projects
         )
       ),
-      env: childEnvironmentView({ ...env, ...skill?.env }, inherited, envToDelete)
+      env: childEnvironmentView({ ...env, ...skill?.env }, inherited, envToDelete),
+      version: version ?? launchVersion.version
     })
     const fullAccess = basis.permissionMode === 'full-access'
     // A managed release's receipt names its version; other programs answer the check.

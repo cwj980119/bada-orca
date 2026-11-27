@@ -23,7 +23,7 @@ import {
 import type {
   ConnectorConnectError,
   ConnectorConnectRedeem
-} from '../../../../cloud/packages/connector-contract/src/connect-messages'
+} from '../../../shared/connectors/contract/connect-messages'
 
 /** `linked` carries what the trip linked; the account's state is refreshed before it shows. */
 export type ConnectorConnectView =

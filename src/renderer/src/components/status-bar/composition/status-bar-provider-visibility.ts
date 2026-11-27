@@ -1,7 +1,6 @@
 import type { ProviderRateLimits } from '../../../../../shared/agent-usage/rate-limits/rate-limit-types'
 import type { GlobalSettings } from '../../../../../shared/settings/global-settings-types'
 import { hasUsageData } from '../../../../../shared/agent-usage/display/usage-provider-windows'
-
 export type UsageProviderSettings = Pick<
   GlobalSettings,
   | 'codexManagedAccounts'
@@ -21,7 +20,6 @@ export type UsageProviderSettings = Pick<
   grokAuthConfigured: boolean
   cursorAuthConfigured: boolean
 }
-
 type UsageProviderSnapshots = {
   claude: ProviderRateLimits | null | undefined
   codex: ProviderRateLimits | null | undefined
@@ -35,13 +33,7 @@ type UsageProviderSnapshots = {
   zcode?: ProviderRateLimits | null
   muse?: ProviderRateLimits | null
 }
-
 type UsageProviderId = ProviderRateLimits['provider']
-
-function isProviderSnapshotPending(provider: ProviderRateLimits | null | undefined): boolean {
-  return provider == null || (provider.status === 'fetching' && !hasUsageData(provider))
-}
-
 // Hide unavailable/unproven snapshots; retain configured providers through transient errors to avoid flicker.
 export function isProviderConfigured(
   provider: ProviderRateLimits | null | undefined
@@ -55,7 +47,6 @@ export function isProviderConfigured(
   }
   return true
 }
-
 export function hasUsageProviderSettings(
   settings: Partial<UsageProviderSettings> | null | undefined
 ): boolean {
@@ -73,7 +64,6 @@ export function hasUsageProviderSettings(
     settings?.zcodePlanApiKeyConfigured === true
   )
 }
-
 export function hasUsageProviderSettingsForProvider(
   providerId: UsageProviderId,
   settings: Partial<UsageProviderSettings> | null | undefined
@@ -114,7 +104,6 @@ export function hasUsageProviderSettingsForProvider(
   }
   return false
 }
-
 export function createPendingProviderSnapshot(providerId: UsageProviderId): ProviderRateLimits {
   return {
     provider: providerId,
@@ -130,60 +119,20 @@ export function createPendingProviderSnapshot(providerId: UsageProviderId): Prov
     status: 'fetching'
   }
 }
-
 export function getVisibleUsageProvider(
-  providerId: UsageProviderId,
-  provider: ProviderRateLimits | null | undefined,
-  settings: Partial<UsageProviderSettings> | null | undefined
+  _providerId: UsageProviderId,
+  _provider: ProviderRateLimits | null | undefined,
+  _settings: Partial<UsageProviderSettings> | null | undefined
 ): ProviderRateLimits | null {
-  if (isProviderConfigured(provider)) {
-    return provider
-  }
-  if (!hasUsageProviderSettingsForProvider(providerId, settings)) {
+  {
     return null
   }
-  return provider ?? createPendingProviderSnapshot(providerId)
 }
-
 export function isUsageEmptyState(
-  providers: UsageProviderSnapshots,
-  settings: Partial<UsageProviderSettings> | null | undefined
+  _providers: UsageProviderSnapshots,
+  _settings: Partial<UsageProviderSettings> | null | undefined
 ): boolean {
-  // Wait for settings hydration before offering setup that could contradict saved accounts.
-  if (!settings) {
+  {
     return false
   }
-  // System-default Claude/Codex have no saved account row; wait for snapshots before proposing setup.
-  const antigravitySnapshotPending =
-    hasUsageProviderSettingsForProvider('antigravity', settings) &&
-    isProviderSnapshotPending(providers.antigravity)
-  if (
-    isProviderSnapshotPending(providers.claude) ||
-    isProviderSnapshotPending(providers.codex) ||
-    isProviderSnapshotPending(providers.gemini) ||
-    isProviderSnapshotPending(providers.opencodeGo) ||
-    isProviderSnapshotPending(providers.kimi) ||
-    antigravitySnapshotPending ||
-    isProviderSnapshotPending(providers.minimax) ||
-    isProviderSnapshotPending(providers.grok) ||
-    isProviderSnapshotPending(providers.cursor) ||
-    (providers.zcode !== undefined && isProviderSnapshotPending(providers.zcode)) ||
-    (providers.muse !== undefined && isProviderSnapshotPending(providers.muse))
-  ) {
-    return false
-  }
-  return (
-    !hasUsageProviderSettings(settings) &&
-    !isProviderConfigured(providers.claude) &&
-    !isProviderConfigured(providers.codex) &&
-    !isProviderConfigured(providers.gemini) &&
-    !isProviderConfigured(providers.opencodeGo) &&
-    !isProviderConfigured(providers.kimi) &&
-    !isProviderConfigured(providers.antigravity) &&
-    !isProviderConfigured(providers.minimax) &&
-    !isProviderConfigured(providers.grok) &&
-    !isProviderConfigured(providers.cursor) &&
-    !isProviderConfigured(providers.zcode) &&
-    !isProviderConfigured(providers.muse)
-  )
 }

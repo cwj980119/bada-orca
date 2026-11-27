@@ -63,7 +63,7 @@ export function buildSetupHostOptions(
       const canUsePathActions = host.health === 'local' || host.health === 'available'
       return {
         id: host.id,
-        label: host.label ? translateHostDisplayLabel(host) : getExecutionHostLabel(host.id),
+        label: host.label ? translateHostDisplayLabel(host, t) : getExecutionHostLabel(host.id),
         detail:
           unavailableDetail ??
           (canUsePathActions

@@ -8,7 +8,7 @@ import { join } from 'node:path'
 import {
   webhookPicks,
   type WebhookCallView
-} from '../../../cloud/packages/connector-contract/src/webhook-matcher'
+} from '../../shared/connectors/contract/webhook-matcher'
 import {
   MAX_AUTOMATION_EVENT_TEXT_LENGTH,
   type AutomationWebhookTrigger

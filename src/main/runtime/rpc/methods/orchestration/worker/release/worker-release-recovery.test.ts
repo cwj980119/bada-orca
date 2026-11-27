@@ -40,21 +40,39 @@ describe('orchestration worker release recovery', () => {
     )
     vi.spyOn(runtime, 'getOrchestrationDispatchAuthority').mockImplementation((handle) =>
       handle === 'term_worker'
-        ? ({
+        ? {
+            runtimeId: 'runtime_test',
             terminalHandle: handle,
+            ptyId: 'pty_worker',
+            worktreeId: 'repo::worktree',
+            launchTokenHash: null,
             paneKey: workerPaneKey,
             processIncarnation: 'runtime_test:term_worker:1',
             hostScope: { kind: 'local', hostId: 'local' }
-          } as never)
+          }
         : null
     )
     vi.spyOn(runtime, 'validateOrchestrationAgentLauncher').mockImplementation(() => {})
-    vi.spyOn(runtime, 'showTerminal').mockImplementation(
-      async (handle) => ({ handle, worktreeId: 'repo::worktree', status: 'running' }) as never
+    vi.spyOn(runtime, 'showTerminal').mockImplementation(async (handle) => ({
+      handle,
+      worktreeId: 'repo::worktree',
+      worktreePath: '/workspace',
+      branch: 'main',
+      tabId: 'tab-worker',
+      leafId: 'worker-leaf',
+      title: 'worker',
+      connected: true,
+      writable: true,
+      lastOutputAt: null,
+      preview: '',
+      paneRuntimeId: 1,
+      ptyId: 'pty_worker',
+      rendererGraphEpoch: 1
+    }))
+    vi.spyOn(runtime, 'showManagedTerminalWorkspace').mockResolvedValue(
+      // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: This release fixture reads only the mocked workspace ID.
+      { id: 'repo::worktree' } as never
     )
-    vi.spyOn(runtime, 'showManagedTerminalWorkspace').mockResolvedValue({
-      id: 'repo::worktree'
-    } as never)
     vi.spyOn(runtime, 'createTerminal').mockResolvedValue({
       handle: 'term_worker',
       worktreeId: 'repo::worktree',
@@ -117,12 +135,21 @@ describe('orchestration worker release recovery', () => {
 
   async function startWorker(): Promise<{ taskId: string; dispatchId: string }> {
     const task = db.createTask({ spec: 'release recovery fixture task', runId: activeRunId })
-    const result = (await call('orchestration.workerStart', {
+    const result = await call('orchestration.workerStart', {
       task: task.id,
       from: 'term_coord',
       agent: 'codex'
-    })) as { dispatchId: string; state: string }
-    expect(result.state).toBe('ready')
+    })
+    if (
+      typeof result !== 'object' ||
+      result === null ||
+      !('state' in result) ||
+      result.state !== 'ready' ||
+      !('dispatchId' in result) ||
+      typeof result.dispatchId !== 'string'
+    ) {
+      throw new Error('Expected a ready worker dispatch')
+    }
     return { taskId: task.id, dispatchId: result.dispatchId }
   }
 

@@ -1,11 +1,10 @@
-import { translate } from '@/i18n/i18n'
 import { translateSearchKeyword } from '../../search/settings-search-keywords'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 
-export const getTerminalWindowsAdministratorSearchEntry = createLocalizedCatalog(() => [
+export const getTerminalWindowsAdministratorSearchEntry = createLocalizedCatalog((t) => [
   {
-    title: translate('settings.terminal.windows.administratorLabel', 'Administrator mode'),
-    description: translate(
+    title: t('settings.terminal.windows.administratorLabel', 'Administrator mode'),
+    description: t(
       'settings.terminal.windows.administratorSearchDescription',
       'See Orca’s Windows permissions or restart with administrator approval.'
     ),
@@ -23,13 +22,10 @@ export const getTerminalWindowsAdministratorSearchEntry = createLocalizedCatalog
   }
 ])
 
-export const getTerminalWindowsShellSearchEntry = createLocalizedCatalog(() => [
+export const getTerminalWindowsShellSearchEntry = createLocalizedCatalog((t) => [
   {
-    title: translate(
-      'auto.components.settings.terminal.windows.search.94792c10ac',
-      'Default shell'
-    ),
-    description: translate(
+    title: t('auto.components.settings.terminal.windows.search.94792c10ac', 'Default shell'),
+    description: t(
       'auto.components.settings.terminal.windows.search.713c4a2f92',
       'Choose the default shell for new terminal panes on Windows.'
     ),
@@ -78,13 +74,10 @@ export const getTerminalWindowsShellSearchEntry = createLocalizedCatalog(() => [
   }
 ])
 
-export const getTerminalWindowsPowershellImplementationSearchEntry = createLocalizedCatalog(() => [
+export const getTerminalWindowsPowershellImplementationSearchEntry = createLocalizedCatalog((t) => [
   {
-    title: translate(
-      'auto.components.settings.terminal.windows.search.6efd8b2174',
-      'PowerShell version'
-    ),
-    description: translate(
+    title: t('auto.components.settings.terminal.windows.search.6efd8b2174', 'PowerShell version'),
+    description: t(
       'auto.components.settings.terminal.windows.search.41a69bc24d',
       'Choose whether the PowerShell shell option launches Windows PowerShell or PowerShell 7+ for new terminal panes.'
     ),
@@ -101,10 +94,7 @@ export const getTerminalWindowsPowershellImplementationSearchEntry = createLocal
         'auto.components.settings.terminal.windows.search.2d99cd91be',
         'powershell'
       ),
-      translate(
-        'auto.components.settings.terminal.windows.search.f9162f0b8e',
-        'windows powershell'
-      ),
+      t('auto.components.settings.terminal.windows.search.f9162f0b8e', 'windows powershell'),
       ...translateSearchKeyword(
         'auto.components.settings.terminal.windows.search.768613e483',
         'powershell 7'
@@ -125,13 +115,10 @@ export const getTerminalWindowsPowershellImplementationSearchEntry = createLocal
   }
 ])
 
-export const getTerminalRightClickToPasteSearchEntry = createLocalizedCatalog(() => [
+export const getTerminalRightClickToPasteSearchEntry = createLocalizedCatalog((t) => [
   {
-    title: translate(
-      'auto.components.settings.terminal.windows.search.f0b8448570',
-      'Right-click to paste'
-    ),
-    description: translate(
+    title: t('auto.components.settings.terminal.windows.search.f0b8448570', 'Right-click to paste'),
+    description: t(
       'auto.components.settings.terminal.windows.search.8ba875c132',
       'Right-click pastes the clipboard into the terminal. Use Ctrl+right-click to open the context menu.'
     ),

@@ -1,12 +1,11 @@
 import type { SettingsSearchEntry } from '../search/settings-search'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
-import { translate } from '@/i18n/i18n'
 import { translateSearchKeyword } from '../search/settings-search-keywords'
 
-export const getAppIconEntries = createLocalizedCatalog((): SettingsSearchEntry[] => [
+export const getAppIconEntries = createLocalizedCatalog((t): SettingsSearchEntry[] => [
   {
-    title: translate('auto.components.settings.appearance.search.19aa904233', 'App icon'),
-    description: translate(
+    title: t('auto.components.settings.appearance.search.19aa904233', 'App icon'),
+    description: t(
       'auto.components.settings.appearance.search.e80c2af428',
       'Choose the app icon shown in the Dock and window switcher.'
     ),

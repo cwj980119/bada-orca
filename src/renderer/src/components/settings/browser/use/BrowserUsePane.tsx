@@ -82,9 +82,9 @@ export function BrowserUseSetup({
     browserSessionImportState?.profileId === 'default' &&
     browserSessionImportState.status === 'importing'
 
-  const showSkillStep = matchesSettingsSearch(searchQuery, [getBrowserUsePaneSearchEntries()[0]])
+  const showSkillStep = matchesSettingsSearch(searchQuery, [getBrowserUsePaneSearchEntries(t)[0]])
   const showCookieImportStep = matchesSettingsSearch(searchQuery, [
-    getBrowserUsePaneSearchEntries()[1]
+    getBrowserUsePaneSearchEntries(t)[1]
   ])
   const steps = [skillDetected, cookiesImported]
   const completedCount = steps.filter(Boolean).length
@@ -164,7 +164,7 @@ export function BrowserUseSetup({
             'auto.components.settings.BrowserUsePane.68ea76eb71',
             "Install the Browser Use skill so agents can operate Orca's browser."
           )}
-          keywords={getBrowserUsePaneSearchEntries()[0].keywords}
+          keywords={getBrowserUsePaneSearchEntries(t)[0].keywords}
           className={cn(
             'rounded-xl border border-border/60 bg-card/50 p-4',
             skillDisabled && 'opacity-60'

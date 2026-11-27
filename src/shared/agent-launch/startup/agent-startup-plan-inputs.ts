@@ -20,6 +20,7 @@ export type AgentStartupSettings = Partial<
     | 'agentPermissionDefault'
     | 'agentPermissionOverrides'
     | 'terminalWindowsShell'
+    | 'intranet'
   >
 >
 

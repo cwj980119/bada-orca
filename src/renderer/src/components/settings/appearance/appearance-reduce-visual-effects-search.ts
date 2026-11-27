@@ -1,12 +1,11 @@
 import type { SettingsSearchEntry } from '../search/settings-search'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
-import { translate } from '@/i18n/i18n'
 import { translateSearchKeyword } from '../search/settings-search-keywords'
 
-export const getReduceVisualEffectsEntries = createLocalizedCatalog((): SettingsSearchEntry[] => [
+export const getReduceVisualEffectsEntries = createLocalizedCatalog((t): SettingsSearchEntry[] => [
   {
-    title: translate('settings.appearance.reduceVisualEffects.08c854149e', 'Reduce visual effects'),
-    description: translate(
+    title: t('settings.appearance.reduceVisualEffects.08c854149e', 'Reduce visual effects'),
+    description: t(
       'settings.appearance.reduceVisualEffects.description',
       'Turn off blur behind dialogs and menus, and window translucency after a restart. Helps remote desktops and machines without a GPU.'
     ),

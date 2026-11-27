@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useBots } from '@/lib/bot-catalog'
 import { translate } from '@/i18n/i18n'
+import type { Translate } from '@/i18n/use-translate'
 import { useAppStore } from '@/store'
 import { SettingsSection } from '../section-layout/SettingsSection'
 import type { SettingsRenderContext } from '../page/settings-render-context'
@@ -41,7 +42,10 @@ function BotSettingsSectionBody({ botId }: { botId: string }): React.JSX.Element
   ) : null
 }
 
-export function renderBotsSettingsSections(context: SettingsRenderContext): React.ReactNode {
+export function renderBotsSettingsSections(
+  context: SettingsRenderContext,
+  t: Translate = translate
+): React.ReactNode {
   const { model, navigation, view } = context
   return navigation.navSections.map((section) => {
     if (section.id === BOTS_SETTINGS_SECTION_ID) {
@@ -67,7 +71,7 @@ export function renderBotsSettingsSections(context: SettingsRenderContext): Reac
       <SettingsSection
         key={section.id}
         id={section.id}
-        title={translate('settings.bots.pageTitle', 'Bots > {{name}}', { name: section.title })}
+        title={t('settings.bots.pageTitle', 'Bots > {{name}}', { name: section.title })}
         description={section.description}
         // The view's own crumb heads the page.
         hideHeader

@@ -1,6 +1,6 @@
 import React from 'react'
 import { useAppStore } from '@/store'
-import { BotConnectorsSection } from '../settings/bots/BotConnectorsSection'
+import { IntranetBotConnectionNotice } from '../settings/intranet/IntranetBotConnectionNotice'
 import { useBotForWorkspace } from './bot-workspace'
 import { useBotHostOffline } from '@/lib/bot-host-views'
 import type { Bot } from '../../../../shared/bot-types'
@@ -18,7 +18,7 @@ function BotConnectorsPanelBody({ bot }: { bot: Bot }): React.JSX.Element {
   return (
     <div className="scrollbar-sleek @container/connectors-panel flex min-h-0 flex-1 flex-col overflow-y-auto px-2 py-3">
       <fieldset disabled={offline} className="contents">
-        <BotConnectorsSection bot={bot} />
+        <IntranetBotConnectionNotice />
       </fieldset>
     </div>
   )

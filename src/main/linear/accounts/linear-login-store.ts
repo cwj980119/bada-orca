@@ -5,7 +5,7 @@ import { writeEncryptedCredential } from '../../credentials/integration-credenti
 import {
   ConnectLoginSchema,
   type ConnectLogin
-} from '../../../../cloud/packages/connector-contract/src/connect-login-seal'
+} from '../../../shared/connectors/contract/connect-login-seal'
 import {
   ensureOrcaDir,
   ensureWorkspaceTokenDir,
@@ -16,7 +16,7 @@ import {
   upsertWorkspace,
   workspaceLoginFileCache
 } from './linear-workspace-registry'
-import type { ConnectorConnectRedeem } from '../../../../cloud/packages/connector-contract/src/connect-messages'
+import type { ConnectorConnectRedeem } from '../../../shared/connectors/contract/connect-messages'
 
 export type LinearLogin = ConnectLogin
 

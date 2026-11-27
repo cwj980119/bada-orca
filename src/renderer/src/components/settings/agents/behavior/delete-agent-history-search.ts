@@ -1,13 +1,12 @@
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
-import { translate } from '@/i18n/i18n'
 import { translateSearchKeyword } from '../../search/settings-search-keywords'
 
-export const getDeleteAgentHistorySearchEntry = createLocalizedCatalog(() => ({
-  title: translate(
+export const getDeleteAgentHistorySearchEntry = createLocalizedCatalog((t) => ({
+  title: t(
     'components.settings.agents.deleteHistoryWithWorkspace.title',
     'Delete agent history when a workspace is deleted'
   ),
-  description: translate(
+  description: t(
     'components.settings.agents.deleteHistoryWithWorkspace.description',
     "Orca, Claude Code and Codex chats from deleted workspaces are removed automatically to free disk space. They can't be recovered."
   ),

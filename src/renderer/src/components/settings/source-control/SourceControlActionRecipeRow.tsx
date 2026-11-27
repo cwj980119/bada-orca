@@ -149,7 +149,7 @@ export function SourceControlActionRecipeRow<ActionId extends AiActionId>({
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div className="min-w-0 space-y-0.5">
           <p className="text-xs font-medium text-foreground">{getActionLabel(actionId, t)}</p>
-          <p className="text-[11px] text-muted-foreground">{getActionDescriptions()[actionId]}</p>
+          <p className="text-[11px] text-muted-foreground">{getActionDescriptions(t)[actionId]}</p>
           {actionId === 'commitMessage' ? (
             // The global Commit message model is also the other text actions' fallback.
             <p className="text-[11px] text-muted-foreground">

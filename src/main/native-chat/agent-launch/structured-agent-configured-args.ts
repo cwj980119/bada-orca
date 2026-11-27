@@ -1,4 +1,5 @@
 import { projectAgentLaunchProfile } from '../../../shared/agent-launch/choices/agent-launch-profile'
+import { intranetAgentMcpArgs } from '../../../shared/intranet/intranet-agent-mcp-args'
 import { isTuiAgent } from '../../../shared/agent-launch/catalog/tui-agent-config'
 import type { GlobalSettings } from '../../../shared/settings/global-settings-types'
 import {
@@ -20,14 +21,15 @@ export function structuredAgentConfiguredArgs(
       isRemote: false,
       terminalWindowsShell: settings.terminalWindowsShell
     }) ?? 'posix'
+  const configured = isTuiAgent(agent)
+    ? projectAgentLaunchProfile(
+        agent,
+        { ...settings, agentLaunchChoices: undefined },
+        { target: 'structured', shell }
+      ).args
+    : resolveTuiAgentLaunchArgs(agent, settings)
   const parsed = tokenizeStartupCommand(
-    isTuiAgent(agent)
-      ? projectAgentLaunchProfile(
-          agent,
-          { ...settings, agentLaunchChoices: undefined },
-          { target: 'structured', shell }
-        ).args
-      : resolveTuiAgentLaunchArgs(agent, settings),
+    intranetAgentMcpArgs(agent, settings.intranet, configured, shell),
     shell
   )
   if (!parsed.ok) {

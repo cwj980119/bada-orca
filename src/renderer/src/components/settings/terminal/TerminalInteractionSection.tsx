@@ -171,7 +171,7 @@ export function TerminalInteractionSection({
         </div>
       </SearchableSetting>
 
-      <SearchableSetting {...getTerminalScrollOnUserInputSearchEntry()[0]}>
+      <SearchableSetting {...getTerminalScrollOnUserInputSearchEntry(t)[0]}>
         <SettingsSwitchRow
           label={t(
             'components.settings.TerminalInteraction.4c690cdfc3',
@@ -192,7 +192,7 @@ export function TerminalInteractionSection({
         />
       </SearchableSetting>
 
-      {matchesSettingsSearch(searchQuery, getTerminalRightClickToPasteSearchEntry()) ? (
+      {matchesSettingsSearch(searchQuery, getTerminalRightClickToPasteSearchEntry(t)) ? (
         <SearchableSetting
           title={t('auto.components.settings.TerminalPane.9c178cf8aa', 'Right-click to paste')}
           description={rightClickPasteDescription}

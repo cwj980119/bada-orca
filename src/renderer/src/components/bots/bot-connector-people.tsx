@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { UserRound, X } from 'lucide-react'
 import { ConnectorAvatar } from '@/components/ConnectorAvatar'
 import { useTranslate } from '@/i18n/use-translate'
-import { botMemberSource, type BotMember } from '../../../../shared/bot-types'
+import type { BotMember } from '../../../../shared/bot-types'
 
 // Chips past these show as "+N": four people after You when open, three avatars when closed.
 const CHIP_LIMIT = 4
@@ -42,9 +42,6 @@ export function BotOwnerAvatar(): React.JSX.Element {
 // GitHub people are saved by numeric user id, which GitHub serves a picture for; Slack's are saved
 // with the URL the cloud sent when they were added, and Linear's people have none.
 function memberAvatarUrl(member: BotMember): string | null {
-  if (botMemberSource(member) === 'github') {
-    return /^\d+$/.test(member.id) ? `https://avatars.githubusercontent.com/u/${member.id}` : null
-  }
   return member.avatarUrl ?? null
 }
 

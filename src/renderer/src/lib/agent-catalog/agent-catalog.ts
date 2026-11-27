@@ -6,6 +6,7 @@ import '../../components/agent/icons/agent-icon-glyphs'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 import '../../components/agent/icons/agent-favicon-assets'
 import { buildAgentCatalogEntries } from './agent-catalog-entries'
+import { isIntranetAgent } from '../../../../shared/intranet/intranet-features'
 
 export type AgentCatalogEntry = {
   id: TuiAgent
@@ -21,7 +22,9 @@ export type AgentCatalogEntry = {
   homepageUrl: string
 }
 
-export const getAgentCatalog = createLocalizedCatalog(buildAgentCatalogEntries)
+export const getAgentCatalog = createLocalizedCatalog(() =>
+  buildAgentCatalogEntries().filter((agent) => isIntranetAgent(agent.id))
+)
 
 // Why: tests and a few legacy call sites still import a catalog snapshot.
 export const AGENT_CATALOG: AgentCatalogEntry[] = getAgentCatalog()

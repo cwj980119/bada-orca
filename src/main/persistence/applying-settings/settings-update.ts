@@ -1,4 +1,6 @@
 import { publishSettingsUpdate } from './settings-update-effects'
+import { enforceIntranetSettings } from '../../../shared/intranet/enforce-intranet-settings'
+import { intranetSettingsUpdate } from './intranet-settings-update'
 import { legacyChatPermissionWrite } from './legacy-chat-permission-write'
 import { stampDefaultOnMigrationGuards } from './default-on-migration-guards'
 import { normalizeNativeChatAppearanceSettings } from '../../../shared/native-chat/settings/native-chat-appearance-settings'
@@ -61,6 +63,12 @@ export function updateSettings(
   options: { notifyListeners?: boolean; originWebContentsId?: number } = {}
 ): GlobalSettings {
   const sanitizedUpdates = normalizeWorkspaceDirSetting(stripRetiredGlobalSettings(updates))
+  if ('intranet' in updates) {
+    Object.assign(
+      sanitizedUpdates,
+      intranetSettingsUpdate(operations.state.settings, updates.intranet)
+    )
+  }
   const linkBehavior = updates.terminalLinkClickBehavior
   if (linkBehavior === 'actions' || linkBehavior === 'open' || linkBehavior === 'none') {
     // Loaded defaults are ambiguous; synchronize the legacy switch only on an explicit write.
@@ -279,6 +287,7 @@ export function updateSettings(
     }),
     ...(mergedTelemetry !== undefined ? { telemetry: mergedTelemetry } : {})
   }
+  enforceIntranetSettings(operations.state.settings)
   publishSettingsUpdate(operations, updates, sanitizedUpdates, previousSettings, options)
   return operations.state.settings
 }

@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Textarea } from '@/components/ui/textarea'
 import { getIntlLocale } from '@/i18n/i18n'
-import { useTranslate } from '@/i18n/use-translate'
+import { useTranslate, useIntlLocale } from '@/i18n/use-translate'
 import {
   BOT_MEMORY_INDEX_LINE_CAP,
   type BotMemoryFact,
@@ -22,9 +22,9 @@ import { useSaveOnClose } from './use-save-on-close'
 // An edit names its fact by content: the bot may move or remove lines while the owner types.
 type Editing = { kind: 'edit'; fact: BotMemoryFact } | { kind: 'add' }
 
-function shortDate(date: string): string {
+function shortDate(date: string, intlLocale: string = getIntlLocale()): string {
   const [year, month, day] = date.split('-').map(Number)
-  return new Date(year, month - 1, day).toLocaleDateString(getIntlLocale(), {
+  return new Date(year, month - 1, day).toLocaleDateString(intlLocale, {
     month: 'short',
     day: 'numeric'
   })
@@ -68,6 +68,7 @@ export function BotMemoryList({
   file: Pick<BotHomeFile, 'refresh'> & { disk: string }
   edits: BotMemoryEdits
 }): React.JSX.Element {
+  const intlLocale = useIntlLocale()
   const t = useTranslate()
   const [editing, setEditing] = useState<Editing | null>(null)
   const [draft, setDraft] = useState('')
@@ -198,7 +199,7 @@ export function BotMemoryList({
               </div>
               {fact.date ? (
                 <span className="shrink-0 text-xs text-muted-foreground group-focus-within:hidden group-hover:hidden">
-                  {shortDate(fact.date)}
+                  {shortDate(fact.date, intlLocale)}
                 </span>
               ) : null}
               <Button

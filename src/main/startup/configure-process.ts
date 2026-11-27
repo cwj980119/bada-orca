@@ -1,3 +1,4 @@
+import { configureIntranetChromium } from '../network/intranet-chromium-policy'
 import { app } from 'electron'
 import { installBestEffortSocketTypeOfService } from '../network/best-effort-socket-type-of-service'
 import { guardExternalOpensInE2E } from './testing/e2e-external-open-guard'
@@ -72,6 +73,7 @@ export function shouldDisableHttp2ForElectronNetworking(
 export function configureElectronNetworkCompatibility(
   options: NetworkCompatibilityOptions = {}
 ): void {
+  configureIntranetChromium()
   installBestEffortSocketTypeOfService()
   if (!shouldDisableHttp2ForElectronNetworking(options)) {
     return

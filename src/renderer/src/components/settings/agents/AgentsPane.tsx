@@ -76,7 +76,7 @@ export function AgentsPane({
           <DeleteAgentHistoryWithWorkspaceSetting settings={settings} hostScope={hostScope} />
         ) : null}
       </SettingsGroup>
-      <SettingsGroup title={translateLocalExecutionHostLabel()}>
+      <SettingsGroup title={translateLocalExecutionHostLabel(undefined, t)}>
         <AgentRuntimeSetting
           settings={settings}
           updateSettings={updateSettings}

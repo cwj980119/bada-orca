@@ -20,7 +20,7 @@ export function BrowserMemorySaverSetting({
   updateSettings
 }: BrowserMemorySaverSettingProps): React.JSX.Element {
   const t = useTranslate()
-  const entry = getBrowserMemorySaverSearchEntry()
+  const entry = getBrowserMemorySaverSearchEntry(t)
   // The switch keeps its original kill-switch key so existing opt-outs carry over.
   const enabled = settings.browserGuestWorktreeRetentionBudget !== false
 

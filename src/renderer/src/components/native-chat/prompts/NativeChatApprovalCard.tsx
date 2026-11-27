@@ -5,6 +5,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { approvalDetailPreview } from '../../../../../shared/agent-session/requests/prompts/agent-session-approval-detail-preview'
 import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
+import { nativeChatPromptCopy } from './native-chat-prompt-copy'
 import { NativeChatMarkdown } from '../markdown/NativeChatMarkdown'
 import { approvalBlockedPathToShow } from '../../../../../shared/agent-session/requests/prompts/agent-session-approval-blocked-path'
 import {
@@ -68,11 +69,11 @@ export function NativeChatApprovalCard({
   const url = isUrlApprovalSubject(approval.subject) ? approval.subject.url : null
   const title =
     url === null
-      ? approval.title
+      ? nativeChatPromptCopy(approval.title, t)
       : t('components.native-chat.urlRequest.title', 'Sign-in requested')
   const optionLabel = (option: ChatApproval['options'][number]): string =>
     url === null
-      ? option.label
+      ? nativeChatPromptCopy(option.label, t)
       : option.send === URL_APPROVAL_OPEN_OPTION_ID
         ? t('components.native-chat.urlRequest.open', 'Open sign-in page')
         : option.send === URL_APPROVAL_DECLINE_OPTION_ID
@@ -165,7 +166,9 @@ export function NativeChatApprovalCard({
               >
                 {countdown ? <p className="tabular-nums">{countdown}</p> : null}
                 {approval.description ? (
-                  <p className="whitespace-pre-wrap break-words">{approval.description}</p>
+                  <p className="whitespace-pre-wrap break-words">
+                    {nativeChatPromptCopy(approval.description, t)}
+                  </p>
                 ) : null}
                 {approval.decisionReason ? (
                   <p className="whitespace-pre-wrap break-words">

@@ -1,11 +1,10 @@
-import { translate } from '@/i18n/i18n'
 import { translateSearchKeyword } from '../../search/settings-search-keywords'
 import { createLocalizedCatalog } from '@/i18n/localized-catalog'
 
-export const getManageSessionsSearchEntries = createLocalizedCatalog(() => [
+export const getManageSessionsSearchEntries = createLocalizedCatalog((t) => [
   {
-    title: translate('auto.components.settings.terminal.search.bf8746544c', 'Manage sessions'),
-    description: translate(
+    title: t('auto.components.settings.terminal.search.bf8746544c', 'Manage sessions'),
+    description: t(
       'auto.components.settings.terminal.search.f72abc493c',
       'Recover from frozen terminals by killing sessions, clearing saved scrollback, or restarting the daemon.'
     ),

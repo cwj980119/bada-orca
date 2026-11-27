@@ -29,13 +29,15 @@ export function registerWorkerReleaseArchiveTests(): void {
         )
         vi.mocked(h.runtime.getExactWorkerProviderSession).mockReturnValue({
           agent: 'codex',
+          paneKey: h.workerPaneKey,
+          observedAt: Date.now(),
           processIncarnation: 'runtime_test:term_worker:1',
           providerSession: {
-            key: 'codex:snapshot-session',
+            key: 'session_id',
             id: 'snapshot-session',
             transcriptPath
           }
-        } as never)
+        })
         const { dispatchId } = await h.startSettledWorker()
         await h.call('orchestration.workerRelease', { dispatch: dispatchId })
         expect(h.db.getWorkerTerminalArchive(dispatchId)?.content).not.toContain('frozen')

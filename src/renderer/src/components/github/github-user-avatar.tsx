@@ -1,10 +1,6 @@
 import { useState } from 'react'
 import { cn } from '@/lib/class-names'
 
-function githubAvatarUrl(login: string): string {
-  return `https://github.com/${encodeURIComponent(login)}.png?size=64`
-}
-
 function initialsFor(login: string, name?: string | null): string {
   const source = (name?.trim() || login).trim()
   if (!source) {
@@ -26,18 +22,10 @@ function initialsFor(login: string, name?: string | null): string {
 
 /** Prefer API avatar URLs for GHES; blank API values/logins must not create bogus requests. */
 export function resolveGitHubUserAvatarSrc(
-  login: string,
+  _login: string,
   avatarUrl?: string | null
 ): string | null {
-  const fromApi = avatarUrl?.trim()
-  if (fromApi) {
-    return fromApi
-  }
-  const trimmedLogin = login.trim()
-  if (!trimmedLogin) {
-    return null
-  }
-  return githubAvatarUrl(trimmedLogin)
+  return avatarUrl?.trim() || null
 }
 
 export function GitHubUserAvatar({

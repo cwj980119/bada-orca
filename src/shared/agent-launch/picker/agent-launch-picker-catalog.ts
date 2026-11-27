@@ -1,4 +1,5 @@
 import { modelMenuOptions } from '../../agent-session/options/view/model-menu-options'
+import { isIntranetAgent } from '../../intranet/intranet-features'
 import { listedModelDescribing } from '../../agent-session/options/model-catalog/structured-agent-session-listed-model'
 import {
   discoveredModel,
@@ -125,10 +126,11 @@ export function agentPickerModelMenu(
   surface: AgentPickerSurface = entry.defaultSurface ?? 'terminal',
   saved?: Readonly<Record<string, string>>
 ) {
+  const seed = getAgentSessionOptionLaunchCatalog(entry.agent) ?? { models: [], modelApply: {} }
   return modelMenuOptions(entry.catalog, {
     agent: entry.agent,
     surface: entry.textGeneration ? 'textGeneration' : surface,
-    seed: getAgentSessionOptionLaunchCatalog(entry.agent) ?? { models: [], modelApply: {} },
+    seed: isIntranetAgent(entry.agent) ? { ...seed, models: [] } : seed,
     pending: entry.catalogRead === 'pending',
     coherentCatalog: entry.coherentCatalog,
     newLaunch: true,
@@ -144,6 +146,9 @@ export function agentPickerModels(
   if (!agentPickerUsesComposerModelMenu(entry, surface)) {
     if (entry.catalog.origin !== 'unknown') {
       return withLegacyModels(entry.agent, entry.catalog.models)
+    }
+    if (isIntranetAgent(entry.agent)) {
+      return []
     }
     return withLegacyModels(
       entry.agent,
