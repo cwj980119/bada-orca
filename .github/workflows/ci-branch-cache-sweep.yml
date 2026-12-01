@@ -3,8 +3,6 @@ name: Sweep idle branch caches
 # Branch-scoped caches serve only their branch, and nothing else removes them before LRU eviction
 # reaches main's shared entries. PR merge refs belong to ci-closed-pr-caches.yml; tag refs to releases.
 on:
-  schedule:
-    - cron: '23 */3 * * *'
   workflow_dispatch:
     inputs:
       dry_run:

@@ -4,8 +4,6 @@ on:
   # Let pr.yml own costly real-IBus path routing; a separate pull_request trigger would run every PR.
   workflow_call:
   workflow_dispatch:
-  schedule:
-    - cron: '30 9 * * *'
 
 permissions:
   contents: read
