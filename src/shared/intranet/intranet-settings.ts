@@ -1,6 +1,7 @@
 import * as z from 'zod'
 import { isIntranetHostEntry } from './intranet-host-entry'
 import { IntranetResourcesSchema } from './intranet-resources'
+import { IntranetSkillRegistrySettingsSchema } from './intranet-skill-registry'
 import { BADA_SSO_ISSUER, badaSsoSettings, IntranetSsoSettingsSchema } from './intranet-sso'
 
 const endpoint = z
@@ -57,6 +58,7 @@ export const IntranetCliModelsSchema = z
 export const IntranetSettingsSchema = z
   .object({
     resources: IntranetResourcesSchema.optional(),
+    skillRegistry: IntranetSkillRegistrySettingsSchema.optional(),
     sso: IntranetSsoSettingsSchema.optional(),
     cliModels: z
       .record(z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/), IntranetCliModelsSchema)
@@ -151,6 +153,7 @@ export function intranetAllowedHosts(settings: IntranetSettings): string[] {
   for (const endpoint of [
     settings.opencode.baseUrl,
     settings.claude.baseUrl,
+    settings.skillRegistry?.baseUrl ?? '',
     ...(settings.sso?.enabled
       ? [
           settings.sso.issuer,

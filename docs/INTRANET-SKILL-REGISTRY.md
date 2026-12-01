@@ -1,0 +1,124 @@
+# 사내 MCP Gateway Registry 연동
+
+기존 Orca Cloud 공유 코드를 유지하고 별도 사내 서비스에서 Registry API를 호출한다.
+설치에는 기존 스킬 패키지 생성기, 런타임 staging, 미리보기, 충돌 처리와 설치 기록을 재사용한다.
+첫 화면은 **설정 → 사내 연결 → 사내 스킬 Registry**에 있다.
+
+## 우선순위와 진행 단계
+
+| 우선순위 | 중요도 | 작업 단계                                     | 완료 기준                                                     | 현재 상태              |
+| -------- | ------ | --------------------------------------------- | ------------------------------------------------------------- | ---------------------- |
+| P0       | 필수   | 서버·토큰 환경 변수 설정 → 저장 → 연결 확인   | 비밀값 없이 설정을 저장하고 Registry 목록을 조회              | 구현                   |
+| P0       | 필수   | 사내 호스트 정책 → 인증 → 응답 검증           | 토큰은 메인 프로세스에서만 사용하고 리디렉션·과대 응답을 거절 | 구현                   |
+| P1       | 필수   | 목록·검색 → 상세 → 보조 파일 목록             | 실제 API 응답으로 스킬을 선택하고 내용을 확인                 | 구현                   |
+| P1       | 필수   | 파일 수집 → 해시 검증 → 기존 패키지 생성      | 바이너리를 보존하고 경로 탈출·무결성 불일치를 거절            | 구현                   |
+| P1       | 필수   | 기존 staging → 설치 미리보기 → 확인 → 설치    | 기존 로컬 변경을 보존하고 명시적 교체·취소를 지원             | 구현                   |
+| P2       | 높음   | Git URL 입력 → 공유 범위 선택 → Registry 등록 | 개인·그룹·로그인 사용자 전체 범위로 URL 등록                  | 구현                   |
+| P2       | 높음   | Registry·경로·콘텐츠 해시 기록                | 실제 설치 receipt와 별도로 원본을 추적                        | 구현                   |
+| P2       | 높음   | 실제 사내 주소·인증 설정 → 권한별 연결 확인   | 회사 배포 버전과 사내망에서 조회·등록·설치 확인               | 주소·인증 설정 후 수행 |
+| P3       | 후속   | 로컬 파일 Git 게시 → 커밋 URL 생성 → 등록     | 로컬 스킬의 게시 자동화                                       | 후속                   |
+| P3       | 후속   | 출처 기반 업데이트 조회 → 변경 검토 → 적용    | 설치한 스킬의 업데이트·버전 선택                              | 후속                   |
+| P3       | 후속   | 대상 호스트·작업공간 선택 → 전송 → 원격 검증  | SSH·WSL·모바일에서 동일한 흐름 제공                           | 후속                   |
+
+## 설정
+
+1. Registry에서 유효한 사용자 또는 서비스 계정 토큰을 준비한다.
+2. Orca를 시작할 PC의 환경 변수에 토큰을 넣는다. 기본 이름은 `MCP_REGISTRY_TOKEN`이다.
+3. Orca를 시작하고 사내 연결의 Registry 설정에 기본 주소와 환경 변수 **이름**을 입력한다.
+4. **Registry 연결 저장**을 누른 뒤 **연결하고 스킬 보기**를 누른다.
+
+설정에 저장되는 형태는 다음과 같다. 토큰 값은 저장하지 않는다.
+
+```json
+{
+  "skillRegistry": {
+    "baseUrl": "https://registry.company.internal",
+    "tokenEnv": "MCP_REGISTRY_TOKEN"
+  }
+}
+```
+
+`baseUrl`은 Registry 기본 주소이며 `/mcp`나 `/api/skills` 주소가 아니다.
+역방향 프록시가 `/registry` 아래에 서비스한다면 해당 경로까지 포함한다.
+설정한 Registry 호스트는 기존 사내 호스트 정책에 포함된다.
+토큰 인증에는 HTTPS를 사용한다. 로컬 개발용 localhost만 HTTP 토큰 인증을 허용한다.
+인증 없는 테스트 서버에는 `tokenEnv`를 비울 수 있다.
+토큰 환경 변수를 변경했다면 해당 환경을 상속하도록 Orca를 다시 시작한다.
+BADA 세션과 Registry 인증의 자동 교환은 이 구현에 포함하지 않는다.
+
+## 조회와 설치
+
+1. 목록 또는 검색 결과에서 스킬을 선택한다.
+2. **스킬 내용과 파일**을 펼쳐 지침과 파일 목록을 확인한다.
+3. **설치 준비**를 누른다. 앱은 원본과 보조 파일을 가져오고 Registry의 파일 해시가 있으면 대조한다.
+4. 파일 수·스크립트·대상 에이전트와 기존 파일 상태를 확인한다.
+5. **스킬 설치**를 누른다. 로컬 변경이 있으면 유지하며 명시적으로 교체할 수 있다.
+
+첫 UI의 설치 대상은 이 PC의 감지된 에이전트에 대한 사용자 범위이다.
+SSH·다른 PC·모바일 설치 선택 UI를 추가하거나 기존 원격 차단을 해제하지 않는다.
+설치 코어의 folder workspace 구분은 유지한다.
+스킬 안의 스크립트는 등록이나 설치 과정에서 실행하지 않는다.
+준비한 패키지는 10분간 유지되고 닫기·취소 시 해제한다.
+설치 직전에도 Registry 접근 권한·활성화 상태·파일 해시를 다시 확인한다.
+원격에서 이미 내려받은 파일 자체의 열람을 소급 철회하는 기능은 아니다.
+
+바이너리 자산은 `encoding: base64` 응답을 복원한다. 텍스트 변환으로 원본 바이트가 바뀌면
+크기 또는 Registry 해시 검증에서 실패한다. 파일당 4 MiB, 전체 32 MiB, 512파일 제한을 따른다.
+Registry 무결성 정보가 없는 이전 버전도 파일 스냅샷을 만들 수 있지만, 이는 Registry 등록 시점의
+원본 해시와 대조한 결과를 의미하지 않는다. 반복 가능한 배포에는 커밋에 고정한 URL을 사용한다.
+
+설치 코어의 receipt는 `skill-installs`에 남는다. 출처는
+`intranet-skill-registry/sources/<packageId>/<versionId>.json`에 Registry 주소·스킬 경로·파일 해시로 기록한다.
+출처 기록은 준비한 콘텐츠를 설명하며 설치 성공 여부는 기존 receipt가 판단한다.
+서로 다른 Registry의 같은 스킬 이름은 서로 다른 패키지 ID로 구분한다.
+
+## Git URL 등록
+
+1. 파일을 사내 Git에 게시하고 `SKILL.md` 주소를 준비한다.
+2. 사내 연결의 허용 호스트에 사내 Git 호스트를 등록한다.
+3. **스킬 URL 등록**을 펼치고 URL·이름·설명을 입력한다.
+4. 공유 범위를 고른다. 기본값은 **나만**이다.
+5. 저장소가 인증 없이 열리지 않으면 Registry의 저장소 인증 구성을 확인한다.
+   앱은 Registry 공용 GitHub 인증 사용 옵션을 제공하며 해당 옵션은 서버 관리자 권한이 필요하다.
+6. **URL 등록**을 누른다. 서버의 권한·보안 스캔·등록 정책이 최종 결과를 결정한다.
+
+일반 사용자별 Git 비밀값 전달·저장, 로컬 파일 Git 게시 자동화, 등록 삭제·공유 링크 철회는 이 UI에 포함하지 않는다.
+Registry의 `public`은 로그인한 Registry 사용자 전체이며 익명 공개 링크와 다르다.
+그룹 이름은 해당 Registry의 실제 IdP 그룹 이름이어야 한다.
+
+## 구성과 API
+
+```text
+사내 스킬 화면
+  → intranet.skills* RPC (로컬 데스크톱 호출만 허용)
+    → IntranetSkillRegistryService
+      → IntranetSkillRegistryClient → 사내 Registry
+      → createSkillPackageArchive
+      → beginSkillUpload / appendSkillUploadChunk / commitSkillUpload
+      → installSharedSkillRequest (staged-upload)
+```
+
+| 앱 RPC                    | Registry API / 기존 기능                                              |
+| ------------------------- | --------------------------------------------------------------------- |
+| `intranet.skillsList`     | `GET /api/skills?limit=20&offset=...`, `GET /api/skills/search?q=...` |
+| `intranet.skillsGet`      | `GET /api/skills/{path}`, `GET /api/skills/{path}/content`            |
+| `intranet.skillsPrepare`  | 본문·보조 파일 조회, 검증, 패키지 생성, 기존 설치 미리보기            |
+| `intranet.skillsInstall`  | Registry 재인가 후 기존 staging·설치                                  |
+| `intranet.skillsRelease`  | 준비 또는 설치 취소·임시 파일 정리                                    |
+| `intranet.skillsRegister` | `POST /api/skills`                                                    |
+
+원본 Cloud 클라이언트, 공개 공유 링크 파서, Cloud 다운로드 허용 목록은 변경하지 않는다.
+서버 REST 응답은 공개 프로젝트의 현재 계약을 기준으로 한다. 사내 배포 버전의 OpenAPI와 인증 설정으로
+호환성을 최종 확인해야 한다. 응답 본문을 오류에 포함하지 않으며 토큰을 외부 원본 URL로 전달하지 않는다.
+
+## 확인 방법
+
+- `src/main/intranet-skills/intranet-skill-registry.test.ts`: Registry 응답에서 실제 기존 installer까지의 설치,
+  바이너리 보존, 로컬 수정 보존, 해시 불일치, 경로 탈출, 준비 후 권한 철회 확인.
+- `pnpm fixtures:shot settings/intranet/registry/IntranetSkillRegistrySettings --theme both`:
+  720px 너비의 미설정·검색 결과·설치 준비 화면. 데이터는 예시이며 실제 연결 성공을 뜻하지 않는다.
+- 실제 사내망 검증: 유효 토큰 조회 → 만료 토큰 거절 → 그룹 가시성 → 파일 준비·설치 → Git URL 등록.
+  회사 서버가 정해지면 이 순서로 수행한다.
+
+API 근거: [운영 가이드](https://github.com/agentic-community/mcp-gateway-registry/blob/main/docs/agent-skills-operational-guide.md),
+[서버 라우트](https://github.com/agentic-community/mcp-gateway-registry/blob/main/registry/api/skill_routes.py).

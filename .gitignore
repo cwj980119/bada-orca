@@ -104,6 +104,7 @@ docs/**
 !docs/STYLEGUIDE.md
 !docs/development.md
 !docs/INTRANET.md
+!docs/INTRANET-SKILL-REGISTRY.md
 !docs/styleguide/
 !docs/styleguide/**
 !docs/agents-md-refs/

@@ -43,6 +43,14 @@ import {
   IntranetMcpConnectionParams,
   IntranetMcpSecretParams
 } from '../intranet/intranet-mcp-rpc'
+import {
+  RegistryInstallParams,
+  RegistryListParams,
+  RegistryOperationParams,
+  RegistryPathParams,
+  RegistryPrepareParams,
+  RegistryRegisterParams
+} from '../intranet/intranet-skill-registry'
 import { IntranetSsoParams, IntranetSsoSignInParams } from '../intranet/intranet-sso'
 import {
   SshClaudeDiagnosticHandle,
@@ -1330,6 +1338,12 @@ export const RPC_PARAMS_BY_METHOD = {
   'intranet.mcpSaveSecret': IntranetMcpSecretParams,
   'intranet.mcpSignIn': IntranetMcpAuthParams,
   'intranet.mcpSignOut': IntranetMcpAuthParams,
+  'intranet.skillsGet': RegistryPathParams,
+  'intranet.skillsInstall': RegistryInstallParams,
+  'intranet.skillsList': RegistryListParams,
+  'intranet.skillsPrepare': RegistryPrepareParams,
+  'intranet.skillsRegister': RegistryRegisterParams,
+  'intranet.skillsRelease': RegistryOperationParams,
   'intranet.sshClaudeCancel': SshClaudeDiagnosticHandle,
   'intranet.sshClaudeCurrent': null,
   'intranet.sshClaudeStart': SshClaudeDiagnosticStart,

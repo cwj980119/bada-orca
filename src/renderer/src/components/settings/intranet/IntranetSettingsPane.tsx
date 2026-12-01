@@ -10,6 +10,7 @@ import { CodexModelSettings } from './CodexModelSettings'
 import { IntranetResourceSettings } from './IntranetResourceSettings'
 import { SettingsGroup } from '../section-layout/SettingsGroup'
 import { IntranetSsoSettings } from './sso/IntranetSsoSettings'
+import { IntranetSkillRegistrySettings } from './registry/IntranetSkillRegistrySettings'
 import { ssoSettingError } from './sso/sso-setting-errors'
 import { SshClaudeDiagnostic } from './SshClaudeDiagnostic'
 import { LocalClaudeConfiguration } from './LocalClaudeConfiguration'
@@ -41,6 +42,7 @@ export function IntranetSettingsPane({
     const parsed = IntranetSettingsSchema.safeParse({
       ...draft,
       sso: readIntranetSettings(settings).sso,
+      skillRegistry: readIntranetSettings(settings).skillRegistry,
       allowedHosts: hosts
         .split(/[\n,]/)
         .map((host) => host.trim())
@@ -79,6 +81,10 @@ export function IntranetSettingsPane({
       }}
     >
       <IntranetSsoSettings />
+      <IntranetSkillRegistrySettings
+        configuration={readIntranetSettings(settings).skillRegistry}
+        save={(skillRegistry) => save({ ...readIntranetSettings(settings), skillRegistry })}
+      />
       <SettingsGroup
         title={t('intranet.resources.mcpShortcutTitle', 'MCP server settings')}
         description={t(

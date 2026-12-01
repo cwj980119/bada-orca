@@ -3153,6 +3153,22 @@
     }
   },
   "intranet": {
+    "registry": {
+      "access": {
+        "group": "Group",
+        "private": "Only me",
+        "public": "Registry users"
+      },
+      "outcome": {
+        "cancelled": "Installation cancelled.",
+        "conflict": "The existing skill was kept because it conflicts with this installation.",
+        "failed": "Installation failed.",
+        "installed": "Skill installed.",
+        "partial": "Some placements need attention. Check the existing skill before retrying.",
+        "unchanged": "This version is already installed.",
+        "updated": "Skill updated."
+      }
+    },
     "opencodeDescription": "Uses the installed OpenCode CLI. Leave these fields empty to keep its existing internal provider and credentials.",
     "opencodePair": "Enter both the OpenCode server URL and model ID, or leave both empty to use your existing CLI configuration.",
     "sshClaude": {
