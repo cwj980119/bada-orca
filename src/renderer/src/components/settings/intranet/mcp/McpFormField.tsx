@@ -44,18 +44,20 @@ export function McpSelectField({
   label,
   value,
   onChange,
-  options
+  options,
+  disabled = false
 }: {
   label: string
   value: string
   onChange: (value: string) => void
   options: { value: string; label: string }[]
+  disabled?: boolean
 }): React.JSX.Element {
   const id = useId()
   return (
     <div className="space-y-1.5">
       <Label htmlFor={id}>{label}</Label>
-      <Select value={value} onValueChange={onChange}>
+      <Select value={value} onValueChange={onChange} disabled={disabled}>
         <SelectTrigger id={id}>
           <SelectValue />
         </SelectTrigger>

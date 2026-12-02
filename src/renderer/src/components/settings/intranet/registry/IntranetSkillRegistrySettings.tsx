@@ -14,6 +14,8 @@ import { Badge } from '../../../ui/badge'
 import { useIntranetSkillRegistry } from './use-intranet-skill-registry'
 import { RegistrySkillDetails } from './RegistrySkillDetails'
 import { RegistrySkillRegistration } from './RegistrySkillRegistration'
+import { RegistryHttpAuthentication } from './RegistryHttpAuthentication'
+import { RegistryAuthentication } from './RegistryAuthentication'
 
 export function IntranetSkillRegistrySettings({
   configuration,
@@ -27,14 +29,25 @@ export function IntranetSkillRegistrySettings({
   const [query, setQuery] = useState('')
   const [searchedQuery, setSearchedQuery] = useState('')
   const [saving, setSaving] = useState(false)
+  const [authenticating, setAuthenticating] = useState(false)
   const [saveError, setSaveError] = useState('')
   const [saved, setSaved] = useState(false)
   const current = configuration ?? emptySkillRegistrySettings()
-  const changed = draft.baseUrl !== current.baseUrl || draft.tokenEnv !== current.tokenEnv
+  const changed =
+    draft.baseUrl !== current.baseUrl ||
+    draft.tokenEnv !== current.tokenEnv ||
+    draft.tokenSource !== current.tokenSource ||
+    draft.httpTokenOrigin !== current.httpTokenOrigin
   const registry = useIntranetSkillRegistry(JSON.stringify(current))
-  const disabled = changed || !current.baseUrl || saving || Boolean(registry.busy)
+  const disabled = changed || !current.baseUrl || saving || authenticating || Boolean(registry.busy)
   const update = (patch: Partial<IntranetSkillRegistrySettings>) => {
-    setDraft((value) => ({ ...value, ...patch }))
+    setDraft((value) => ({
+      ...value,
+      ...patch,
+      ...(patch.baseUrl !== undefined && patch.baseUrl !== value.baseUrl
+        ? { httpTokenOrigin: undefined }
+        : {})
+    }))
     setSaved(false)
     setSaveError('')
   }
@@ -64,7 +77,7 @@ export function IntranetSkillRegistrySettings({
   const saveOnEnter = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'Enter') {
       event.preventDefault()
-      if (!saving && !registry.busy) {
+      if (!saving && !authenticating && !registry.busy) {
         void saveConfiguration()
       }
     }
@@ -88,34 +101,26 @@ export function IntranetSkillRegistrySettings({
             value={draft.baseUrl}
             onChange={(event) => update({ baseUrl: event.target.value })}
             placeholder={t('intranet.registry.serverExample', 'https://registry.company.internal')}
-            disabled={saving || Boolean(registry.busy)}
+            disabled={saving || authenticating || Boolean(registry.busy)}
             aria-invalid={Boolean(saveError)}
           />
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="skill-registry-token-env">
-            {t('intranet.registry.tokenEnv', 'Token environment variable')}
-          </Label>
-          <Input
-            id="skill-registry-token-env"
-            onKeyDown={saveOnEnter}
-            value={draft.tokenEnv}
-            onChange={(event) => update({ tokenEnv: event.target.value })}
-            placeholder={t('intranet.registry.tokenEnvExample', 'MCP_REGISTRY_TOKEN')}
-            className="font-mono"
-            disabled={saving || Boolean(registry.busy)}
-          />
-        </div>
-        <p className="text-settings-detail text-muted-foreground">
-          {t(
-            'intranet.registry.tokenHelp',
-            'Enter the environment variable name, not the token. Set it on this PC before starting Orca. Leave it empty only if the server requires no authentication. Use the Registry base URL, not an MCP endpoint.'
-          )}
-        </p>
+        <RegistryHttpAuthentication
+          settings={draft}
+          disabled={saving || authenticating || Boolean(registry.busy)}
+          onChange={(httpTokenOrigin) => update({ httpTokenOrigin })}
+          onError={setSaveError}
+        />
+        <RegistryAuthentication
+          configuration={draft}
+          onChange={update}
+          disabled={saving || Boolean(registry.busy)}
+          onBusyChange={setAuthenticating}
+        />
         <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
-            disabled={saving || Boolean(registry.busy)}
+            disabled={saving || authenticating || Boolean(registry.busy)}
             onClick={() => void saveConfiguration()}
           >
             {saving

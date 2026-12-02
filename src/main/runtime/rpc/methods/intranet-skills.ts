@@ -7,18 +7,24 @@ import {
   RegistryPrepareParams,
   RegistryOperationParams,
   RegistryInstallParams,
-  RegistryRegisterParams
+  RegistryRegisterParams,
+  RegistryAuthParams,
+  RegistrySecretParams
 } from '../../../../shared/intranet/intranet-skill-registry'
 import { readIntranetSettings } from '../../../../shared/intranet/intranet-settings'
 import { IntranetSkillRegistryService } from '../../../intranet-skills/intranet-skill-registry-service'
+import { IntranetSkillRegistryVault } from '../../../intranet-skills/intranet-skill-registry-vault'
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { defineMethod, InvalidArgumentError, type RpcContext } from '../core'
 
 const services = new WeakMap<OrcaRuntimeService, IntranetSkillRegistryService>()
-function connection(context: RpcContext) {
+function assertDesktop(context: RpcContext) {
   if (context.caller?.kind !== 'desktop') {
     throw new InvalidArgumentError('사내 Registry는 이 PC의 앱에서 사용해 주세요.')
   }
+}
+function connection(context: RpcContext) {
+  assertDesktop(context)
   let service = services.get(context.runtime)
   if (!service) {
     service = new IntranetSkillRegistryService(
@@ -37,6 +43,33 @@ function connection(context: RpcContext) {
   return { service, settings }
 }
 export const INTRANET_SKILL_REGISTRY_METHODS = [
+  defineMethod({
+    name: 'intranet.skillsAuthStatus',
+    permission: 'workspace',
+    params: RegistryAuthParams,
+    handler: ({ configuration }, context) => {
+      assertDesktop(context)
+      return new IntranetSkillRegistryVault().status(configuration)
+    }
+  }),
+  defineMethod({
+    name: 'intranet.skillsSaveSecret',
+    permission: 'workspace',
+    params: RegistrySecretParams,
+    handler: ({ configuration, secret }, context) => {
+      assertDesktop(context)
+      return new IntranetSkillRegistryVault().save(configuration, secret)
+    }
+  }),
+  defineMethod({
+    name: 'intranet.skillsClearSecret',
+    permission: 'workspace',
+    params: RegistryAuthParams,
+    handler: ({ configuration }, context) => {
+      assertDesktop(context)
+      return new IntranetSkillRegistryVault().clear(configuration)
+    }
+  }),
   defineMethod({
     name: 'intranet.skillsList',
     permission: 'workspace',

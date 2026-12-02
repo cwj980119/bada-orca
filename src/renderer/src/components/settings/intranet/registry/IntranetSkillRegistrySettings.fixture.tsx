@@ -6,7 +6,8 @@ import type { IntranetSkillRegistrySettings as Configuration } from '../../../..
 
 const configuration: Configuration = {
   baseUrl: 'https://registry.company.internal',
-  tokenEnv: 'MCP_REGISTRY_TOKEN'
+  tokenSource: 'stored',
+  tokenEnv: ''
 }
 const skill = {
   path: '/skills/code-review',
@@ -38,38 +39,53 @@ function setup() {
       return original(request)
     }
     const result =
-      request.method === 'intranet.skillsList'
-        ? {
-            skills: [
-              skill,
-              {
-                ...skill,
-                path: '/skills/team-docs',
-                name: 'team-docs',
-                description: '사내 문서 양식과 작성 기준을 적용합니다.',
-                visibility: 'private'
+      request.method === 'intranet.skillsAuthStatus' ||
+      request.method === 'intranet.skillsSaveSecret'
+        ? { hasToken: true }
+        : request.method === 'intranet.skillsClearSecret'
+          ? { hasToken: false }
+          : request.method === 'intranet.skillsList'
+            ? {
+                skills: [
+                  skill,
+                  {
+                    ...skill,
+                    path: '/skills/team-docs',
+                    name: 'team-docs',
+                    description: '사내 문서 양식과 작성 기준을 적용합니다.',
+                    visibility: 'private'
+                  }
+                ],
+                total: 2,
+                offset: 0,
+                hasMore: false
               }
-            ],
-            total: 2,
-            offset: 0,
-            hasMore: false
-          }
-        : request.method === 'intranet.skillsGet'
-          ? {
-              skill,
-              content:
-                '---\nname: code-review\ndescription: 팀 코드 검토\n---\n\n변경 사항을 읽고 정확성과 유지 보수성을 검토합니다.\n\n검토 기준은 references/checklist.md를 참고하세요.',
-              files: ['SKILL.md', 'references/checklist.md', 'scripts/review.py'],
-              integrityAvailable: true
-            }
-          : request.method === 'intranet.skillsPrepare'
-            ? preview
-            : { released: true }
+            : request.method === 'intranet.skillsGet'
+              ? {
+                  skill,
+                  content:
+                    '---\nname: code-review\ndescription: 팀 코드 검토\n---\n\n변경 사항을 읽고 정확성과 유지 보수성을 검토합니다.\n\n검토 기준은 references/checklist.md를 참고하세요.',
+                  files: ['SKILL.md', 'references/checklist.md', 'scripts/review.py'],
+                  integrityAvailable: true
+                }
+              : request.method === 'intranet.skillsPrepare'
+                ? preview
+                : { released: true }
     return { id: 'fixture', ok: true, result, _meta: { runtimeId: 'fixture' } }
   }
 }
-function Preview({ empty = false }: { empty?: boolean }) {
-  const [value, setValue] = useState<Configuration | undefined>(empty ? undefined : configuration)
+function Preview({ empty = false, http = false }: { empty?: boolean; http?: boolean }) {
+  const [value, setValue] = useState<Configuration | undefined>(
+    empty
+      ? undefined
+      : http
+        ? {
+            ...configuration,
+            baseUrl: 'http://registry.company.internal:8080',
+            httpTokenOrigin: 'http://registry.company.internal:8080'
+          }
+        : configuration
+  )
   return (
     <div className="settings-view-shell bg-background p-8">
       <p className="mb-4 text-xs text-muted-foreground">
@@ -101,6 +117,7 @@ async function element(selector: string): Promise<HTMLElement> {
   })
 }
 export const empty = defineFixture({ width: 720, setup, render: () => <Preview empty /> })
+export const http = defineFixture({ width: 720, setup, render: () => <Preview http /> })
 export const connected = defineFixture({
   width: 720,
   setup,

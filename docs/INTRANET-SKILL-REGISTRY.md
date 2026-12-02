@@ -8,7 +8,7 @@
 
 | 우선순위 | 중요도 | 작업 단계                                     | 완료 기준                                                     | 현재 상태              |
 | -------- | ------ | --------------------------------------------- | ------------------------------------------------------------- | ---------------------- |
-| P0       | 필수   | 서버·토큰 환경 변수 설정 → 저장 → 연결 확인   | 비밀값 없이 설정을 저장하고 Registry 목록을 조회              | 구현                   |
+| P0       | 필수   | 서버·JWT 입력 → 암호화 저장 → 연결 확인       | 일반 설정에 토큰을 노출하지 않고 Registry 목록을 조회         | 구현                   |
 | P0       | 필수   | 사내 호스트 정책 → 인증 → 응답 검증           | 토큰은 메인 프로세스에서만 사용하고 리디렉션·과대 응답을 거절 | 구현                   |
 | P1       | 필수   | 목록·검색 → 상세 → 보조 파일 목록             | 실제 API 응답으로 스킬을 선택하고 내용을 확인                 | 구현                   |
 | P1       | 필수   | 파일 수집 → 해시 검증 → 기존 패키지 생성      | 바이너리를 보존하고 경로 탈출·무결성 불일치를 거절            | 구현                   |
@@ -23,17 +23,18 @@
 ## 설정
 
 1. Registry에서 유효한 사용자 또는 서비스 계정 토큰을 준비한다.
-2. Orca를 시작할 PC의 환경 변수에 토큰을 넣는다. 기본 이름은 `MCP_REGISTRY_TOKEN`이다.
-3. Orca를 시작하고 사내 연결의 Registry 설정에 기본 주소와 환경 변수 **이름**을 입력한다.
-4. **Registry 연결 저장**을 누른 뒤 **연결하고 스킬 보기**를 누른다.
+2. 사내 연결의 Registry 설정에서 기본 주소를 입력한다. HTTP 주소는 **이 Registry 서버의 HTTP 인증 허용**을 선택한다.
+3. **앱에서 JWT 직접 입력**을 선택하고 JWT 또는 **Get JWT Token → Copy JSON** 내용을 붙여넣어 **토큰 저장**을 누른다.
+4. **Registry 연결 저장**을 누른 뒤 **연결하고 스킬 보기**를 누른다. 토큰 교체와 삭제는 앱 재시작 없이 다음 요청부터 적용된다.
 
-설정에 저장되는 형태는 다음과 같다. 토큰 값은 저장하지 않는다.
+설정에 저장되는 형태는 다음과 같다. 토큰 값은 일반 설정에 저장하지 않는다.
 
 ```json
 {
   "skillRegistry": {
     "baseUrl": "https://registry.company.internal",
-    "tokenEnv": "MCP_REGISTRY_TOKEN"
+    "tokenSource": "stored",
+    "tokenEnv": ""
   }
 }
 ```
@@ -41,9 +42,15 @@
 `baseUrl`은 Registry 기본 주소이며 `/mcp`나 `/api/skills` 주소가 아니다.
 역방향 프록시가 `/registry` 아래에 서비스한다면 해당 경로까지 포함한다.
 설정한 Registry 호스트는 기존 사내 호스트 정책에 포함된다.
-토큰 인증에는 HTTPS를 사용한다. 로컬 개발용 localhost만 HTTP 토큰 인증을 허용한다.
-인증 없는 테스트 서버에는 `tokenEnv`를 비울 수 있다.
-토큰 환경 변수를 변경했다면 해당 환경을 상속하도록 Orca를 다시 시작한다.
+기본적으로 토큰 인증에는 HTTPS를 사용한다. 로컬 개발용 localhost는 HTTP도 지원한다.
+HTTP 전용 사내 Registry라면 **이 Registry 서버의 HTTP 인증 허용**을 선택한 뒤 저장한다.
+허용한 origin(프로토콜·호스트·포트)은 `httpTokenOrigin`에 기록하며, 서버 주소를 바꾸면 선택이 해제된다.
+이 예외는 해당 Registry 클라이언트에만 적용하며 다른 MCP 인증 제한은 바꾸지 않는다.
+토큰과 스킬 내용이 암호화되지 않으므로 HTTP가 필요한 사내 환경에서만 사용한다.
+토큰은 기존 `SealedJsonFile`로 암호화하여 이 PC의 `~/.orca/intranet-skill-registry/`에 Registry 기본 주소별로 따로 저장한다.
+저장한 토큰 값은 화면이나 상태 RPC로 다시 반환하지 않는다. **저장된 토큰 삭제**로 제거할 수 있다.
+기존 설정의 환경변수 방식은 유지한다. **환경변수 사용**을 선택한 경우에만 환경변수를 준비하고 Orca를 다시 시작한다.
+인증 없는 테스트 서버에는 **인증 없음**을 선택한다.
 BADA 세션과 Registry 인증의 자동 교환은 이 구현에 포함하지 않는다.
 
 ## 조회와 설치
@@ -98,14 +105,15 @@ Registry의 `public`은 로그인한 Registry 사용자 전체이며 익명 공�
       → installSharedSkillRequest (staged-upload)
 ```
 
-| 앱 RPC                    | Registry API / 기존 기능                                              |
-| ------------------------- | --------------------------------------------------------------------- |
-| `intranet.skillsList`     | `GET /api/skills?limit=20&offset=...`, `GET /api/skills/search?q=...` |
-| `intranet.skillsGet`      | `GET /api/skills/{path}`, `GET /api/skills/{path}/content`            |
-| `intranet.skillsPrepare`  | 본문·보조 파일 조회, 검증, 패키지 생성, 기존 설치 미리보기            |
-| `intranet.skillsInstall`  | Registry 재인가 후 기존 staging·설치                                  |
-| `intranet.skillsRelease`  | 준비 또는 설치 취소·임시 파일 정리                                    |
-| `intranet.skillsRegister` | `POST /api/skills`                                                    |
+| 앱 RPC                                                             | Registry API / 기존 기능                                              |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| `intranet.skillsAuthStatus / skillsSaveSecret / skillsClearSecret` | 이 PC의 Registry 토큰 상태 조회·암호화 저장·삭제                      |
+| `intranet.skillsList`                                              | `GET /api/skills?limit=20&offset=...`, `GET /api/skills/search?q=...` |
+| `intranet.skillsGet`                                               | `GET /api/skills/{path}`, `GET /api/skills/{path}/content`            |
+| `intranet.skillsPrepare`                                           | 본문·보조 파일 조회, 검증, 패키지 생성, 기존 설치 미리보기            |
+| `intranet.skillsInstall`                                           | Registry 재인가 후 기존 staging·설치                                  |
+| `intranet.skillsRelease`                                           | 준비 또는 설치 취소·임시 파일 정리                                    |
+| `intranet.skillsRegister`                                          | `POST /api/skills`                                                    |
 
 원본 Cloud 클라이언트, 공개 공유 링크 파서, Cloud 다운로드 허용 목록은 변경하지 않는다.
 서버 REST 응답은 공개 프로젝트의 현재 계약을 기준으로 한다. 사내 배포 버전의 OpenAPI와 인증 설정으로

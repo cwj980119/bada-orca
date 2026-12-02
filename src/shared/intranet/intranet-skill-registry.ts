@@ -24,9 +24,30 @@ const serverUrl = z
     }
   }, '인증값·쿼리·프래그먼트가 없는 HTTP(S) 주소를 입력해 주세요.')
 
+export function allowsRegistryHttpToken(
+  settings: { baseUrl: string; httpTokenOrigin?: string },
+  target = settings.baseUrl
+): boolean {
+  try {
+    const configured = new URL(settings.baseUrl)
+    const requested = new URL(target)
+    return (
+      configured.protocol === 'http:' &&
+      settings.httpTokenOrigin === configured.origin &&
+      requested.origin === configured.origin &&
+      !requested.username &&
+      !requested.password
+    )
+  } catch {
+    return false
+  }
+}
+
 export const IntranetSkillRegistrySettingsSchema = z
   .object({
     baseUrl: serverUrl,
+    httpTokenOrigin: z.string().max(2048).optional(),
+    tokenSource: z.enum(['stored', 'env', 'none']).optional(),
     tokenEnv: z
       .string()
       .trim()
@@ -34,24 +55,67 @@ export const IntranetSkillRegistrySettingsSchema = z
       .regex(/^$|^[A-Za-z_][A-Za-z0-9_]*$/)
   })
   .strict()
-  .superRefine(({ baseUrl, tokenEnv }, context) => {
-    if (!baseUrl || !tokenEnv) {
+  .superRefine((settings, context) => {
+    const { baseUrl, tokenEnv, httpTokenOrigin } = settings
+    if (settings.tokenSource === 'env' && !tokenEnv) {
+      context.addIssue({
+        code: 'custom',
+        path: ['tokenEnv'],
+        message: '토큰 환경변수 이름을 입력해 주세요.'
+      })
+    }
+    if (!baseUrl) {
       return
     }
-    const url = new URL(baseUrl)
-    if (url.protocol !== 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) {
+    let url: URL
+    try {
+      url = new URL(baseUrl)
+    } catch {
+      return
+    }
+    if (httpTokenOrigin && !allowsRegistryHttpToken(settings)) {
+      context.addIssue({
+        code: 'custom',
+        path: ['httpTokenOrigin'],
+        message: 'Registry 주소가 바뀌었습니다. 이 서버의 HTTP 인증 허용 여부를 다시 선택해 주세요.'
+      })
+    }
+    if (
+      (settings.tokenSource === 'stored' ||
+        ((settings.tokenSource === 'env' || !settings.tokenSource) && tokenEnv)) &&
+      url.protocol !== 'https:' &&
+      !['localhost', '127.0.0.1', '[::1]'].includes(url.hostname) &&
+      !allowsRegistryHttpToken(settings)
+    ) {
       context.addIssue({
         code: 'custom',
         path: ['baseUrl'],
-        message: '토큰 인증에는 HTTPS 주소를 사용해 주세요. localhost는 HTTP도 지원합니다.'
+        message: 'HTTPS 주소를 사용하거나 이 Registry 서버의 HTTP 인증을 명시적으로 허용해 주세요.'
       })
     }
   })
 export type IntranetSkillRegistrySettings = z.infer<typeof IntranetSkillRegistrySettingsSchema>
+export function registryTokenSource(settings: IntranetSkillRegistrySettings) {
+  return settings.tokenSource ?? (settings.tokenEnv ? 'env' : 'none')
+}
 export const emptySkillRegistrySettings = (): IntranetSkillRegistrySettings => ({
   baseUrl: '',
-  tokenEnv: 'MCP_REGISTRY_TOKEN'
+  tokenSource: 'stored',
+  tokenEnv: ''
 })
+
+export type RegistryAuthStatus = { hasToken: boolean }
+export const RegistryAuthParams = z
+  .object({
+    configuration: IntranetSkillRegistrySettingsSchema.refine(
+      (value) => Boolean(value.baseUrl),
+      'Registry 서버 주소를 입력해 주세요.'
+    )
+  })
+  .strict()
+export const RegistrySecretParams = RegistryAuthParams.extend({
+  secret: z.string().trim().min(1).max(65_536)
+}).strict()
 
 export const RegistrySkillSchema = z.object({
   path: z.string().min(1).max(1024),

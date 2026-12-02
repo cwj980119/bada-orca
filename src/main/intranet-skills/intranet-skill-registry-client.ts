@@ -1,6 +1,8 @@
 import { z } from 'zod'
 import {
   IntranetSkillRegistrySettingsSchema,
+  allowsRegistryHttpToken,
+  registryTokenSource,
   RegistrySkillSchema,
   type IntranetSkillRegistrySettings,
   type RegistryRegisterInput,
@@ -12,6 +14,7 @@ import { getMainHttpClient } from '../network/http-client'
 import { assertIntranetRequest } from '../network/intranet-network'
 import { assertMcpCredentialEndpoint } from '../intranet-mcp/intranet-mcp-fetch'
 import { cancelUnreadResponseBody } from '../lib/unread-response-body'
+import { IntranetSkillRegistryVault } from './intranet-skill-registry-vault'
 
 const resource = z.object({
   path: z.string().max(1024),
@@ -99,7 +102,8 @@ export class IntranetSkillRegistryClient {
   constructor(
     configuration: IntranetSkillRegistrySettings,
     private readonly fetcher = getMainHttpClient().fetch,
-    private readonly env: NodeJS.ProcessEnv = process.env
+    private readonly env: NodeJS.ProcessEnv = process.env,
+    private readonly vault = new IntranetSkillRegistryVault()
   ) {
     this.configuration = IntranetSkillRegistrySettingsSchema.parse(configuration)
     if (!this.configuration.baseUrl) {
@@ -108,17 +112,34 @@ export class IntranetSkillRegistryClient {
   }
   async request(path: string, signal?: AbortSignal, body?: unknown): Promise<unknown> {
     const base = `${this.configuration.baseUrl.replace(/\/+$/, '')}/`
-    const url = new URL(path.replace(/^\//, ''), base).href
+    const baseUrl = new URL(base)
+    const requestUrl = new URL(path.replace(/^\//, ''), baseUrl)
+    if (
+      requestUrl.origin !== baseUrl.origin ||
+      !requestUrl.pathname.startsWith(baseUrl.pathname) ||
+      requestUrl.username ||
+      requestUrl.password
+    ) {
+      throw new Error('Registry 요청은 설정한 서버 주소와 경로에서만 허용합니다.')
+    }
+    const url = requestUrl.href
     assertIntranetRequest(url)
-    const token = this.configuration.tokenEnv
-      ? this.env[this.configuration.tokenEnv]?.trim()
-      : undefined
-    if (this.configuration.tokenEnv && !token) {
+    const source = registryTokenSource(this.configuration)
+    const token =
+      source === 'stored'
+        ? this.vault.read(this.configuration)
+        : source === 'env' && this.configuration.tokenEnv
+          ? this.env[this.configuration.tokenEnv]?.trim()
+          : undefined
+    if (source === 'stored' && !token) {
+      throw new Error('Registry 토큰을 입력하고 저장해 주세요.')
+    }
+    if (source === 'env' && this.configuration.tokenEnv && !token) {
       throw new Error(
         '설정한 Registry 토큰 환경 변수를 찾을 수 없습니다. 환경 변수를 설정한 뒤 Orca를 다시 시작해 주세요.'
       )
     }
-    if (token) {
+    if (token && !allowsRegistryHttpToken(this.configuration, url)) {
       assertMcpCredentialEndpoint(url)
     }
     let response: Response
@@ -146,7 +167,7 @@ export class IntranetSkillRegistryClient {
       if (!response.ok) {
         const message =
           response.status === 401
-            ? 'Registry 인증이 만료되었거나 토큰이 올바르지 않습니다.'
+            ? 'Registry 인증이 만료되었거나 토큰이 올바르지 않습니다. 새 토큰을 저장한 뒤 다시 연결해 주세요.'
             : response.status === 403
               ? '이 Registry 작업에 대한 권한이 없습니다.'
               : response.status === 409
