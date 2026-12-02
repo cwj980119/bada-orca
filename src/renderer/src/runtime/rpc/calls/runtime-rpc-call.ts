@@ -67,9 +67,10 @@ export async function callRuntimeRpcResponse<TResult>(
   const selectedParams = options.paramsForStatus
     ? options.paramsForStatus(compatibilityStatus)
     : params
-  const nextParams = options.suppressFeatureInteraction
-    ? withBrowserPaneUiRuntimeRpcSource(selectedParams)
-    : selectedParams
+  const nextParams =
+    options.suppressFeatureInteraction && method.startsWith('browser.')
+      ? withBrowserPaneUiRuntimeRpcSource(selectedParams)
+      : selectedParams
   options.beforeSend?.()
   const response =
     target.kind === 'local'
