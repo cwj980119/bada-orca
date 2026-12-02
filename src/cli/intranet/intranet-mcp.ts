@@ -54,6 +54,12 @@ export async function startIntranetMcp(args: string[]): Promise<void> {
         ...(rejectedToken ? { rejectedToken } : {})
       })
     ).result
+  await bridgeIntranetMcp(connection)
+}
+
+export async function bridgeIntranetMcp(
+  connection: (rejectedToken?: string) => Promise<IntranetMcpConnection>
+): Promise<void> {
   const config = await connection()
   const savedConnection = async (rejectedToken?: string) => {
     const next = await connection(rejectedToken)

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
 import { createNonSecureContextUuid } from '../../../../../../shared/identifiers/non-secure-context-uuid'
 import type {
@@ -13,6 +13,7 @@ import type {
 
 const target = { kind: 'local' } as const
 const destination = { scope: 'global' } as const
+const rpc = <T>(method: string, params: unknown) => callRuntimeRpc<T>(target, method, params)
 export function useIntranetSkillRegistry(configuration: string) {
   const [list, setList] = useState<RegistrySkillList | null>(null)
   const [details, setDetails] = useState<RegistrySkillDetails | null>(null)
@@ -31,8 +32,6 @@ export function useIntranetSkillRegistry(configuration: string) {
     pending: false,
     alive: false
   })
-  const rpc = <T>(method: string, params: unknown) =>
-    callRuntimeRpc<T>(target, method, params, { suppressFeatureInteraction: true })
   const release = async () => {
     const state = ownership.current
     const id = state.preparationId
@@ -65,7 +64,11 @@ export function useIntranetSkillRegistry(configuration: string) {
       }
     }
   }, [configuration])
-  async function run<T>(phase: string, operation: () => Promise<T>, accept: (value: T) => void) {
+  const run = useCallback(async function run<T>(
+    phase: string,
+    operation: () => Promise<T>,
+    accept: (value: T) => void
+  ) {
     const state = ownership.current
     if (state.pending) {
       return
@@ -90,7 +93,12 @@ export function useIntranetSkillRegistry(configuration: string) {
         setBusy('')
       }
     }
-  }
+  }, [])
+  const browse = useCallback(
+    (query = '', offset = 0) =>
+      run('list', () => rpc<RegistrySkillList>('intranet.skillsList', { query, offset }), setList),
+    [run]
+  )
   return {
     list,
     details,
@@ -98,8 +106,7 @@ export function useIntranetSkillRegistry(configuration: string) {
     busy,
     error,
     result,
-    browse: (query = '', offset = 0) =>
-      run('list', () => rpc<RegistrySkillList>('intranet.skillsList', { query, offset }), setList),
+    browse,
     inspect: (path: string) =>
       run(
         'details',

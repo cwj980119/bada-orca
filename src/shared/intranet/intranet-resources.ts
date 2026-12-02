@@ -12,7 +12,10 @@ export const IntranetMcpServerSchema = z
     id: z
       .string()
       .regex(/^[a-zA-Z0-9_-]{1,64}$/)
-      .refine((id) => id !== 'orca-resources' && id !== 'orca-bada'),
+      .refine(
+        (id) =>
+          !['orca-resources', 'orca-bada', 'orca-registry', 'orca-registry-search'].includes(id)
+      ),
     name: z.string().trim().max(128),
     purpose: z.enum(['tools', 'knowledge']),
     enabled: z.boolean(),
@@ -21,6 +24,7 @@ export const IntranetMcpServerSchema = z
     command: z.string().trim().max(2048),
     args: z.array(z.string().max(2048)).max(64),
     tokenEnv: envName,
+    registryAuth: z.boolean().optional(),
     auth: IntranetMcpAuthSchema.optional()
   })
   .strict()

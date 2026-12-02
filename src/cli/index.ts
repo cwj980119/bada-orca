@@ -74,6 +74,16 @@ export async function main(
     await (await import('./intranet/bada-auth-mcp.js')).startBadaAuthMcp()
     return
   }
+  if (argv[0] === 'registry-mcp') {
+    configureExecutable?.(['registry-mcp'])
+    await (await import('./intranet/registry-mcp.js')).startRegistryMcp()
+    return
+  }
+  if (argv[0] === 'registry-tools-mcp') {
+    configureExecutable?.(['registry-tools-mcp'])
+    await (await import('./intranet/registry-tools-mcp.js')).startRegistryToolsMcp(argv.slice(1))
+    return
+  }
   if (argv[0] === 'intranet-mcp') {
     configureExecutable?.(['intranet-mcp'])
     await (await import('./intranet/intranet-mcp.js')).startIntranetMcp(argv.slice(1))

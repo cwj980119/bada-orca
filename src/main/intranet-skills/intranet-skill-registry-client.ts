@@ -110,19 +110,15 @@ export class IntranetSkillRegistryClient {
       throw new Error('Registry 서버 주소를 저장해 주세요.')
     }
   }
-  async request(path: string, signal?: AbortSignal, body?: unknown): Promise<unknown> {
-    const base = `${this.configuration.baseUrl.replace(/\/+$/, '')}/`
-    const baseUrl = new URL(base)
-    const requestUrl = new URL(path.replace(/^\//, ''), baseUrl)
+  authorizationHeaders(url: string): Record<string, string> {
+    const target = new URL(url)
     if (
-      requestUrl.origin !== baseUrl.origin ||
-      !requestUrl.pathname.startsWith(baseUrl.pathname) ||
-      requestUrl.username ||
-      requestUrl.password
+      target.origin !== new URL(this.configuration.baseUrl).origin ||
+      target.username ||
+      target.password
     ) {
-      throw new Error('Registry 요청은 설정한 서버 주소와 경로에서만 허용합니다.')
+      throw new Error('Registry와 다른 서버에 인증값을 전달할 수 없습니다.')
     }
-    const url = requestUrl.href
     assertIntranetRequest(url)
     const source = registryTokenSource(this.configuration)
     const token =
@@ -142,6 +138,22 @@ export class IntranetSkillRegistryClient {
     if (token && !allowsRegistryHttpToken(this.configuration, url)) {
       assertMcpCredentialEndpoint(url)
     }
+    return token ? { Authorization: `Bearer ${token}` } : {}
+  }
+  async request(path: string, signal?: AbortSignal, body?: unknown): Promise<unknown> {
+    const base = `${this.configuration.baseUrl.replace(/\/+$/, '')}/`
+    const baseUrl = new URL(base)
+    const requestUrl = new URL(path.replace(/^\//, ''), baseUrl)
+    if (
+      requestUrl.origin !== baseUrl.origin ||
+      !requestUrl.pathname.startsWith(baseUrl.pathname) ||
+      requestUrl.username ||
+      requestUrl.password
+    ) {
+      throw new Error('Registry 요청은 설정한 서버 주소와 경로에서만 허용합니다.')
+    }
+    const url = requestUrl.href
+    const authorization = this.authorizationHeaders(url)
     let response: Response
     try {
       response = await this.fetcher(url, {
@@ -151,10 +163,19 @@ export class IntranetSkillRegistryClient {
         cache: 'no-store',
         headers: {
           Accept: 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-          ...(body === undefined ? {} : { 'Content-Type': 'application/json' })
+          ...authorization,
+          ...(body === undefined
+            ? {}
+            : {
+                'Content-Type':
+                  body instanceof URLSearchParams
+                    ? 'application/x-www-form-urlencoded'
+                    : 'application/json'
+              })
         },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        ...(body === undefined
+          ? {}
+          : { body: body instanceof URLSearchParams ? body.toString() : JSON.stringify(body) }),
         signal: AbortSignal.any([AbortSignal.timeout(30_000), ...(signal ? [signal] : [])])
       })
     } catch {
@@ -171,7 +192,7 @@ export class IntranetSkillRegistryClient {
             : response.status === 403
               ? '이 Registry 작업에 대한 권한이 없습니다.'
               : response.status === 409
-                ? '스킬 원본 변경이 감지되었습니다. Registry에서 원본과 등록 상태를 확인해 주세요.'
+                ? 'Registry 등록 정보가 충돌합니다. 같은 경로의 등록이나 원본 변경 여부를 확인해 주세요.'
                 : `Registry 요청이 실패했습니다 (HTTP ${response.status}).`
         throw new Error(message)
       }

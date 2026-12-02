@@ -4,6 +4,7 @@ import { INTRANET_MODEL_METHODS } from './intranet-models'
 import { INTRANET_SSO_METHODS } from './intranet-sso'
 import { INTRANET_MCP_METHODS } from './intranet-mcp'
 import { INTRANET_SKILL_REGISTRY_METHODS } from './intranet-skills'
+import { INTRANET_REGISTRY_METHODS } from './intranet-registry'
 import { SSH_CLAUDE_DIAGNOSTIC_METHODS } from './ssh-claude-diagnostic'
 import { STATUS_METHODS } from './host-management/status'
 import { DESKTOP_WINDOW_METHODS } from './host-management/desktop-window'
@@ -135,6 +136,7 @@ const SERVICE_RPC_METHODS = [
   ...INTRANET_SSO_METHODS,
   ...INTRANET_MCP_METHODS,
   ...INTRANET_SKILL_REGISTRY_METHODS,
+  ...INTRANET_REGISTRY_METHODS,
   ...SSH_CLAUDE_DIAGNOSTIC_METHODS,
   ...NOTIFICATION_METHODS,
   ...STATS_METHODS,

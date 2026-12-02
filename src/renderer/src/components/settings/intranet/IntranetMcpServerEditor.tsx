@@ -5,6 +5,7 @@ import { Label } from '../../ui/label'
 import { Textarea } from '../../ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select'
 import { Switch } from '../../ui/switch'
+import { Checkbox } from '../../ui/checkbox'
 import { useTranslate } from '@/i18n/use-translate'
 import type { IntranetMcpServer } from '../../../../../shared/intranet/intranet-resources'
 import { IntranetMcpAuthentication } from './mcp/IntranetMcpAuthentication'
@@ -109,10 +110,36 @@ export function IntranetMcpServerEditor({
               className="font-mono"
             />
           </div>
-          <IntranetMcpAuthentication
-            server={value}
-            onChange={(auth) => onChange({ ...value, auth, tokenEnv: '' })}
-          />
+          <div className="flex items-center gap-2">
+            <Checkbox
+              id={`${value.id}-registry-auth`}
+              checked={Boolean(value.registryAuth)}
+              onCheckedChange={(checked) =>
+                onChange({
+                  ...value,
+                  registryAuth: checked === true,
+                  auth: { type: 'none' },
+                  tokenEnv: ''
+                })
+              }
+            />
+            <Label htmlFor={`${value.id}-registry-auth`}>
+              {t('intranet.registry.useRegistryAuth', 'Use this Registry’s gateway authentication')}
+            </Label>
+          </div>
+          {value.registryAuth ? (
+            <p className="text-settings-detail text-muted-foreground">
+              {t(
+                'intranet.registry.gatewayAuthHelp',
+                'Uses the token saved in Registry settings. The MCP URL must have the same scheme, host and port as the Registry gateway.'
+              )}
+            </p>
+          ) : (
+            <IntranetMcpAuthentication
+              server={value}
+              onChange={(auth) => onChange({ ...value, auth, tokenEnv: '' })}
+            />
+          )}
         </>
       ) : (
         <>

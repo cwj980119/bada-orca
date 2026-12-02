@@ -44,6 +44,13 @@ import {
   IntranetMcpSecretParams
 } from '../intranet/intranet-mcp-rpc'
 import {
+  RegistryCatalogConnectParams,
+  RegistryCatalogGetParams,
+  RegistryCatalogListParams,
+  RegistryCatalogRegisterParams,
+  RegistryToolsConnectionParams
+} from '../intranet/intranet-registry-catalog'
+import {
   RegistryAuthParams,
   RegistryInstallParams,
   RegistryListParams,
@@ -1340,6 +1347,11 @@ export const RPC_PARAMS_BY_METHOD = {
   'intranet.mcpSaveSecret': IntranetMcpSecretParams,
   'intranet.mcpSignIn': IntranetMcpAuthParams,
   'intranet.mcpSignOut': IntranetMcpAuthParams,
+  'intranet.registryConnectMcp': RegistryCatalogConnectParams,
+  'intranet.registryGet': RegistryCatalogGetParams,
+  'intranet.registryList': RegistryCatalogListParams,
+  'intranet.registryRegister': RegistryCatalogRegisterParams,
+  'intranet.registryToolsConnection': RegistryToolsConnectionParams,
   'intranet.skillsAuthStatus': RegistryAuthParams,
   'intranet.skillsClearSecret': RegistryAuthParams,
   'intranet.skillsGet': RegistryPathParams,

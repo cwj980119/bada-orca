@@ -14,10 +14,29 @@ export function intranetMcpServers(
     format === 'claude'
       ? { type: 'stdio', command: bridgeCommand, args: ['bada-auth-mcp'] }
       : { type: 'local', command: [bridgeCommand, 'bada-auth-mcp'] }
+  if (settings.skillRegistry?.baseUrl) {
+    definitions['orca-registry'] =
+      format === 'claude'
+        ? { type: 'stdio', command: bridgeCommand, args: ['registry-mcp'] }
+        : { type: 'local', command: [bridgeCommand, 'registry-mcp'] }
+    if (settings.skillRegistry.aiToolsUrl) {
+      definitions['orca-registry-search'] =
+        format === 'claude'
+          ? { type: 'stdio', command: bridgeCommand, args: ['registry-tools-mcp'] }
+          : { type: 'local', command: [bridgeCommand, 'registry-tools-mcp'] }
+    }
+  }
   if (!resources) {
     return definitions
   }
   for (const server of resources.mcpServers.filter((entry) => entry.enabled)) {
+    if (server.registryAuth && server.transport !== 'stdio') {
+      definitions[server.id] =
+        format === 'claude'
+          ? { type: 'stdio', command: bridgeCommand, args: ['registry-tools-mcp', server.id] }
+          : { type: 'local', command: [bridgeCommand, 'registry-tools-mcp', server.id] }
+      continue
+    }
     if (
       server.transport !== 'stdio' &&
       (server.transport === 'sse' || (server.auth && effectiveMcpAuth(server).type !== 'none'))

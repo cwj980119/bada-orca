@@ -2,7 +2,37 @@ import { useState } from 'react'
 import { defineFixture } from '../../../../component-fixtures/component-fixture'
 import { setRendererUiLanguage } from '@/i18n/i18n'
 import { IntranetSkillRegistrySettings } from './IntranetSkillRegistrySettings'
+import { RegistryServiceRegistration } from './RegistryServiceRegistration'
 import type { IntranetSkillRegistrySettings as Configuration } from '../../../../../../shared/intranet/intranet-skill-registry'
+import {
+  RegistryCatalogListParams,
+  RegistryCatalogGetParams,
+  RegistryCatalogRegisterParams,
+  RegistryCatalogConnectParams
+} from '../../../../../../shared/intranet/intranet-registry-catalog'
+
+const service = {
+  kind: 'mcp',
+  path: '/company-search',
+  name: 'Company Search',
+  description: '사내 문서와 업무 자료를 검색하는 MCP 서버입니다.',
+  url: 'https://search.company.internal/mcp',
+  enabled: true,
+  visibility: 'group',
+  transport: 'http',
+  authentication: 'none',
+  version: '1.0.0',
+  capabilities: ['search', 'read_document']
+}
+const agent = {
+  ...service,
+  kind: 'agent',
+  path: '/reviewer',
+  name: 'Code Reviewer',
+  description: '코드 변경 사항을 검토하는 원격 A2A 에이전트입니다.',
+  url: 'https://agents.company.internal/reviewer',
+  capabilities: ['코드 검토', '변경 영향 분석']
+}
 
 const configuration: Configuration = {
   baseUrl: 'https://registry.company.internal',
@@ -35,6 +65,44 @@ function setup() {
   void setRendererUiLanguage('ko')
   const original = window.api.runtime.call
   window.api.runtime.call = async (request) => {
+    if (request.method.startsWith('intranet.registry')) {
+      let result: unknown
+      if (request.method === 'intranet.registryList') {
+        const params = RegistryCatalogListParams.parse(request.params)
+        result = {
+          entries: [params.kind === 'mcp' ? service : agent],
+          total: 1,
+          offset: 0,
+          hasMore: false
+        }
+      } else if (request.method === 'intranet.registryGet') {
+        const params = RegistryCatalogGetParams.parse(request.params)
+        result = params.kind === 'mcp' ? service : agent
+      } else if (request.method === 'intranet.registryRegister') {
+        const params = RegistryCatalogRegisterParams.parse(request.params)
+        result = { kind: params.kind, name: params.name, path: '/new-entry' }
+      } else {
+        RegistryCatalogConnectParams.parse(request.params)
+        result = {
+          id: 'registry-example',
+          alreadyExists: false,
+          needsAuthentication: false,
+          server: {
+            id: 'registry-example',
+            name: service.name,
+            purpose: 'tools',
+            enabled: true,
+            transport: 'http',
+            url: service.url,
+            command: '',
+            args: [],
+            tokenEnv: '',
+            auth: { type: 'none' }
+          }
+        }
+      }
+      return { id: 'fixture', ok: true, result, _meta: { runtimeId: 'fixture' } }
+    }
     if (!request.method.startsWith('intranet.skills')) {
       return original(request)
     }
@@ -149,5 +217,64 @@ export const registration = defineFixture({
       .querySelector<HTMLInputElement>('#registry-skill-url')
       ?.closest('details')
       ?.setAttribute('open', '')
+  }
+})
+
+export const mcpCatalog = defineFixture({
+  width: 720,
+  setup,
+  render: () => <Preview />,
+  interact: async () => {
+    document
+      .querySelector<HTMLButtonElement>('[data-registry-tab="mcp"]')
+      ?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
+    await element('#registry-mcp-name')
+    document.querySelector<HTMLButtonElement>('[data-registry-browse]')?.click()
+    await element('[data-registry-service]')
+  }
+})
+export const agentCatalog = defineFixture({
+  width: 720,
+  setup,
+  render: () => <Preview />,
+  interact: async () => {
+    document
+      .querySelector<HTMLButtonElement>('[data-registry-tab="agent"]')
+      ?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
+    await element('#registry-agent-name')
+    document.querySelector<HTMLButtonElement>('[data-registry-browse]')?.click()
+    await element('[data-registry-service]')
+  }
+})
+export const mcpRegistration = defineFixture({
+  width: 720,
+  setup,
+  render: () => (
+    <div className="settings-view-shell bg-background p-8">
+      <RegistryServiceRegistration kind="mcp" disabled={false} onSubmit={() => undefined} />
+    </div>
+  ),
+  interact: async () => {
+    const input = await element('#registry-mcp-name')
+    input.closest('details')?.setAttribute('open', '')
+    document
+      .querySelector<HTMLInputElement>('#registry-mcp-path')
+      ?.closest('details')
+      ?.setAttribute('open', '')
+  }
+})
+export const mcpConnection = defineFixture({
+  width: 720,
+  setup,
+  render: () => <Preview />,
+  interact: async () => {
+    document
+      .querySelector<HTMLButtonElement>('[data-registry-tab="mcp"]')
+      ?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, button: 0 }))
+    await element('#registry-mcp-name')
+    document.querySelector<HTMLButtonElement>('[data-registry-browse]')?.click()
+    const button = await element('[data-registry-connect]')
+    button.click()
+    await element('#registry-mcp-connect-url')
   }
 })

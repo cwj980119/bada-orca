@@ -15,6 +15,7 @@ import { ssoSettingError } from './sso/sso-setting-errors'
 import { SshClaudeDiagnostic } from './SshClaudeDiagnostic'
 import { LocalClaudeConfiguration } from './LocalClaudeConfiguration'
 import { useTranslate } from '@/i18n/use-translate'
+import { emptyIntranetResources } from '../../../../../shared/intranet/intranet-resources'
 import {
   IntranetSettingsSchema,
   readIntranetSettings,
@@ -84,6 +85,17 @@ export function IntranetSettingsPane({
       <IntranetSkillRegistrySettings
         configuration={readIntranetSettings(settings).skillRegistry}
         save={(skillRegistry) => save({ ...readIntranetSettings(settings), skillRegistry })}
+        onMcpConnected={(server) =>
+          setDraft((current) => {
+            const resources = current.resources ?? emptyIntranetResources()
+            return resources.mcpServers.some((item) => item.id === server.id)
+              ? current
+              : {
+                  ...current,
+                  resources: { ...resources, mcpServers: [...resources.mcpServers, server] }
+                }
+          })
+        }
       />
       <SettingsGroup
         title={t('intranet.resources.mcpShortcutTitle', 'MCP server settings')}

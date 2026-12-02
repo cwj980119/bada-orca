@@ -24,6 +24,8 @@ const serverUrl = z
     }
   }, '인증값·쿼리·프래그먼트가 없는 HTTP(S) 주소를 입력해 주세요.')
 
+export const RegistryEndpointSchema = serverUrl.refine(Boolean, '서버 주소를 입력해 주세요.')
+
 export function allowsRegistryHttpToken(
   settings: { baseUrl: string; httpTokenOrigin?: string },
   target = settings.baseUrl
@@ -46,6 +48,7 @@ export function allowsRegistryHttpToken(
 export const IntranetSkillRegistrySettingsSchema = z
   .object({
     baseUrl: serverUrl,
+    aiToolsUrl: serverUrl.optional(),
     httpTokenOrigin: z.string().max(2048).optional(),
     tokenSource: z.enum(['stored', 'env', 'none']).optional(),
     tokenEnv: z
@@ -65,6 +68,13 @@ export const IntranetSkillRegistrySettingsSchema = z
       })
     }
     if (!baseUrl) {
+      if (settings.aiToolsUrl) {
+        context.addIssue({
+          code: 'custom',
+          path: ['aiToolsUrl'],
+          message: '먼저 Registry 기본 주소를 입력해 주세요.'
+        })
+      }
       return
     }
     let url: URL
@@ -72,6 +82,18 @@ export const IntranetSkillRegistrySettingsSchema = z
       url = new URL(baseUrl)
     } catch {
       return
+    }
+    if (settings.aiToolsUrl) {
+      try {
+        if (new URL(settings.aiToolsUrl).origin !== url.origin) {
+          context.addIssue({
+            code: 'custom',
+            path: ['aiToolsUrl'],
+            message:
+              'AI Registry Tools는 Registry와 같은 프로토콜·호스트·포트의 주소를 사용해 주세요.'
+          })
+        }
+      } catch {}
     }
     if (httpTokenOrigin && !allowsRegistryHttpToken(settings)) {
       context.addIssue({
