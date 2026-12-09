@@ -70,7 +70,7 @@ const GROK_LAUNCH_SPEC: AcpLaunchSpec = {
 }
 
 // Verified release lines: 1.18.31 recordings and 2.0.14 private-child startup.
-const OPENCODE_MINIMUM_VERSIONS = ['1.18.31', '2.0.14'] as const
+const OPENCODE_MINIMUM_VERSIONS = ['1.18.30', '2.0.14'] as const
 
 // 1.x serves in-process; 2.x passes this environment to a private serve --stdio child.
 function openCodeLaunchSpec(
