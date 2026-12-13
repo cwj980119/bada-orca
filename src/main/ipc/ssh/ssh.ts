@@ -1,6 +1,11 @@
 import { setSshStartupReady } from './ssh-startup-ready'
 import { ipcMain, type BrowserWindow } from 'electron'
 import type { Store } from '../../persistence/loading-store/store'
+import {
+  agentSshSettings,
+  bindAgentSshProfile,
+  listAgentSsh
+} from '../../ssh/agent-ssh/agent-ssh-registry'
 import { SshConnectionStore } from '../../ssh/targets/ssh-connection-store'
 import { awaitSignInForCredentialHosts } from './ssh-sign-in-requirement'
 import {
@@ -82,6 +87,11 @@ import {
 } from '../browser/desktop-browser-bridge-wiring'
 
 const SSH_IPC_CHANNELS = [
+  'ssh:agentList',
+  'ssh:agentFingerprint',
+  'ssh:agentRegister',
+  'ssh:agentRemove',
+  'ssh:agentTest',
   'ssh:listTargets',
   'ssh:listRemovedTargetLabels',
   'ssh:addTarget',
@@ -170,6 +180,12 @@ export async function registerSshHandlers(
   setSshConnectionManagerResolver(() => connectionManager)
 
   registerSshTargetCrudHandlers(handle)
+  bindAgentSshProfile(() => store.getProfileStorageDirectory())
+  handle('ssh:agentList', () => listAgentSsh())
+  handle('ssh:agentFingerprint', (_, input) => agentSshSettings.fingerprint(input))
+  handle('ssh:agentRegister', (_, input) => agentSshSettings.register(input))
+  handle('ssh:agentRemove', (_, name) => agentSshSettings.remove(name))
+  handle('ssh:agentTest', (_, name) => agentSshSettings.test(name))
   registerSshConnectionHandlers(handle)
   registerSshPortForwardHandlers(handle)
   registerPlainSshTerminalHandlers(handle)

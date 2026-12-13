@@ -69,6 +69,11 @@ export async function main(
     await (await import('./intranet/intranet-resources-mcp.js')).startIntranetResourcesMcp()
     return
   }
+  if (argv[0] === 'agent-ssh-mcp') {
+    configureExecutable?.(['agent-ssh-mcp'])
+    await (await import('./intranet/agent-ssh-mcp.js')).startAgentSshMcp()
+    return
+  }
   if (argv[0] === 'bada-auth-mcp') {
     configureExecutable?.(['bada-auth-mcp'])
     await (await import('./intranet/bada-auth-mcp.js')).startBadaAuthMcp()

@@ -14,7 +14,13 @@ export const IntranetMcpServerSchema = z
       .regex(/^[a-zA-Z0-9_-]{1,64}$/)
       .refine(
         (id) =>
-          !['orca-resources', 'orca-bada', 'orca-registry', 'orca-registry-search'].includes(id)
+          ![
+            'orca-ssh',
+            'orca-resources',
+            'orca-bada',
+            'orca-registry',
+            'orca-registry-search'
+          ].includes(id)
       ),
     name: z.string().trim().max(128),
     purpose: z.enum(['tools', 'knowledge']),

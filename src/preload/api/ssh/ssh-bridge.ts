@@ -20,7 +20,16 @@ import {
 import type { FilesystemPathFlavor } from '../../../shared/file-access/filesystem-path-flavor'
 import type { PreloadApi } from '../../api-types'
 
+import type { AgentSshSettings } from '../../../shared/remote-runtime/ssh/agent-ssh'
+
 export const sshApi = {
+  agentServers: {
+    list: () => ipcRenderer.invoke('ssh:agentList'),
+    fingerprint: (input) => ipcRenderer.invoke('ssh:agentFingerprint', input),
+    register: (input) => ipcRenderer.invoke('ssh:agentRegister', input),
+    remove: (name) => ipcRenderer.invoke('ssh:agentRemove', name),
+    test: (name) => ipcRenderer.invoke('ssh:agentTest', name)
+  } satisfies AgentSshSettings,
   listTargets: (): Promise<SshTarget[]> => ipcRenderer.invoke('ssh:listTargets'),
 
   listRemovedTargetLabels: (): Promise<Record<string, string>> =>

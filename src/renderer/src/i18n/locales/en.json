@@ -1,4 +1,25 @@
 {
+  "agentSsh": {
+    "title": "SSH for agents",
+    "add": "Add SSH server",
+    "description": "Local agents and bots can run commands by server name with this account’s permissions. No orcad installation is needed. Passwords are encrypted with the OS keychain.",
+    "name": "Server name",
+    "host": "IP address or hostname",
+    "port": "Port",
+    "username": "Username",
+    "key": "Verify the host key fingerprint with your administrator before entering the password.",
+    "password": "Password",
+    "save": "Trust, test and save",
+    "saved": "Login succeeded. Server saved.",
+    "test": "Test connection",
+    "success": "Connected",
+    "delete": "Remove",
+    "confirm": "Delete saved login",
+    "cancel": "Cancel",
+    "check": "Check host key",
+    "back": "Back",
+    "busy": "Working…"
+  },
   "intranet": {
     "registry": {
       "mcpTab": "MCP",

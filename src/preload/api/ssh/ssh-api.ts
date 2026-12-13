@@ -14,7 +14,10 @@ import type {
 } from '../../../shared/remote-runtime/ssh/ssh-types'
 import type { FilesystemPathFlavor } from '../../../shared/file-access/filesystem-path-flavor'
 
+import type { AgentSshSettings } from '../../../shared/remote-runtime/ssh/agent-ssh'
+
 export type SshApi = {
+  agentServers?: AgentSshSettings
   listTargets: () => Promise<SshTarget[]>
   // Last known labels keyed by removed target ID, for workspaces still pinned to them.
   listRemovedTargetLabels: () => Promise<Record<string, string>>

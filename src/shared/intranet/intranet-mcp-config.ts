@@ -10,6 +10,10 @@ export function intranetMcpServers(
   const resources = settings.resources
   const definitions: Record<string, McpDefinition> = Object.create(null)
   const bridgeCommand = resources?.bridgeCommand || 'orca'
+  definitions['orca-ssh'] =
+    format === 'claude'
+      ? { type: 'stdio', command: bridgeCommand, args: ['agent-ssh-mcp'] }
+      : { type: 'local', command: [bridgeCommand, 'agent-ssh-mcp'] }
   definitions['orca-bada'] =
     format === 'claude'
       ? { type: 'stdio', command: bridgeCommand, args: ['bada-auth-mcp'] }

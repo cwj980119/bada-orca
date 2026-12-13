@@ -5,6 +5,7 @@ import { useAppStore } from '@/store/index'
 import { toastSshConnectFailure } from '@/ssh/ssh-connect-failure-toast'
 import { useMountedRef } from '@/hooks/useMountedRef'
 import { SshTargetList } from './targets/SshTargetList'
+import { AgentSshServers } from './AgentSshServers'
 import { SshTargetsEmptyState } from './targets/SshTargetsEmptyState'
 import { SshTargetDestructiveActions } from './targets/SshTargetDestructiveActions'
 import { SshHostsHeaderActions, SshHostsListToolbar } from './SshPaneToolbar'
@@ -272,6 +273,7 @@ export function SshPane({ addTargetIntentSignal }: SshPaneProps): React.JSX.Elem
           onRestoreRemoved={() => setRestoreOpen(true)}
         />
       </SshHostsHeaderPortal>
+      {window.api.ssh.agentServers && <AgentSshServers api={window.api.ssh.agentServers} />}
       <SshTargetDestructiveActions
         onRemove={handleRemove}
         removeQuietly={removeTargetQuietly}

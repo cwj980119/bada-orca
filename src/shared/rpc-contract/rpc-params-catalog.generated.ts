@@ -96,6 +96,7 @@ import {
   PairingGetEndpointsParamsSchema,
   PairingProvisionRelayParamsSchema
 } from '../remote-runtime/relay/mobile-relay-credential-contract'
+import { agentSshCommand } from '../remote-runtime/ssh/agent-ssh'
 import {
   AccountsUnsubscribeParams,
   AddClaudeFromConfigDirParams,
@@ -1612,6 +1613,8 @@ export const RPC_PARAMS_BY_METHOD = {
   'skills.share': AgentSkillShareRequestSchema,
   'skills.uploadChunk': SkillUploadChunkRequestSchema,
   'ssh.addTarget': SshTargetAdd,
+  'ssh.agentExec': agentSshCommand,
+  'ssh.agentList': null,
   'ssh.browseDir': SshBrowseDir,
   'ssh.connect': SshConnect,
   'ssh.getState': SshTarget,

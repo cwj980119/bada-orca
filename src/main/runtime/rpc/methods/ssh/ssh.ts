@@ -10,6 +10,8 @@ import {
 import { isManagedOrcadSshTarget } from '../../../../ssh/targets/ssh-target-runtime-ownership'
 import { browseSshDirectory } from '../../../../ssh/filesystem/ssh-remote-directory-browse'
 import { defineMethod } from '../../core'
+import { agentSshCommand } from '../../../../../shared/remote-runtime/ssh/agent-ssh'
+import { executeAgentSsh, listAgentSsh } from '../../../../ssh/agent-ssh/agent-ssh-registry'
 import {
   getPublicSshError,
   getPublicSshState
@@ -92,6 +94,28 @@ function toSshEditableTarget(target: SshTargetRecord): SshEditableTarget {
 }
 
 export const SSH_METHODS = [
+  defineMethod({
+    name: 'ssh.agentList',
+    permission: 'host-admin',
+    params: null,
+    handler: (_, context) => {
+      if (context.caller?.kind !== 'local-cli') {
+        throw new Error('Local CLI required')
+      }
+      return { names: listAgentSsh().map((entry) => entry.name) }
+    }
+  }),
+  defineMethod({
+    name: 'ssh.agentExec',
+    permission: 'host-admin',
+    params: agentSshCommand,
+    handler: (params, context) => {
+      if (context.caller?.kind !== 'local-cli') {
+        throw new Error('Local CLI required')
+      }
+      return executeAgentSsh(params.name, params.command, context.signal)
+    }
+  }),
   defineMethod({
     name: 'ssh.getState',
     permission: 'workspace',
