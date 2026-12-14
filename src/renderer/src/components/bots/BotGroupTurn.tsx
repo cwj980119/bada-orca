@@ -21,6 +21,7 @@ import {
 import { useBotAvatarSrc } from './bot-avatar-image'
 import { botFallback } from '../../../../shared/bots/bot-avatar-fallback'
 import type { BotGroupTurn as Turn } from '../../../../shared/bots/bot-group'
+import type { NativeChatMessage } from '../../../../shared/native-chat/native-chat-types'
 import type { BotGroupSession } from './BotGroupSessionReader'
 import type { NativeChatTurnStatus } from '../../../../shared/native-chat/transcript/turns/native-chat-turn-status'
 
@@ -107,10 +108,30 @@ export const BotGroupTurn = memo(function BotGroupTurn({
     () => project(projection.messages, { items, submissions }),
     [project, projection.messages, items, submissions]
   )
-  const messages = useMemo(
-    () => projected.conversation.filter((message) => message.role !== 'user'),
-    [projected.conversation]
-  )
+  const messages = useMemo<NativeChatMessage[]>(() => {
+    const rows = projected.conversation.filter((message) => message.role !== 'user')
+    if (
+      !turn.reply ||
+      rows.some(
+        (row) =>
+          row.role === 'assistant' &&
+          row.blocks.some((block) => block.type === 'text' && block.text)
+      )
+    ) {
+      return rows
+    }
+    // A finished turn can be outside the member's loaded journal window.
+    return [
+      ...rows,
+      {
+        id: `group-reply:${turn.operationId}`,
+        role: 'assistant',
+        blocks: [{ type: 'text', text: turn.reply }],
+        timestamp: null,
+        source: 'transcript'
+      }
+    ]
+  }, [projected.conversation, turn.reply, turn.operationId])
   useBotGroupTranscriptRows(roomRows, turn.operationId, messages)
   // Each room turn opens its subagents in place, as a chat pane does, keyed to this turn.
   const subagentKey = `bot-group-turn:${turn.operationId}`
@@ -204,8 +225,8 @@ export const BotGroupTurn = memo(function BotGroupTurn({
     onRevealDiff: () => {},
     actionablePromptIds: session?.hostWork?.actionablePromptIds
   }
-  const waiting = !lifecycle && !rejection
-  const membershipEnded = turn.revoked && lifecycle?.state !== 'completed'
+  const waiting = !lifecycle && !rejection && turn.reply === undefined
+  const membershipEnded = turn.revoked && !turn.reply && lifecycle?.state !== 'completed'
   const pendingLabel = membershipEnded
     ? t('bots.groups.memberRemoved', 'Member removed')
     : waiting

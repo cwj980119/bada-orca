@@ -60,12 +60,11 @@ export async function noteBotGroupMemberReply(
   if (!finished) {
     return
   }
-  const kept = groups.store.setLatest(
+  groups.store.setLatest(
     owner.group.id,
     { authorName: turn.botName, text: finished.text, at: finished.completedAt ?? endedAt },
     { after, reply }
   )
-  if (kept) {
-    groups.changed()
-  }
+  // A newer sidebar preview can win while this older turn still needs its saved reply.
+  groups.changed()
 }

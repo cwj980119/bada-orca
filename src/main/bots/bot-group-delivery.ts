@@ -15,6 +15,7 @@ import {
 } from '../../shared/bots/bot-group'
 import { botGroupAudience } from '../../shared/bots/bot-group-mentions'
 import { runKeyedSerializedOperation } from '../../shared/concurrency/keyed-serialized-operations'
+import { forEachWithConcurrency } from '../../shared/concurrency/map-with-concurrency'
 import { mintAgentSessionOperationId } from '../runtime/orchestration/mailbox/structured-pointer/structured-pointer-operation-id'
 import { requireGroupBots } from './bot-group-membership'
 import { botChatReads } from './bot-chat-reads'
@@ -48,10 +49,11 @@ export async function sendBotGroupMessage(
       groups,
       group.members.map((member) => member.botId)
     )
+    const audience = botGroupAudience(input.text, group, bots)
     const history = groups.store.roomMessages(group.id, input.threadId, 40)
     const completed = await completedReplies(groups, history)
     const contexts = new Map<string, string>()
-    const turns = botGroupAudience(input.text, group, bots).flatMap((botId) => {
+    const turns = audience.flatMap((botId) => {
       const bot = bots.find((bot) => bot.id === botId)
       const member = group.members.find((member) => member.botId === botId)
       if (!bot || !member) {
@@ -122,11 +124,11 @@ async function completedReplies(
   )
   const reads = botChatReads(groups.runtime)
   const read = new Map<string, AgentJournalRenderItem[]>()
-  for (const [sessionId, sessionTurns] of unsaved) {
+  await forEachWithConcurrency([...unsaved], 4, async ([sessionId, sessionTurns]) => {
     for (const [operationId, items] of await reads.turnItems(sessionId, sessionTurns)) {
       read.set(operationId, items)
     }
-  }
+  })
   const completed = new Map<string, string>()
   for (const turn of turns) {
     const text =
@@ -148,8 +150,11 @@ async function completedReplies(
     }
   }
   const found = (turn: BotGroupTurn) => turn.reply === undefined && settled.has(turn.operationId)
-  for (const { id } of messages) {
-    const current = groups.store.message(id)
+  for (const message of messages) {
+    if (!message.turns.some(found)) {
+      continue
+    }
+    const current = groups.store.message(message.id)
     if (current?.turns.some(found)) {
       groups.store.update({
         ...current,

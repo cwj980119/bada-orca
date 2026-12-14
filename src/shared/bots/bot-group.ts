@@ -277,8 +277,32 @@ export function botGroupContext(
         : []
     })
   ])
-  while (lines.length > 0 && JSON.stringify(lines).length > 24_000) {
-    lines.shift()
+  const quoted: string[] = []
+  let remaining = 24_000 - 2
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i]
+    let encoded = JSON.stringify(line)
+    // Keep the end of an oversized latest post instead of losing the entire conversation.
+    if (!quoted.length && encoded.length > remaining) {
+      let start = Math.max(0, line.text.length - remaining)
+      let end = line.text.length
+      const suffix = (offset: number) =>
+        JSON.stringify({ ...line, text: `…${line.text.slice(offset)}` })
+      while (start < end) {
+        const mid = Math.floor((start + end) / 2)
+        if (suffix(mid).length > remaining) {
+          start = mid + 1
+        } else {
+          end = mid
+        }
+      }
+      encoded = suffix(start)
+    }
+    if (encoded.length > remaining) {
+      break
+    }
+    quoted.push(encoded)
+    remaining -= encoded.length + 1
   }
-  return JSON.stringify(lines)
+  return `[${quoted.toReversed().join(',')}]`
 }

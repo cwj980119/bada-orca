@@ -236,12 +236,20 @@ export function createStructuredMailboxPointerHost(
       // Only what mail waits on: a card handed over, deleted or edited (each moves the queue's
       // revision without adding a card, so a new card, the lane's own included, changes nothing),
       // handoffs settling, an accepted turn, a /clear, a new item. A streamed token changes none.
-      const relevant = (publication: JournalPublication) => {
+      const relevant = (publication: JournalPublication): boolean | 'settled' => {
         const replaced = publication.source !== source
         source = publication.source
         const commit = publication.commit
         if (!commit) {
           return replaced && source !== null
+        }
+        let turnChanged = false
+        for (const item of commit.publication?.items ?? []) {
+          const turn = readAgentJournalTurn(item.body)
+          if (turn && turn.state !== 'running') {
+            return 'settled'
+          }
+          turnChanged ||= !!turn || isAgentSessionContextClear(item.body)
         }
         const cards = commit.publication?.cards ?? []
         const inserted = new Set(commit.publication?.insertedCardIds)
@@ -251,9 +259,7 @@ export function createStructuredMailboxPointerHost(
         return (
           replaced ||
           changedInput ||
-          commit.publication?.items.some(
-            (item) => readAgentJournalTurn(item.body) || isAgentSessionContextClear(item.body)
-          ) === true ||
+          turnChanged ||
           commit.items.some((item) => item.deleted) ||
           (commit.publication?.insertedItemIds?.length ?? 0) > 0
         )

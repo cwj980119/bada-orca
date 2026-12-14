@@ -63,7 +63,7 @@ describe('a group as the sidebar lists it', () => {
 
     const next = await send('@Forge what do you think?')
 
-    expect(groups.store.message(asked.id)?.turns[0]?.reply).toBe('Found it')
+    expect((await groups.read(group.id)).messages[0]?.turns[0]?.reply).toBe('Found it')
     expect(groups.store.pendingContext(next.turns[0]!.operationId)).toContain('Found it')
   })
 

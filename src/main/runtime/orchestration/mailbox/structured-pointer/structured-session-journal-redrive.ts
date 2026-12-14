@@ -2,7 +2,7 @@ import type { StructuredAgentSessionHost } from '../../../../native-chat/agent-s
 import { createKeyedTrailingEdgeCoalescer } from '../../../client/events/keyed-trailing-edge-coalescer'
 import type { JournalPublication } from '../../../../native-chat/agent-session-wire/host/structured-agent-session-conversations'
 
-/** Coalesce streaming batches until quiet; settled turns stop emitting, so the final nudge still lands promptly. */
+/** Coalesce streaming batches until quiet. Mail waiting on a settled turn flushes immediately. */
 const REDRIVE_FLUSH_MS = 300
 
 /** A turn that streams without pause still gets re-evaluated this often. */
@@ -15,7 +15,7 @@ export function subscribeForRedrive(
   sessionId: string,
   onJournalActivity: (sessionId: string) => void,
   /** Whether a publication changed anything the subscriber acts on. */
-  relevant: (publication: JournalPublication) => boolean
+  relevant: (publication: JournalPublication) => boolean | 'settled'
 ): () => void {
   const coalescer = createKeyedTrailingEdgeCoalescer(onJournalActivity, {
     flushMs: REDRIVE_FLUSH_MS,
@@ -28,6 +28,10 @@ export function subscribeForRedrive(
         const changed = relevant(publication)
         if (seeded && changed) {
           coalescer.schedule(sessionId)
+          if (changed === 'settled') {
+            // Let the journal commit finish before admitting mail waiting on this turn.
+            queueMicrotask(() => coalescer.flush(sessionId))
+          }
         }
         seeded = true
       },
