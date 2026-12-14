@@ -1,5 +1,6 @@
 import type { BrowserWindow } from 'electron'
 import { mainProcessState as state } from '../main-process-state'
+import { warmOpenCodeLaunch } from '../../runtime/agent-session/launch/structured-agent-launch-support'
 
 // Defer synchronous disk work (95-280ms measured under load) past first-load renderer startup.
 export const AGENT_LAUNCH_RECORD_WARMUP_DELAY_MS = 1_500
@@ -10,6 +11,9 @@ function markStartupSettled(): void {
 }
 
 function warmLater(): void {
+  if (state.runtime) {
+    void warmOpenCodeLaunch(state.runtime).catch(() => {})
+  }
   setTimeout(markStartupSettled, AGENT_LAUNCH_RECORD_WARMUP_DELAY_MS).unref?.()
 }
 

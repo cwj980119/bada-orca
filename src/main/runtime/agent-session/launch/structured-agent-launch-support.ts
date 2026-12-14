@@ -4,6 +4,11 @@ import type { GlobalSettings } from '../../../../shared/settings/global-settings
 import { overlayEnvironmentVariables } from '../../../../shared/shell/launch/environment-overlay'
 import type { AgentLaunchProfileSettings } from '../../../../shared/agent-launch/choices/tui-agent-launch-defaults'
 import { structuredAgentSettingsEnv } from '../environment/structured-agent-launch-env'
+import { homedir } from 'node:os'
+import {
+  prewarmOpenCodeChatVersion,
+  readOpenCodeChatVersion
+} from '../../../opencode/model-launch/opencode-chat-version'
 import {
   checkAgentCliVersion,
   launchableRelease,
@@ -44,6 +49,27 @@ export type LaunchEnvironmentSettings = Pick<
 
 /** What the check reads from the runtime asking it. */
 type LaunchSettingsRuntime = { requireStore(): { getSettings(): LaunchEnvironmentSettings } }
+
+export async function warmOpenCodeLaunch(runtime: LaunchSettingsRuntime): Promise<void> {
+  const settings = runtime.requireStore().getSettings()
+  await Promise.allSettled(
+    ['opencode', 'opencode2'].map(async (agent) => {
+      const check = structuredAgentRuntimeMetadata(agent)?.launchCheck
+      if (!check) {
+        return
+      }
+      const env = await resolveHostStructuredAgentLaunchEnvironment(agent, settings)
+      const launch = check.resolveLaunch(env, settings)
+      await prewarmOpenCodeChatVersion({
+        program: launch.command,
+        prefixArgs: launch.prefixArgs,
+        cwd: homedir(),
+        env: launch.env
+      })
+    })
+  )
+}
+
 type LaunchSupportRuntime = LaunchSettingsRuntime & {
   resolveRuntimeFileTarget(selector: string): Promise<{ worktree: { path: string } }>
 }
@@ -80,7 +106,8 @@ export async function observeStructuredAgentLaunch(
       cwd: await once(),
       env: launch.env
     },
-    check.minimumVersions
+    check.minimumVersions,
+    agent === 'opencode' || agent === 'opencode2' ? readOpenCodeChatVersion : undefined
   )
 }
 
