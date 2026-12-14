@@ -8,6 +8,12 @@ const NATIVE_EXECUTABLE_MAGIC = [
   [0x4d, 0x5a] // Windows PE
 ]
 
+export function hasNativeExecutableHeader(head: Uint8Array): boolean {
+  return NATIVE_EXECUTABLE_MAGIC.some(
+    (magic) => head.length >= magic.length && magic.every((byte, index) => head[index] === byte)
+  )
+}
+
 /** Compiled binaries need no Node PATH pairing, which would only reorder Homebrew/system entries. */
 export function isNativeExecutable(commandPath: string): boolean {
   let fd: number | null = null
@@ -15,9 +21,7 @@ export function isNativeExecutable(commandPath: string): boolean {
     fd = openSync(commandPath, 'r')
     const head = Buffer.alloc(4)
     const read = readSync(fd, head, 0, head.length, 0)
-    return NATIVE_EXECUTABLE_MAGIC.some(
-      (magic) => read >= magic.length && magic.every((byte, index) => head[index] === byte)
-    )
+    return hasNativeExecutableHeader(head.subarray(0, read))
   } catch {
     return false
   } finally {

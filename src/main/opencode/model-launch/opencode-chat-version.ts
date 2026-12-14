@@ -1,7 +1,11 @@
 import { stat } from 'node:fs/promises'
 import { basename, isAbsolute } from 'node:path'
 import { resolveWindowsCmdShim } from '@orca/process-host/windows-cmd-shim-resolution'
-import { isNativeExecutable } from '../../../shared/shell/launch/cli-runtime-pairing-inputs'
+import { hasNativeExecutableHeader } from '../../../shared/shell/launch/cli-runtime-pairing-inputs'
+import {
+  openLocalRegularFile,
+  readLocalFilePrefix
+} from '../../filesystem/local-file-io/local-regular-file-read'
 import { waitForPromiseWithSignal } from '../../../shared/concurrency/abort-signal-reason'
 import { fileStatSignature } from '../../filesystem/file-stat-signature'
 import { assertStructuredAgentResolutionCurrent } from '../../native-chat/agent-launch/structured-agent-command-resolution'
@@ -29,6 +33,15 @@ function chatBinary({ program, prefixArgs, env }: AgentCliVersionInput): string 
 type Probe = ReturnType<AgentCliVersionReader>
 const versions = new Map<string, { signature: string; result: Probe }>()
 
+async function isChatBinary(program: string): Promise<boolean> {
+  const { handle } = await openLocalRegularFile(program)
+  try {
+    return hasNativeExecutableHeader(await readLocalFilePrefix(handle, 4))
+  } finally {
+    await handle.close()
+  }
+}
+
 async function binaryVersion(input: AgentCliVersionInput): Promise<Awaited<Probe> | null> {
   assertStructuredAgentResolutionCurrent(input.operation)
   const program = chatBinary(input)
@@ -42,14 +55,18 @@ async function binaryVersion(input: AgentCliVersionInput): Promise<Awaited<Probe
   }
   const signature = fileStatSignature(info)
   const key = basename(program).toLowerCase()
+  if (
+    versions.get(key)?.signature !== signature &&
+    !(await isChatBinary(program).catch(() => false))
+  ) {
+    return null
+  }
+  // Another chat can start its probe while the binary header is being read.
   const cached = versions.get(key)
   if (cached?.signature === signature) {
     const result = await waitForPromiseWithSignal(cached.result, input.operation?.signal)
     assertStructuredAgentResolutionCurrent(input.operation)
     return result
-  }
-  if (!isNativeExecutable(program)) {
-    return null
   }
   // A cancellable or unbounded catalog lookup cannot own another chat's pending check.
   if (input.operation || input.timeoutMs === null) {
