@@ -17,7 +17,8 @@ import {
 import { parseMessageTaskId } from '../../rpc/methods/orchestration/messaging/message-payload'
 import { readWorkerTerminalHostScope } from '../../../../shared/orchestration/workers/worker-terminal-host-scope'
 import { toSshExecutionHostId } from '../../../../shared/execution-host/execution-host'
-import { botRequestRecord } from '../../rpc/methods/orchestration/messaging/bot-request-record'
+import { botBroadcastKey } from '../../rpc/methods/orchestration/messaging/bot-request-chain'
+import { parseBotRequestRecord } from '../../rpc/methods/orchestration/messaging/bot-request-record'
 import { enrichMonitorExecution } from './monitor-execution-read'
 
 const LIMIT = 200
@@ -134,6 +135,8 @@ export function createMonitorRead(runtime: OrcaRuntimeService) {
       address.startsWith('dispatch:')
     )
     const question = db.getQuestion(row.id)
+    const request = db.getBotRequest(row.id)
+    const conversationId = parseBotRequestRecord(request)?.group?.id ?? null
     return {
       id: row.id,
       from: resolve(row.from_handle, row.created_at),
@@ -157,7 +160,9 @@ export function createMonitorRead(runtime: OrcaRuntimeService) {
       question: question?.status ?? null,
       outcome: db.getBotRequestOutcome(row.id),
       threadId: row.thread_id,
-      conversationId: botRequestRecord(db, row.id)?.group?.id ?? null,
+      conversationId,
+      ...(conversationId ? { broadcastKey: botBroadcastKey(request?.send_key) } : {}),
+      truncated: row.body.length > 300,
       runId: row.run_id,
       workRunId: workRuns.get(row.run_id),
       task: task(parseMessageTaskId(row.payload ?? undefined), dispatchAddress?.slice(9))

@@ -86,6 +86,8 @@ export type MonitorMessage = {
   toAddress: string
   subject: string
   preview: string
+  truncated?: boolean
+  broadcastKey?: string
   type: string
   priority: string
   createdAt: string

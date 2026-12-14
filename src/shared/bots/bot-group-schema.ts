@@ -102,6 +102,17 @@ export const BotGroupMessageSchema = z.object({
   requester: z
     .object({ id: z.string(), name: z.string(), told: z.literal(true).optional() })
     .optional(),
+  peerMessages: z
+    .array(
+      z.object({
+        id: z.string(),
+        from: z.string(),
+        subject: z.string(),
+        body: z.string(),
+        broadcastKey: z.string().optional()
+      })
+    )
+    .optional(),
   /** The member whose reply this follow-up turn reads, on the asker's own mail turn. */
   answeredBy: z.object({ id: z.string(), name: z.string() }).optional(),
   turns: z.array(BotGroupTurnSchema)

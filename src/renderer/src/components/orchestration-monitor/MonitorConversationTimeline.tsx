@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Button } from '@/components/ui/button'
+import { groupBotBroadcasts } from '../../../../shared/bots/bot-broadcasts'
 import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import { motionSafeScrollBehavior } from '@/hooks/theme/usePrefersReducedMotion'
 import { MessageBody, MonitorMessageBadges } from './MonitorDetails'
@@ -7,6 +7,45 @@ import { MonitorParticipantAvatar } from './MonitorParticipantAvatar'
 import { progressReason } from './monitor-operation-labels'
 import type { MonitorConversation } from './monitor-conversations'
 import type { MonitorData, MonitorSelection } from './monitor-host-snapshot'
+
+function ConversationBody({ message }: { message: MonitorData['messages'][number] }) {
+  const preview = useRef<HTMLParagraphElement>(null)
+  const [visible, setVisible] = useState(false)
+  const truncated = message.truncated ?? message.preview.length === 300
+  useEffect(() => {
+    if (!truncated || !preview.current || visible) {
+      return
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisible(true)
+        }
+      },
+      { rootMargin: '600px' }
+    )
+    observer.observe(preview.current)
+    return () => observer.disconnect()
+  }, [truncated, visible])
+  return truncated && visible ? (
+    <MessageBody message={message} inline />
+  ) : (
+    <p ref={preview} className="whitespace-pre-wrap text-sm leading-relaxed">
+      {message.preview}
+    </p>
+  )
+}
+
+function deliveryState(message: MonitorData['messages'][number]) {
+  return JSON.stringify([
+    message.delivery,
+    message.question,
+    message.outcome,
+    message.task?.status,
+    message.progress?.reason,
+    message.progress?.stage
+  ])
+}
 
 export function MonitorConversationTimeline({
   data,
@@ -19,9 +58,28 @@ export function MonitorConversationTimeline({
 }): React.JSX.Element {
   const t = useTranslate()
   const locale = useIntlLocale()
-  const [expandedId, setExpandedId] = useState<string | null>(null)
+  const rows = groupBotBroadcasts(
+    room.messages,
+    (m) =>
+      m.broadcastKey &&
+      JSON.stringify([m.host.id, m.from, m.broadcastKey, m.threadId, m.priority, m.type]),
+    (m) => m.to
+  )
   const scroll = useRef<HTMLDivElement>(null)
   const nearBottom = useRef(true)
+  const list = useRef<HTMLOListElement>(null)
+  useEffect(() => {
+    if (!list.current) {
+      return
+    }
+    const observer = new ResizeObserver(() => {
+      if (nearBottom.current && scroll.current) {
+        scroll.current.scrollTop = scroll.current.scrollHeight
+      }
+    })
+    observer.observe(list.current)
+    return () => observer.disconnect()
+  }, [])
   const participant = (id: string) => data.participants.find((item) => item.id === id)
   const name = (id: string) => participant(id)?.name ?? id
   const lastId = room.messages.at(-1)?.id
@@ -44,9 +102,12 @@ export function MonitorConversationTimeline({
         }
       }}
     >
-      <ol className="space-y-4">
-        {room.messages.map((message, index) => {
-          const previous = room.messages[index - 1]
+      <ol ref={list} className="space-y-4">
+        {rows.map((deliveries, index) => {
+          const message = deliveries[0]
+          const state = deliveryState(message)
+          const sameState = deliveries.every((item) => deliveryState(item) === state)
+          const previous = rows[index - 1]?.[0]
           const date = new Date(message.createdAt)
           const day = date.toLocaleDateString(locale)
           const dayChanged =
@@ -72,7 +133,19 @@ export function MonitorConversationTimeline({
                       {name(message.from)}
                     </button>
                     <span className="break-words text-xs text-muted-foreground">
-                      → {name(message.to)}
+                      →{' '}
+                      {deliveries.map((item, i) => (
+                        <span key={item.id}>
+                          {i ? ', ' : ''}
+                          <button
+                            type="button"
+                            className="hover:underline"
+                            onClick={() => onSelect({ kind: 'message', id: item.id })}
+                          >
+                            {name(item.to)}
+                          </button>
+                        </span>
+                      ))}
                     </span>
                     <time
                       dateTime={message.createdAt}
@@ -87,7 +160,7 @@ export function MonitorConversationTimeline({
                   </div>
                   <div className="space-y-2 rounded-xl border bg-background p-3 [overflow-wrap:anywhere]">
                     <p className="text-sm font-medium">{message.subject}</p>
-                    <p className="whitespace-pre-wrap text-sm leading-relaxed">{message.preview}</p>
+                    <ConversationBody message={message} />
                     {message.threadId ? (
                       <p className="text-xs text-muted-foreground">
                         {t('orchestrationMonitor.thread', 'Reply to')}:{' '}
@@ -97,21 +170,18 @@ export function MonitorConversationTimeline({
                         )?.subject ?? message.threadId}
                       </p>
                     ) : null}
-                    <MonitorMessageBadges message={message} />
-                    {message.progress ? (
-                      <p className="text-xs leading-relaxed text-muted-foreground">
-                        {progressReason(t, message.progress.reason)}
-                      </p>
-                    ) : null}
-                    <Button
-                      variant="link"
-                      size="inlineText"
-                      aria-expanded={expandedId === message.id}
-                      onClick={() => setExpandedId(expandedId === message.id ? null : message.id)}
-                    >
-                      {t('orchestrationMonitor.body', 'Original message')}
-                    </Button>
-                    {expandedId === message.id ? <MessageBody message={message} /> : null}
+                    {(sameState ? [message] : deliveries).map((item) => (
+                      <div
+                        key={item.id}
+                        className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+                      >
+                        {!sameState && <span>{name(item.to)}</span>}
+                        <MonitorMessageBadges message={item} />
+                        {item.progress ? (
+                          <span>{progressReason(t, item.progress.reason)}</span>
+                        ) : null}
+                      </div>
+                    ))}
                   </div>
                 </div>
               </article>

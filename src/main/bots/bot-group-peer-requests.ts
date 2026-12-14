@@ -1,3 +1,4 @@
+import { botBroadcastKey } from '../runtime/rpc/methods/orchestration/messaging/bot-request-chain'
 import {
   botGroupTurnOperation,
   isBotGroupMemberSession,
@@ -219,6 +220,26 @@ export function reserveGroupMailTurn(
   const told = mails.every((mail) => mail.type === 'status')
   const answeredBy =
     asker && first.targetSessionId !== member.sessionId ? botOf(first.targetSessionId) : undefined
+  const peerMessages = mails.flatMap((mail, index) => {
+    const root = roots[index]
+    if (root.sourceSessionId === root.targetSessionId) {
+      return []
+    }
+    const reply = root.sourceSessionId === member.sessionId
+    const peer = botOf(reply ? root.targetSessionId : root.sourceSessionId)
+    if (!peer || (!mail.subject && !mail.body)) {
+      return []
+    }
+    return [
+      {
+        id: mail.id,
+        from: peer.name,
+        subject: mail.subject,
+        body: mail.body,
+        broadcastKey: reply ? undefined : botBroadcastKey(db.getBotRequest(mail.id)?.send_key)
+      }
+    ]
+  })
   groups.store.transaction(() => {
     consumeGroupRequestBudget(groups, first.rootRequestId)
     groups.store.append({
@@ -235,6 +256,7 @@ export function reserveGroupMailTurn(
       createdAt: Date.now(),
       rootRequestId: first.rootRequestId,
       rootSequence: first.rootSequence,
+      ...(peerMessages.length ? { peerMessages } : {}),
       ...(requester
         ? { requester: { id: requester.id, name: requester.name, ...(told ? { told: true } : {}) } }
         : {}),

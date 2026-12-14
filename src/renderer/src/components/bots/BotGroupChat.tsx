@@ -16,14 +16,13 @@ import { useBotGroupRoomRead } from './use-bot-group-room-read'
 import {
   botGroupRoom,
   findBotGroupRoom,
-  type BotGroupMessage,
-  type BotGroupTurn as Turn
+  type BotGroupMessage
 } from '../../../../shared/bots/bot-group'
 import { NativeChatComposer } from '../native-chat/composer/NativeChatComposer'
 import { useBotGroupComposerRoom } from './use-bot-group-composer-room'
 import { useBotTranscriptFollow } from './use-bot-transcript-follow'
 import { NativeChatMentionNamesContext } from '../native-chat/native-chat-markdown-mentions'
-import { BotGroupPeerRequestLine } from './BotGroupPeerRequestLine'
+import { BotGroupPeerRequestLine, groupPeerMessages } from './BotGroupPeerRequestLine'
 import { NativeChatTranscriptColumn } from '../native-chat/NativeChatTranscriptColumn'
 import { NativeChatTranscriptViewport } from '../native-chat/NativeChatTranscriptViewport'
 import { useNativeChatSurface } from '../native-chat/use-native-chat-surface'
@@ -42,6 +41,7 @@ import {
 import type { NativeChatStructuredComposerTransport } from '../native-chat/composer/submit/native-chat-structured-composer-transport'
 import type { NativeChatComposerHandle } from '../native-chat/composer/native-chat-composer-types'
 
+type RoomReader = React.ComponentProps<typeof BotGroupSessionReader>['turn']
 const EMPTY_MESSAGES: BotGroupMessage[] = []
 const NO_OPTIONS: NativeChatStructuredComposerTransport['optionsSurface'] = {
   getSnapshot: () => [],
@@ -104,14 +104,12 @@ export function BotGroupChat({
   const roomContext = (group && fileContexts.get(group.id)) ?? null
   useBotGroupRoomRead(group?.folderWorkspaceId, isVisible)
   const messages = data?.messages ?? EMPTY_MESSAGES
+  const peerRows = useMemo(() => groupPeerMessages(messages), [messages])
   const readers = useMemo(() => {
     if (!group) {
       return []
     }
-    const bySession = new Map<
-      string,
-      Pick<Turn, 'sessionId' | 'agent'> & { operationIds: string[] }
-    >()
+    const bySession = new Map<string, RoomReader>()
     for (const member of group.members) {
       const bot = bots.find((bot) => bot.id === member.botId && bot.hostId === group.hostId)
       if (bot) {
@@ -353,7 +351,11 @@ export function BotGroupChat({
                         onScrollMessageToTop={follow.scrollMessageToTop}
                       />
                     ) : (
-                      <BotGroupPeerRequestLine message={message} />
+                      <BotGroupPeerRequestLine
+                        message={message}
+                        rows={peerRows}
+                        sessions={sessions}
+                      />
                     )}
                     {message.turns.map((turn) => (
                       <BotGroupTurn

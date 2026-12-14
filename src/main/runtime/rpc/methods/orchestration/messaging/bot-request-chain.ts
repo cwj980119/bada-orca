@@ -46,3 +46,25 @@ export function botRequestSendKey(
     .digest('hex')
   return JSON.stringify([turnKey, toBotId, purpose, digest])
 }
+
+/** The same turn, purpose and complete text, independent of the recipient. */
+export function botBroadcastKey(sendKey?: string | null): string | undefined {
+  if (!sendKey) {
+    return undefined
+  }
+  try {
+    const parts: unknown = JSON.parse(sendKey)
+    if (
+      Array.isArray(parts) &&
+      parts.length === 4 &&
+      parts.every((part) => typeof part === 'string' && part)
+    ) {
+      return createHash('sha256')
+        .update(JSON.stringify([parts[0], parts[2], parts[3]]))
+        .digest('hex')
+    }
+  } catch {
+    return undefined
+  }
+  return undefined
+}

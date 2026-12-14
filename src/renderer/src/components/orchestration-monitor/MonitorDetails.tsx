@@ -56,8 +56,10 @@ function DetailField({
 }
 
 export function MessageBody({
-  message
+  message,
+  inline = false
 }: {
+  inline?: boolean
   message: MonitorData['messages'][number]
 }): React.JSX.Element {
   const t = useTranslate()
@@ -96,24 +98,35 @@ export function MessageBody({
       })
     return () => controller.abort()
   }, [id, rawId, host.target, host.state, version])
+  const body = (text: string) => (
+    <p className="whitespace-pre-wrap text-sm leading-relaxed [overflow-wrap:anywhere]">{text}</p>
+  )
+  const preview = inline ? body(message.preview) : null
   if (host.state !== 'ready') {
     return (
-      <p className="text-sm text-muted-foreground">
-        {t('orchestrationMonitor.bodyOffline', 'Reconnect this host to read the full message.')}
-      </p>
+      <>
+        {preview}
+        <p className="text-sm text-muted-foreground">
+          {t('orchestrationMonitor.bodyOffline', 'Reconnect this host to read the full message.')}
+        </p>
+      </>
     )
   }
   if (!result || result.id !== id) {
     return (
-      <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
-        <Loader2 className="size-4 animate-spin motion-reduce:animate-none" />
-        {t('orchestrationMonitor.loadingBody', 'Loading message…')}
-      </p>
+      <>
+        {preview}
+        <p className="flex items-center gap-2 text-sm text-muted-foreground" role="status">
+          <Loader2 className="size-4 animate-spin motion-reduce:animate-none" />
+          {t('orchestrationMonitor.loadingBody', 'Loading message…')}
+        </p>
+      </>
     )
   }
   if (result.error) {
     return (
       <div role="alert" className="space-y-2">
+        {preview}
         <p className="text-sm">
           {t('orchestrationMonitor.bodyError', 'Could not read the message.')}
         </p>
@@ -123,6 +136,9 @@ export function MessageBody({
         </Button>
       </div>
     )
+  }
+  if (inline) {
+    return body(result.detail?.body ?? message.preview)
   }
   return (
     <div className="space-y-4">

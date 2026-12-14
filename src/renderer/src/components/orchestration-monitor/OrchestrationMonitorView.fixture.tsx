@@ -172,7 +172,20 @@ export const groupConversation = defineFixture({
             snapshot: {
               ...host.snapshot!,
               messages: [
-                { ...message, conversationId: 'group-review' },
+                {
+                  ...message,
+                  conversationId: 'group-review',
+                  broadcastKey: 'review',
+                  truncated: true
+                },
+                {
+                  ...message,
+                  id: 'group-copy',
+                  to: 'term_ssh',
+                  conversationId: 'group-review',
+                  broadcastKey: 'review',
+                  truncated: true
+                },
                 {
                   ...message,
                   id: 'group-peer',

@@ -3,6 +3,7 @@ import type { AgentJournalRenderItem } from '../../../../shared/agent-session/jo
 import type { BotGroupTurn as Turn } from '../../../../shared/bots/bot-group'
 import { defineFixture } from '../../component-fixtures/component-fixture'
 import { NativeChatTranscriptColumn } from '../native-chat/NativeChatTranscriptColumn'
+import { BotGroupPeerRequestLine, groupPeerMessages } from './BotGroupPeerRequestLine'
 import { BotGroupTurn } from './BotGroupTurn'
 import { BotGroupTranscriptRows } from './bot-group-transcript-rows'
 
@@ -92,3 +93,40 @@ function Room() {
 
 /** A member turn that started a worker, then replied: the card keeps its own row. */
 export const workerCardThenReply = defineFixture({ width: 640, render: () => <Room /> })
+
+export const peerBroadcast = defineFixture({
+  width: 480,
+  render: () => {
+    const messages = ['B', 'C'].map((name, sequence) => ({
+      id: name,
+      groupId: 'review',
+      sequence,
+      createdAt: at,
+      author: { kind: 'bot' as const, id: name, name },
+      text: '',
+      turns: [],
+      peerMessages: [
+        {
+          id: name,
+          from: 'A',
+          subject: '변경 사항 검토 요청',
+          body: '각자 맡은 부분을 확인해 주세요.\n\nB는 서버 연결을, C는 채팅방 기록을 점검해 주세요.',
+          broadcastKey: 'review'
+        }
+      ]
+    }))
+    const rows = groupPeerMessages(messages)
+    return (
+      <div data-native-chat-root className="p-4">
+        {messages.map((message) => (
+          <BotGroupPeerRequestLine
+            key={message.id}
+            message={message}
+            rows={rows}
+            sessions={new Map()}
+          />
+        ))}
+      </div>
+    )
+  }
+})

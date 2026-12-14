@@ -40,7 +40,14 @@ describe('persistent native group lifecycle', () => {
     const { groups, mails, requests } = fixture()
     const group = await groups.create({ name: 'Review', botIds: ['bot-0', 'bot-1'] })
     const [source, target] = group.members
-    mails.set('fyi', { id: 'fyi', from_handle: source.sessionId, thread_id: null, type: 'status' })
+    mails.set('fyi', {
+      id: 'fyi',
+      from_handle: source.sessionId,
+      thread_id: null,
+      type: 'status',
+      subject: 'Review',
+      body: 'Checked the first item.\nNext item is ready.'
+    })
     requests.set('fyi', {
       record: JSON.stringify({
         group: {
@@ -76,7 +83,14 @@ describe('persistent native group lifecycle', () => {
     })
     const told = groups.store.message('mail:fyi-op')
     expect(told?.requester).toEqual({ id: 'bot-0', name: 'Scout', told: true })
-    expect(told?.text).toBe('Scout told Forge')
+    expect(told?.peerMessages).toEqual([
+      {
+        id: 'fyi',
+        from: 'Scout',
+        subject: 'Review',
+        body: 'Checked the first item.\nNext item is ready.'
+      }
+    ])
   })
   it('fences durable peer continuations after removal and verifies the actual worker sender', async () => {
     const { groups, mails, requests } = fixture()

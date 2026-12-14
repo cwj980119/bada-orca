@@ -62,7 +62,14 @@ export function fixture() {
   )
   const mails = new Map<
     string,
-    { id: string; from_handle: string; thread_id: string | null; type?: string }
+    {
+      id: string
+      from_handle: string
+      thread_id: string | null
+      type?: string
+      subject?: string
+      body?: string
+    }
   >()
   const requests = new Map<string, { record: string }>()
   const markAsDelivered = vi.fn<(ids: string[], handle: string) => void>()

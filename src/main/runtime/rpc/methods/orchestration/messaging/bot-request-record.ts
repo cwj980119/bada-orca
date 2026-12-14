@@ -8,7 +8,12 @@ import type { ActingSender } from './bot-recipient'
 
 /** The record this host wrote for a request; null for mail that isn't one. */
 export function botRequestRecord(db: OrchestrationDb, messageId: string): BotRequestRecord | null {
-  const request = db.getBotRequest(messageId)
+  return parseBotRequestRecord(db.getBotRequest(messageId))
+}
+
+export function parseBotRequestRecord(
+  request: ReturnType<OrchestrationDb['getBotRequest']>
+): BotRequestRecord | null {
   if (!request) {
     return null
   }
