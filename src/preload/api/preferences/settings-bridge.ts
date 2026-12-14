@@ -10,6 +10,7 @@ import type {
 import type { PreloadApi } from '../../api-types'
 
 export const settingsApi = {
+  commandWebhooks: (action) => ipcRenderer.invoke('settings:command-webhooks', action),
   get: () => ipcRenderer.invoke('settings:get'),
 
   getSync: () => ipcRenderer.sendSync('settings:get-sync'),

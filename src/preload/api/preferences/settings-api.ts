@@ -1,3 +1,4 @@
+import type { WebhookAction, WebhookPanel } from '../../../shared/intranet/command-webhooks'
 import type { KeybindingActionId, KeybindingFileSnapshot } from '../../../shared/keybindings/types'
 import type {
   WarpThemeImportPreview,
@@ -10,6 +11,7 @@ import type {
 } from '../../../shared/terminal/appearance/terminal-config-import-preview'
 
 export type SettingsApi = {
+  commandWebhooks: (action: WebhookAction) => Promise<WebhookPanel>
   get: () => Promise<GlobalSettings>
   /** Blocking IPC for startup decisions that cannot wait for hydration; call sparingly. */
   getSync: () => GlobalSettings | null

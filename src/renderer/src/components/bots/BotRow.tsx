@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react'
 import { openBotSettings } from './bot-settings-open'
-import { ChevronDown, Copy, Pause, Play, Settings, Trash2 } from 'lucide-react'
+import { ChevronDown, Copy, Pause, Play, Settings, Trash2, Webhook } from 'lucide-react'
+import { openWebhookDialog } from '../settings/intranet/WebhookDialog'
 import { toast } from 'sonner'
 import { ContextMenuItem, ContextMenuSeparator } from '@/components/ui/context-menu'
 import StatusIndicator from '@/components/sidebar/workspace-card/surface/StatusIndicator'
@@ -168,6 +169,12 @@ export function BotRow({
             <Settings className="size-3.5" />
             {t('bots.row.settings', 'Bot settings…')}
           </ContextMenuItem>
+          {bot.hostId === 'local' && (
+            <ContextMenuItem onSelect={() => openWebhookDialog({ kind: 'bot', id: bot.id })}>
+              <Webhook className="size-3.5" />
+              {t('intranet.hooks.manage', 'Manage webhooks')}
+            </ContextMenuItem>
+          )}
           <ContextMenuItem
             disabled={offline}
             onSelect={() => run(updateBot(bot, { paused: !bot.paused }))}

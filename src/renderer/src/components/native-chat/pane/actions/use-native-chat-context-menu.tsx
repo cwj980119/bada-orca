@@ -12,7 +12,8 @@ import {
   nativeChatSelectionText
 } from '../../../../../../shared/native-chat/input/quotes/native-chat-quote-selection'
 import { readNativeChatTranscriptSelection } from '../../selection-quotes/native-chat-transcript-selection'
-import { Clipboard, Copy, Image as ImageIcon, SquareTerminal } from 'lucide-react'
+import { Clipboard, Copy, Image as ImageIcon, SquareTerminal, Webhook } from 'lucide-react'
+import { openWebhookDialog } from '@/components/settings/intranet/WebhookDialog'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -315,6 +316,14 @@ export function useNativeChatContextMenu({
             <AgentSessionContinuationMenuItem disabled={handOffDisabled} onSelect={onHandOff} />
           ) : null}
           {standaloneMenu.sessionItems}
+          {chatSession?.target.kind === 'local' && (
+            <DropdownMenuItem
+              onSelect={() => openWebhookDialog({ kind: 'chat', id: chatSession.sessionId })}
+            >
+              <Webhook />
+              {t('intranet.hooks.manage', 'Manage webhooks')}
+            </DropdownMenuItem>
+          )}
           {showTerminalPaneActions ? (
             <>
               {onSwitchToTerminal ? (

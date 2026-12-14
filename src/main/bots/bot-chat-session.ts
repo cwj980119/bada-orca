@@ -1,5 +1,7 @@
 // A bot's sessions are native chats in its home folder; its Chat is the one ongoing one, shared by the owner in Orca and by its direct messages.
-import { OWNER_ACTS_FOR, type AutomationTriggeredBy } from '../../shared/bots/bot-acts-for'
+import { botMessageBody, type BotRunFields } from './bot-message-body'
+export { botMessageBody, type BotRunFields } from './bot-message-body'
+import { OWNER_ACTS_FOR } from '../../shared/bots/bot-acts-for'
 import type { BotConversationActsFor } from '../runtime/orchestration/db/bot-requests/bot-conversation-acts-for-store'
 import { randomUUID } from 'node:crypto'
 import {
@@ -9,7 +11,6 @@ import {
 import type { AgentMessageSource } from '../../shared/agent-session/journal/agent-session-message-source'
 import type { Bot, BotAgent } from '../../shared/bot-types'
 import { botOnSetup } from '../../shared/bots/bot-agent-setup'
-import type { StructuredAgentSessionFirstMessage } from '../../shared/agent-session/lifecycle/operations/structured-agent-session-create'
 import type { StructuredAgentSessionCreateOptions } from '../native-chat/agent-session-wire/acquisition/structured-agent-session-create-options'
 import { agentSessionSendBodyFingerprint } from '../../shared/agent-session/requests/structured-agent-session-send-mutation'
 import { folderWorkspaceKey } from '../../shared/workspace/identity/workspace-scope'
@@ -33,19 +34,14 @@ import {
 } from '../runtime/agent-session/lifecycle/structured-agent-session-close'
 import type { BotController } from './bot-controller'
 import type { TookOverNotice } from '../../shared/native-chat/took-over-notice'
-import type { AutomationRunMessage } from '../../shared/automations/automation-run-message'
 import { botStartOptions } from './bot-start-options'
 import { supportsIntranetCliDefaults } from '../../shared/intranet/intranet-features'
 import { supportedStructuredSeedOptions } from '../runtime/agent-session/installation/structured-agent-runtime-metadata'
 
+type ChatStore = StructuredAgentSessionHost['deps']['store']
 export type BotChatHost = StructuredAgentTurnHost &
   BotHomeHost & {
-    deps: {
-      store: Pick<
-        StructuredAgentSessionHost['deps']['store'],
-        'getConversation' | 'requireWritableRecord'
-      >
-    }
+    deps: { store: Pick<ChatStore, 'getConversation' | 'requireWritableRecord'> }
   }
 
 export type BotChatDependencies = {
@@ -60,30 +56,6 @@ export type BotChatDependencies = {
   closeChat: (
     sessionId: string
   ) => Promise<Pick<StructuredAgentSessionCloseOutcome, 'stopped' | 'reason'>>
-}
-
-/** What Orca writes on an automation run's message: where what the bot learns came from, who did
- *  the event, and the run itself for the chat's row. */
-export type BotRunFields = {
-  memorySource?: string
-  triggeredBy?: AutomationTriggeredBy
-  automationRun?: AutomationRunMessage
-}
-
-/** A message to a bot's session, as native chat sends it. */
-export function botMessageBody(
-  text: string,
-  run: BotRunFields = {}
-): StructuredAgentSessionFirstMessage['body'] {
-  const { memorySource, triggeredBy, automationRun } = run
-  return {
-    kind: 'message',
-    role: 'user',
-    blocks: [{ type: 'text', text }],
-    ...(memorySource ? { memorySource } : {}),
-    ...(memorySource && triggeredBy ? { triggeredBy } : {}),
-    ...(automationRun ? { origin: 'automation-run' as const, automationRun } : {})
-  }
 }
 
 /** Who a bot chat's message is from: absent, a person; else another agent, or one of Orca's own turns. */
@@ -162,6 +134,10 @@ export function botChatSessions(deps: BotChatDependencies) {
     from?: BotChatSender,
     run?: BotRunFields
   ): Promise<Delivered> => {
+    run?.beforeRun?.()
+    if (run?.beforeSend) {
+      await run.beforeSend(sessionId)
+    }
     const sender =
       from === 'bot-created' || from === 'card-answer'
         ? { origin: from }
@@ -174,10 +150,12 @@ export function botChatSessions(deps: BotChatDependencies) {
     const outcome = await sendAgentTurn({
       kind: 'structured-session',
       host: turnHost,
+      budgetMs: run?.budgetMs,
       sessionId,
       callerKey: `bot-chat:${botId}`,
       turn: {
         body,
+        ...(run?.beforeRun ? { beforeRun: run.beforeRun } : {}),
         ...(from ? {} : { personsMessage: true }),
         operationId: mintAgentSessionOperationId(Date.now()),
         expectedRuntimeFence: host.deps.store.requireWritableRecord(sessionId).lease.runtimeFence,
@@ -218,9 +196,10 @@ export function botChatSessions(deps: BotChatDependencies) {
     from?: BotChatSender,
     run?: BotRunFields
   ): Promise<Delivered> =>
-    deliverUnderLock(botId, async (host, bot, admitting) =>
-      deliver(host, admitting, botId, await open(host, bot), text, from, run)
-    )
+    deliverUnderLock(botId, async (host, bot, admitting) => {
+      run?.beforeRun?.()
+      return deliver(host, admitting, botId, await open(host, bot), text, from, run)
+    })
 
   /** As `sendToChat`, into another of the bot's chats the caller already checked takes mail. */
   const sendToSession = (
@@ -335,10 +314,7 @@ export async function startBotSession(
 }
 
 /** Stops a bot's conversation and removes its tab; its history stays. */
-export function closeBotSession(
-  runtime: OrcaRuntimeService,
-  sessionId: string
-): ReturnType<typeof closeStructuredAgentSessionChild> {
+export function closeBotSession(runtime: OrcaRuntimeService, sessionId: string) {
   return closeStructuredAgentSessionChild(sessionId, { runtime })
 }
 

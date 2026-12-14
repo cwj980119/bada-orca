@@ -13,6 +13,7 @@ import { IntranetSsoSettings } from './sso/IntranetSsoSettings'
 import { IntranetSkillRegistrySettings } from './registry/IntranetSkillRegistrySettings'
 import { ssoSettingError } from './sso/sso-setting-errors'
 import { SshClaudeDiagnostic } from './SshClaudeDiagnostic'
+import { CommandWebhookSettings } from './CommandWebhookSettings'
 import { LocalClaudeConfiguration } from './LocalClaudeConfiguration'
 import { useTranslate } from '@/i18n/use-translate'
 import { emptyIntranetResources } from '../../../../../shared/intranet/intranet-resources'
@@ -168,6 +169,7 @@ export function IntranetSettingsPane({
       />
       <LocalClaudeConfiguration />
       <SshClaudeDiagnostic />
+      <CommandWebhookSettings />
       <CodexModelSettings
         value={draft.cliModels?.codex ?? { model: '', models: [] }}
         onChange={({ model, models }) => {

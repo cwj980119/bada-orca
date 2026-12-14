@@ -46,7 +46,11 @@ const JOURNAL_WAKE = { flushMs: 300, maxWaitMs: 2_000 }
 const unavailable = (reason: BotRunUnavailable): BotTurnEnd => ({ unavailable: reason })
 
 /** How the turn this send started ended. Null while it hasn't. */
-async function readRunTurn(host: BotTurnHost, send: BotRunSend): Promise<BotTurnEnd | null> {
+async function readRunTurn(
+  host: BotTurnHost,
+  send: BotRunSend,
+  onRunning?: () => Promise<void>
+): Promise<BotTurnEnd | null> {
   const { sessionId, clientMessageId } = send
   // Before the journal: a card handed over between the two reads then shows its handoff.
   const history = await host.history({ sessionId, direction: 'tail' })
@@ -89,6 +93,7 @@ async function readRunTurn(host: BotTurnHost, send: BotRunSend): Promise<BotTurn
         pendingStructuredAgentSessionPrompt(work.scope)(item)
     )
   if (sent.turn.state === 'running' || (outcome === 'success' && asking)) {
+    await onRunning?.()
     return null
   }
   return outcome
@@ -102,7 +107,7 @@ async function readRunTurn(host: BotTurnHost, send: BotRunSend): Promise<BotTurn
 /** Started before the prompt is sent, so a turn that ends before its session id is known still
  *  counts. The run re-reads its turn at each turn end and journal change in its session: in a busy
  *  Chat other turns end first, and a turn end is announced only once no queued send is owed. */
-export function watchBotTurnEnds(host: BotTurnHost): BotTurnWatch {
+export function watchBotTurnEnds(host: BotTurnHost, onRunning?: () => Promise<void>): BotTurnWatch {
   const turnEnds = new Map<string, number>()
   let ended = false
   let wake = (): void => {}
@@ -145,7 +150,7 @@ export function watchBotTurnEnds(host: BotTurnHost): BotTurnWatch {
         for (;;) {
           const before = seen()
           // A journal that can't be read can't tell which turn was the run's.
-          const end = await readRunTurn(host, send).catch(() => unavailable('unread'))
+          const end = await readRunTurn(host, send, onRunning).catch(() => unavailable('unread'))
           if (end) {
             return end
           }

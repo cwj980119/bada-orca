@@ -1,7 +1,8 @@
 // The top of a bot's Activity tab: its picture (edited in place), name, what it is doing now or does next,
 // and its settings.
 import { useMemo } from 'react'
-import { Copy, MoreHorizontal, Pause, Play, Settings } from 'lucide-react'
+import { Copy, MoreHorizontal, Pause, Play, Settings, Webhook } from 'lucide-react'
+import { openWebhookDialog } from '../settings/intranet/WebhookDialog'
 import { toast } from 'sonner'
 import { AgentStateDot } from '@/components/agent/status/AgentStateDot'
 import { Button } from '@/components/ui/button'
@@ -229,6 +230,12 @@ export function BotPanelHeader({
             </TooltipContent>
           </Tooltip>
           <DropdownMenuContent align="end">
+            {bot.hostId === 'local' && (
+              <DropdownMenuItem onSelect={() => openWebhookDialog({ kind: 'bot', id: bot.id })}>
+                <Webhook />
+                {t('intranet.hooks.manage', 'Manage webhooks')}
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem
               onSelect={() =>
                 void updateBot(bot, { paused: !bot.paused }).catch((error: unknown) =>
