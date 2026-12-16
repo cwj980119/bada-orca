@@ -76,15 +76,17 @@ export function AgentSshAuthFields({
 
   return (
     <div className="space-y-3">
-      <div className="space-y-1">
-        <p className="text-xs text-muted-foreground">
-          {t(
-            'agentSsh.key',
-            'Verify the host key fingerprint with your administrator before authenticating.'
-          )}
-        </p>
-        <code className="block break-all rounded bg-muted px-2 py-1 text-xs">{fingerprint}</code>
-      </div>
+      {fingerprint && (
+        <div className="space-y-1">
+          <p className="text-xs text-muted-foreground">
+            {t(
+              'agentSsh.key',
+              'Verify the host key fingerprint with your administrator before authenticating.'
+            )}
+          </p>
+          <code className="block break-all rounded bg-muted px-2 py-1 text-xs">{fingerprint}</code>
+        </div>
+      )}
       <div className="space-y-1.5">
         <Label>{t('agentSsh.authMethod', 'Authentication')}</Label>
         <div
@@ -115,7 +117,7 @@ export function AgentSshAuthFields({
           <Input
             id="agent-ssh-password"
             type="password"
-            required={passwordRequired}
+            required={Boolean(fingerprint) && passwordRequired}
             maxLength={4096}
             disabled={busy}
             autoComplete="new-password"
@@ -136,7 +138,7 @@ export function AgentSshAuthFields({
             <div className="flex gap-2">
               <Input
                 id="agent-ssh-key-path"
-                required
+                required={Boolean(fingerprint)}
                 maxLength={1024}
                 disabled={busy}
                 autoComplete="off"

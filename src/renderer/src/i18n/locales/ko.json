@@ -47,6 +47,7 @@
     "editTitle": "SSH 서버 편집 · {{name}}",
     "recheckKey": "서버 키 다시 확인",
     "keyRefreshed": "서버 키 지문을 새로 확인했습니다.",
+    "keyVerified": "서버 키를 확인했습니다. 아래 지문을 확인한 뒤 저장 버튼을 누르세요.",
     "openTerminal": "터미널",
     "save": "신뢰하고 연결 테스트 후 저장",
     "saveChanges": "연결 테스트 후 변경 저장",

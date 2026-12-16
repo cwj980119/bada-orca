@@ -5,7 +5,6 @@ import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import type { ConnectConfig } from 'ssh2'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { setSecretStore } from '../../../shared/secure-storage/secret-store'
 import { readSshIdentityFile } from '../authentication/ssh-identity-file-read'
 import {
   agentSshSettings,
@@ -15,12 +14,24 @@ import {
   listAgentSshForMcp,
   lookupAgentSsh
 } from './agent-ssh-registry'
-import { openAgentSshShell, runAgentSsh } from './agent-ssh-session'
+import {
+  connectAgentSshSession,
+  openAgentSshShell,
+  readAgentHostKey,
+  READY_TIMEOUT,
+  runAgentSsh
+} from './agent-ssh-session'
+import {
+  formatSshConnectError,
+  isHandshakeAlgorithmMismatch,
+  LEGACY_COMPAT_ALGORITHMS
+} from './agent-ssh-connect-errors'
 
 vi.mock('../authentication/ssh2-module-load', () => ({ loadSsh2: () => ({ Client: FakeClient }) }))
 vi.mock('../authentication/ssh-identity-file-read', () => ({
   readSshIdentityFile: vi.fn(async () => ({ contents: Buffer.from('private-key'), problem: null }))
 }))
+vi.mock('../../../shared/secure-storage/secret-store', () => ({ getSecretStore: () => store }))
 const hostKey = Buffer.from('server-key')
 const endpoint = {
   name: 'build',
@@ -75,27 +86,38 @@ class FakeClient extends EventEmitter {
   connect(config: ConnectConfig): void {
     recordClient(this)
     this.config = config
-    // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: ssh2 passes raw host key Buffer to hostVerifier when hostHash is unset.
-    const verify = config.hostVerifier as (key: Buffer) => boolean
-    if (verify(hostKey)) {
+    if (beforeVerification(this)) {
+      return
+    }
+    const verify = config.hostVerifier
+    if (!verify || config.hostHash) {
+      throw new Error('Expected a raw host key verifier')
+    }
+    if (Reflect.apply(verify, undefined, [hostKey])) {
       onVerified(this)
+    } else {
+      this.emit('error', new Error('Handshake failed after host verification'))
+      this.emit('close')
     }
   }
 }
 let client: FakeClient
+const attempts: FakeClient[] = []
 function recordClient(instance: FakeClient): void {
   client = instance
+  attempts.push(instance)
 }
+let beforeVerification: (connection: FakeClient) => boolean
 let onVerified: (connection: FakeClient) => void
 let tempDir: string
 let registry: string
 beforeEach(() => {
   vi.clearAllMocks()
+  attempts.length = 0
+  beforeVerification = () => false
   tempDir = mkdtempSync(join(tmpdir(), 'agent-ssh-'))
   registry = join(tempDir, 'agent-ssh.enc')
   bindAgentSshProfile(() => tempDir)
-  // oxlint-disable-next-line typescript/consistent-type-assertions -- SAFETY: test secret store implements the exact subset of SecretStore used by agent-ssh-registry.
-  setSecretStore(store as Parameters<typeof setSecretStore>[0])
   vi.stubEnv('SSH_AUTH_SOCK', '/tmp/test-agent.sock')
   onVerified = (connection) => connection.emit('ready')
 })
@@ -103,6 +125,133 @@ afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllEnvs()
   rmSync(tempDir, { recursive: true, force: true })
+})
+
+describe('Agent SSH connection diagnostics', () => {
+  const refused =
+    'Connection refused at build.example.test:2222. Check that SSH is running and the port is correct.'
+  const timedOut =
+    'Connection timed out reaching build.example.test:2222. Check network, VPN, or firewall rules.'
+  const unresolved =
+    'Could not resolve host "build.example.test". Check the IP/hostname or import from ~/.ssh/config.'
+  function emitFailure(connection: FakeClient, error: Error): boolean {
+    connection.emit('error', error)
+    connection.emit('close')
+    return true
+  }
+  function mismatch(): Error {
+    return Object.assign(
+      new Error(`Handshake failed: no matching key exchange algorithm ${password.password}`),
+      {
+        level: 'client-handshake'
+      }
+    )
+  }
+  function requireLegacy(connection: FakeClient): boolean {
+    return connection.config.algorithms ? false : emitFailure(connection, mismatch())
+  }
+  function checkRetry(): void {
+    expect(attempts).toHaveLength(2)
+    expect(attempts.at(0)?.config.algorithms).toBeUndefined()
+    expect(attempts.at(0)?.destroy).toHaveBeenCalledOnce()
+    expect(attempts.at(1)?.config.algorithms).toEqual(LEGACY_COMPAT_ALGORITHMS)
+    expect(LEGACY_COMPAT_ALGORITHMS.kex).toContain('diffie-hellman-group1-sha1')
+    expect(LEGACY_COMPAT_ALGORITHMS.serverHostKey).toContain('ssh-rsa')
+    expect(LEGACY_COMPAT_ALGORITHMS.cipher).toContain('aes128-cbc')
+  }
+  function connect(): Promise<string> {
+    return connectAgentSshSession<string>(registration, READY_TIMEOUT, ({ complete }) => {
+      complete('connected')
+    })
+  }
+  it.each([
+    ['ENOTFOUND', unresolved],
+    ['EAI_AGAIN', unresolved],
+    ['ECONNREFUSED', refused],
+    ['ETIMEDOUT', timedOut]
+  ])('reports %s during host key discovery', async (code, message) => {
+    beforeVerification = (connection) =>
+      emitFailure(connection, Object.assign(new Error(password.password), { code }))
+    await expect(readAgentHostKey(endpoint)).rejects.toThrow(new Error(message))
+    expect(attempts).toHaveLength(1)
+    expect(client.destroy).toHaveBeenCalledOnce()
+  })
+  it('reports a timeout when host key discovery receives no events', async () => {
+    vi.useFakeTimers()
+    beforeVerification = () => true
+    const check = expect(readAgentHostKey(endpoint)).rejects.toThrow(new Error(timedOut))
+    await vi.advanceTimersByTimeAsync(READY_TIMEOUT)
+    await check
+    expect(client.destroy).toHaveBeenCalledOnce()
+  })
+  it('preserves the fingerprint when ssh2 rejects the discovery handshake', async () => {
+    await expect(readAgentHostKey(endpoint)).resolves.toBe(endpoint.fingerprint)
+    expect(attempts).toHaveLength(1)
+    expect(client.destroy).toHaveBeenCalledOnce()
+  })
+  it('retries host key discovery once with legacy algorithms', async () => {
+    beforeVerification = requireLegacy
+    await expect(readAgentHostKey(endpoint)).resolves.toBe(endpoint.fingerprint)
+    checkRetry()
+    expect(client.config.password).toBeUndefined()
+  })
+  it('reports connection refusal before authentication', async () => {
+    beforeVerification = (connection) =>
+      emitFailure(connection, Object.assign(new Error(password.password), { code: 'ECONNREFUSED' }))
+    await expect(connect()).rejects.toThrow(new Error(refused))
+    expect(attempts).toHaveLength(1)
+  })
+  it('retries a session with legacy algorithms and verifies the host key', async () => {
+    beforeVerification = requireLegacy
+    await expect(connect()).resolves.toBe('connected')
+    checkRetry()
+    expect(client.config.password).toBe(password.password)
+  })
+  it.each(['discovery', 'session'])(
+    'limits %s to one retry and redacts handshake errors',
+    async (kind) => {
+      beforeVerification = (connection) => emitFailure(connection, mismatch())
+      const request = kind === 'discovery' ? readAgentHostKey(endpoint) : connect()
+      await expect(request).rejects.toThrow(
+        new Error(
+          'SSH handshake failed with build.example.test:2222 (no matching key exchange algorithm).'
+        )
+      )
+      checkRetry()
+    }
+  )
+  it('does not retry negotiation errors after host verification', async () => {
+    onVerified = (connection) => connection.emit('error', mismatch())
+    await expect(connect()).rejects.toThrow(/SSH handshake failed with build.example.test:2222/)
+    expect(attempts).toHaveLength(1)
+  })
+  it('keeps authentication failures private even when their text mentions negotiation', async () => {
+    const error = Object.assign(mismatch(), { level: 'client-authentication' })
+    onVerified = (connection) => connection.emit('error', error)
+    await expect(connect()).rejects.toThrow(
+      new Error('SSH login failed. Check the server, username and password.')
+    )
+    expect(attempts).toHaveLength(1)
+  })
+  it('classifies timeout levels, unreachable hosts, resets and unknown errors safely', () => {
+    const format = (error: unknown): string => formatSshConnectError(error, endpoint, 'fallback')
+    expect(format({ level: 'client-timeout' })).toBe(timedOut)
+    expect(format(new Error('Timed out while waiting'))).toBe(timedOut)
+    for (const code of ['ENETUNREACH', 'EHOSTUNREACH']) {
+      expect(format({ code })).toBe(
+        'Host build.example.test:2222 is unreachable. Check your network or VPN connection.'
+      )
+    }
+    for (const code of ['ECONNRESET', 'EPIPE']) {
+      expect(format({ code })).toBe(
+        'Connection reset by build.example.test:2222 during SSH handshake.'
+      )
+    }
+    expect(format(new Error(password.password))).toBe('fallback')
+    expect(format(null)).toBe('fallback')
+    expect(isHandshakeAlgorithmMismatch(new Error('No matching cipher'))).toBe(true)
+    expect(isHandshakeAlgorithmMismatch(new Error('Authentication failed'))).toBe(false)
+  })
 })
 
 describe('Agent SSH registry', () => {
@@ -151,7 +300,7 @@ describe('Agent SSH registry', () => {
     )
     await agentSshSettings.update({ ...update, allowAgentExec: true })
     expect(client.exec).toHaveBeenCalledWith('true', expect.any(Function))
-    expect(listAgentSshForMcp()).toEqual([summary])
+    expect(listAgentSsh()).toEqual([summary])
   })
   it('checks exec on register and test and explains how to handle refusal', async () => {
     await agentSshSettings.register(registration)
@@ -297,6 +446,7 @@ describe('Agent SSH authentication', () => {
     ).rejects.toThrow(/host key changed/i)
     expect(onVerified).not.toHaveBeenCalled()
     expect(client.destroy).toHaveBeenCalledOnce()
+    expect(attempts).toHaveLength(1)
   })
   it('reports login errors without exposing the underlying error', async () => {
     onVerified = (connection) => connection.emit('error', new Error(password.password))

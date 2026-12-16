@@ -47,6 +47,7 @@
     "editTitle": "Edit SSH server · {{name}}",
     "recheckKey": "Re-check host key",
     "keyRefreshed": "Host key fingerprint refreshed.",
+    "keyVerified": "Host key verified. Review the fingerprint below and click Trust, test and save.",
     "openTerminal": "Terminal",
     "save": "Trust, test and save",
     "saveChanges": "Test and save changes",

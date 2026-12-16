@@ -127,6 +127,12 @@ export function AgentSshServerForm({
     const endpoint = { ...draft, host: currentHost, port: currentPort }
     if (!effectiveFingerprint) {
       await verifyCurrentHostKey()
+      onMessage(
+        t(
+          'agentSsh.keyVerified',
+          'Host key verified. Review the fingerprint below and click Trust, test and save.'
+        )
+      )
       return
     }
     if (isPubKeySelected) {
@@ -202,7 +208,7 @@ export function AgentSshServerForm({
             ? t('agentSsh.editTitle', 'Edit SSH server · {{name}}', { name: editing.name })
             : t('agentSsh.add', 'Add SSH server')}
         </p>
-        {editing && effectiveFingerprint && (
+        {effectiveFingerprint && (
           <Button
             type="button"
             variant="ghost"
@@ -219,10 +225,7 @@ export function AgentSshServerForm({
           </Button>
         )}
       </div>
-      <fieldset
-        disabled={busy || (!editing && !!effectiveFingerprint)}
-        className="grid grid-cols-2 gap-3"
-      >
+      <fieldset disabled={busy} className="grid grid-cols-2 gap-3">
         {(['name', 'host', 'username', 'port'] as const).map((field) => (
           <div className="space-y-1.5" key={field}>
             <Label htmlFor={`agent-ssh-${field}`}>{labels[field]}</Label>
@@ -240,84 +243,63 @@ export function AgentSshServerForm({
           </div>
         ))}
       </fieldset>
-      {effectiveFingerprint && (
-        <AgentSshAuthFields
-          editing={editing}
-          endpointChanged={endpointChanged}
-          fingerprint={effectiveFingerprint}
-          authType={authType}
-          allowAgentExec={allowAgentExec}
-          password={password}
-          keyPath={keyPath}
-          passphrase={passphrase}
-          clearSavedPassphrase={clearSavedPassphrase}
-          isPubKeySelected={isPubKeySelected}
-          defaultKeys={defaultKeys}
-          canPickKeyFile={Boolean(api.pickKeyFile)}
-          busy={busy}
-          onAuthTypeChange={(next) => {
-            setAuthType(next)
-            onError('')
-          }}
-          onAllowAgentExecChange={setAllowAgentExec}
-          onPasswordChange={setPassword}
-          onKeyPathChange={(next) => {
-            setKeyPath(next)
-            onError('')
-          }}
-          onPassphraseChange={(next) => {
-            setPassphrase(next)
-            if (next) {
-              setClearSavedPassphrase(false)
-            }
-          }}
-          onToggleClearSavedPassphrase={() => setClearSavedPassphrase((prev) => !prev)}
-          onPickKeyFile={() => void pickKeyFile()}
+      <AgentSshAuthFields
+        editing={editing}
+        endpointChanged={endpointChanged}
+        fingerprint={effectiveFingerprint}
+        authType={authType}
+        allowAgentExec={allowAgentExec}
+        password={password}
+        keyPath={keyPath}
+        passphrase={passphrase}
+        clearSavedPassphrase={clearSavedPassphrase}
+        isPubKeySelected={isPubKeySelected}
+        defaultKeys={defaultKeys}
+        canPickKeyFile={Boolean(api.pickKeyFile)}
+        busy={busy}
+        onAuthTypeChange={(next) => {
+          setAuthType(next)
+          onError('')
+        }}
+        onAllowAgentExecChange={setAllowAgentExec}
+        onPasswordChange={setPassword}
+        onKeyPathChange={(next) => {
+          setKeyPath(next)
+          onError('')
+        }}
+        onPassphraseChange={(next) => {
+          setPassphrase(next)
+          if (next) {
+            setClearSavedPassphrase(false)
+          }
+        }}
+        onToggleClearSavedPassphrase={() => setClearSavedPassphrase((prev) => !prev)}
+        onPickKeyFile={() => void pickKeyFile()}
+      />
+      <div className="space-y-1.5">
+        <Label htmlFor="agent-ssh-startup-command">
+          {t('agentSsh.startupCommand', 'Startup command (optional)')}
+        </Label>
+        <Input
+          id="agent-ssh-startup-command"
+          autoComplete="off"
+          disabled={busy}
+          maxLength={4096}
+          placeholder={t('agentSsh.startupCommandPlaceholder', 'e.g. tmux attach || tmux')}
+          value={startupCommand}
+          onChange={(event) => setStartupCommand(event.target.value)}
         />
-      )}
-      {effectiveFingerprint && (
-        <div className="space-y-1.5">
-          <Label htmlFor="agent-ssh-startup-command">
-            {t('agentSsh.startupCommand', 'Startup command (optional)')}
-          </Label>
-          <Input
-            id="agent-ssh-startup-command"
-            autoComplete="off"
-            disabled={busy}
-            maxLength={4096}
-            placeholder={t('agentSsh.startupCommandPlaceholder', 'e.g. tmux attach || tmux')}
-            value={startupCommand}
-            onChange={(event) => setStartupCommand(event.target.value)}
-          />
-          <p className="text-2xs text-muted-foreground">
-            {t(
-              'agentSsh.startupCommandHelp',
-              'Sent automatically once after opening an interactive SSH terminal tab.'
-            )}
-          </p>
-        </div>
-      )}
+        <p className="text-2xs text-muted-foreground">
+          {t(
+            'agentSsh.startupCommandHelp',
+            'Sent automatically once after opening an interactive SSH terminal tab.'
+          )}
+        </p>
+      </div>
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={onCancel}>
           {t('agentSsh.cancel', 'Cancel')}
         </Button>
-        {!editing && effectiveFingerprint && (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={busy}
-            onClick={() => {
-              setVerifiedHostKey(null)
-              setPassword('')
-              setKeyPath('')
-              setPassphrase('')
-              onError('')
-            }}
-          >
-            {t('agentSsh.back', 'Back')}
-          </Button>
-        )}
         <Button
           type="submit"
           size="sm"
