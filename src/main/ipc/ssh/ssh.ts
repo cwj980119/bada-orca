@@ -10,6 +10,7 @@ import {
   listAgentSsh,
   listDefaultAgentSshKeys
 } from '../../ssh/agent-ssh/agent-ssh-registry'
+import { bindAgentSshSyncProfile } from '../../ssh/agent-ssh/agent-ssh-sync-service'
 import { SshConnectionStore } from '../../ssh/targets/ssh-connection-store'
 import { awaitSignInForCredentialHosts } from './ssh-sign-in-requirement'
 import {
@@ -189,6 +190,7 @@ export async function registerSshHandlers(
 
   registerSshTargetCrudHandlers(handle)
   bindAgentSshProfile(() => store.getProfileStorageDirectory())
+  bindAgentSshSyncProfile(() => store.getProfileStorageDirectory())
   handle('ssh:agentList', () => listAgentSsh())
   handle('ssh:agentFingerprint', (_, input) => agentSshSettings.fingerprint(input))
   handle('ssh:agentRegister', (_, input) => agentSshSettings.register(input))

@@ -14,6 +14,7 @@ import {
   lookupAgentSsh
 } from './agent-ssh-registry'
 import { openAgentSshShell } from './agent-ssh-session'
+import { evictAgentSshSftpPool } from './agent-ssh-sftp-pool'
 import {
   MAX_SFTP_PREVIEW_BYTES,
   MAX_SFTP_WRITE_BYTES,
@@ -143,6 +144,7 @@ beforeEach(() => {
   channel = new FakeChannel()
 })
 afterEach(() => {
+  evictAgentSshSftpPool()
   vi.useRealTimers()
 })
 
@@ -158,7 +160,6 @@ describe('Agent SSH SFTP', () => {
       ['Link', 'symlink', '/home/alice/Link'],
       ['Zebra', 'file', '/home/alice/Zebra']
     ])
-    expect(destroy).toHaveBeenCalledOnce()
   })
   it('reads UTF-8 text and reports its byte size', async () => {
     await expect(readAgentSshSftpFile(entry, '/notes')).resolves.toEqual({
@@ -168,7 +169,6 @@ describe('Agent SSH SFTP', () => {
       truncated: false,
       binary: false
     })
-    expect(destroy).toHaveBeenCalledOnce()
   })
   it('detects an embedded NUL byte', async () => {
     bytes = Buffer.from([65, 0, 66])
@@ -202,7 +202,6 @@ describe('Agent SSH SFTP', () => {
     expect(sftp.mkdir).toHaveBeenCalledWith('/work', expect.any(Function))
     expect(sftp.unlink).toHaveBeenCalledWith('/work/file', expect.any(Function))
     expect(sftp.rmdir).toHaveBeenCalledWith('/work', expect.any(Function))
-    expect(destroy).toHaveBeenCalledTimes(3)
   })
   it('uploads by basename and downloads to the selected local path', async () => {
     const local = join(tmpdir(), 'notes.txt')
@@ -215,11 +214,11 @@ describe('Agent SSH SFTP', () => {
       savedPath: local
     })
     expect(sftp.fastGet).toHaveBeenCalledWith(remote, local, expect.any(Function))
-    expect(destroy).toHaveBeenCalledTimes(2)
   })
-  it('closes the client when an operation fails', async () => {
-    sftp.unlink.mockImplementationOnce((_path, cb) => cb(new Error('Permission denied')))
+  it('propagates operation errors and closes the pooled client on eviction', async () => {
+    sftp.unlink.mockImplementation((_path, cb) => cb(new Error('Permission denied')))
     await expect(removeAgentSshSftp(entry, '/file', 'file')).rejects.toThrow()
+    evictAgentSshSftpPool(entry.name)
     expect(destroy).toHaveBeenCalledOnce()
   })
 })

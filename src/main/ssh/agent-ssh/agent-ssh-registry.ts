@@ -19,6 +19,7 @@ import {
   type AgentSshServerSummary
 } from '../../../shared/remote-runtime/ssh/agent-ssh'
 import { readAgentHostKey, runAgentSsh, verifyAgentSshExec } from './agent-ssh-session'
+import { evictAgentSshSftpPool } from './agent-ssh-sftp-pool'
 
 let profileDirectory: (() => string) | undefined
 let pendingWrite = Promise.resolve()
@@ -226,6 +227,8 @@ export const agentSshSettings = {
       }
       checkName(current, entry.name, previousName)
       current[current.indexOf(original)] = entry
+      evictAgentSshSftpPool(previousName)
+      evictAgentSshSftpPool(entry.name)
     })
   },
   async test(name: string) {
@@ -237,6 +240,7 @@ export const agentSshSettings = {
       const entry = named(entries, parsedName)
       if (entry) {
         entries.splice(entries.indexOf(entry), 1)
+        evictAgentSshSftpPool(parsedName)
       }
     })
   }

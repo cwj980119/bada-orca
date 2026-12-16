@@ -21,7 +21,14 @@ export type { AgentSshShellHandle, AgentSshShellOptions } from './agent-ssh-shel
 export { openAgentSshShell, verifyAgentSshExec } from './agent-ssh-shell'
 
 function connectionConfig({ host, port, username }: AgentSshEndpoint): ConnectConfig {
-  return { host, port, username, readyTimeout: READY_TIMEOUT }
+  return {
+    host,
+    port,
+    username,
+    readyTimeout: READY_TIMEOUT,
+    keepaliveInterval: 15000,
+    keepaliveCountMax: 3
+  }
 }
 
 // Host-key discovery always refuses the handshake before authentication.

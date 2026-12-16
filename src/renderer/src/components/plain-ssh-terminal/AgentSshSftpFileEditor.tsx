@@ -25,6 +25,7 @@ export function AgentSshSftpFileEditor({
   const t = useTranslate()
   const basename = file.path.split('/').at(-1) || file.path
   const dirty = draft !== file.content
+  const canSave = dirty && !saving && !file.binary && !file.truncated
   const backLabel = t('agentSsh.sftp.back', 'Back to files')
   const downloadLabel = t('agentSsh.sftp.download', 'Download')
 
@@ -45,13 +46,7 @@ export function AgentSshSftpFileEditor({
         <span className="min-w-0 flex-1 truncate text-xs font-medium" title={file.path}>
           {basename}
         </span>
-        <Button
-          type="button"
-          variant="default"
-          size="xs"
-          disabled={!dirty || saving || file.binary || file.truncated}
-          onClick={onSave}
-        >
+        <Button type="button" variant="default" size="xs" disabled={!canSave} onClick={onSave}>
           <Save className="size-3.5" />
           {saving ? t('agentSsh.sftp.saving', 'Saving…') : t('agentSsh.sftp.save', 'Save')}
         </Button>
@@ -72,7 +67,7 @@ export function AgentSshSftpFileEditor({
           <p className="text-xs text-muted-foreground">
             {t('agentSsh.sftp.binary', 'Binary files cannot be edited inline.')}
           </p>
-          <Button type="button" variant="outline" size="sm" onClick={onDownload}>
+          <Button type="button" variant="outline" size="sm" disabled={saving} onClick={onDownload}>
             <Download className="size-3.5" />
             {downloadLabel}
           </Button>
@@ -92,13 +87,22 @@ export function AgentSshSftpFileEditor({
       ) : (
         <textarea
           aria-label={t('agentSsh.sftp.editor', 'Edit {{name}}', { name: basename })}
-          className="min-h-0 w-full flex-1 resize-none bg-background p-2.5 font-mono text-xs leading-relaxed outline-none"
+          className="min-h-0 w-full flex-1 resize-none overflow-auto bg-background p-2.5 font-mono text-xs leading-relaxed outline-none scrollbar-sleek"
           value={draft}
           readOnly={saving}
           spellCheck={false}
           autoCapitalize="off"
           autoCorrect="off"
           onChange={(event) => onDraftChange(event.target.value)}
+          onKeyDown={(event) => {
+            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+              event.preventDefault()
+              event.stopPropagation()
+              if (canSave && !event.repeat) {
+                onSave()
+              }
+            }
+          }}
         />
       )}
     </div>

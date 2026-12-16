@@ -22,6 +22,10 @@ import type { PreloadApi } from '../../api-types'
 
 import type { AgentSshSettings } from '../../../shared/remote-runtime/ssh/agent-ssh'
 import type { AgentSshSftpApi } from '../../../shared/remote-runtime/ssh/agent-ssh-sftp'
+import type {
+  AgentSshSyncApi,
+  AgentSshSyncState
+} from '../../../shared/remote-runtime/ssh/agent-ssh-sync'
 
 export const sshApi = {
   agentServers: {
@@ -42,10 +46,32 @@ export const sshApi = {
     mkdir: (name, remotePath) => ipcRenderer.invoke('ssh:agentSftpMkdir', name, remotePath),
     remove: (name, remotePath, kind) =>
       ipcRenderer.invoke('ssh:agentSftpRemove', name, remotePath, kind),
+    rename: (name, oldPath, newPath) =>
+      ipcRenderer.invoke('ssh:agentSftpRename', name, oldPath, newPath),
     uploadFile: (name, remoteDir) => ipcRenderer.invoke('ssh:agentSftpUpload', name, remoteDir),
     downloadFile: (name, remotePath) =>
       ipcRenderer.invoke('ssh:agentSftpDownload', name, remotePath)
   } satisfies AgentSshSftpApi,
+  agentSync: {
+    list: () => ipcRenderer.invoke('ssh:agentSyncList'),
+    save: (input) => ipcRenderer.invoke('ssh:agentSyncSave', input),
+    remove: (id) => ipcRenderer.invoke('ssh:agentSyncRemove', id),
+    startWatch: (id) => ipcRenderer.invoke('ssh:agentSyncStartWatch', id),
+    stopWatch: (id) => ipcRenderer.invoke('ssh:agentSyncStopWatch', id),
+    setPaused: (id, paused) => ipcRenderer.invoke('ssh:agentSyncSetPaused', id, paused),
+    push: (id) => ipcRenderer.invoke('ssh:agentSyncPush', id),
+    pull: (id) => ipcRenderer.invoke('ssh:agentSyncPull', id),
+    pickLocalFolder: () => ipcRenderer.invoke('ssh:agentSyncPickLocalFolder'),
+    onStateChanged: (callback) => {
+      const listener = (_event: Electron.IpcRendererEvent, states: AgentSshSyncState[]): void => {
+        callback(states)
+      }
+      ipcRenderer.on('ssh:agentSyncStateChanged', listener)
+      return () => {
+        ipcRenderer.removeListener('ssh:agentSyncStateChanged', listener)
+      }
+    }
+  } satisfies AgentSshSyncApi,
   listTargets: (): Promise<SshTarget[]> => ipcRenderer.invoke('ssh:listTargets'),
 
   listRemovedTargetLabels: (): Promise<Record<string, string>> =>

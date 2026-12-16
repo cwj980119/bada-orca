@@ -11,9 +11,21 @@ import {
   mkdirAgentSshSftp,
   readAgentSshSftpFile,
   removeAgentSshSftp,
+  renameAgentSshSftp,
   uploadAgentSshSftpFile,
   writeAgentSshSftpFile
 } from '../../ssh/agent-ssh/agent-ssh-sftp'
+import {
+  listAgentSshSyncStates,
+  pullAgentSshSync,
+  pushAgentSshSync,
+  removeAgentSshSyncProfile,
+  saveAgentSshSyncProfile,
+  setAgentSshSyncPaused,
+  startAgentSshSyncWatch,
+  stopAgentSshSyncWatch,
+  subscribeAgentSshSyncState
+} from '../../ssh/agent-ssh/agent-ssh-sync-service'
 
 type SshIpcHandle = (
   channel: string,
@@ -58,6 +70,14 @@ export function registerAgentSshSftpHandlers(
     )
   )
 
+  handle('ssh:agentSftpRename', (_, name, oldPath, newPath) =>
+    renameAgentSshSftp(
+      lookupAgentSsh(String(name ?? '')),
+      agentSshSftpPath.parse(oldPath),
+      agentSshSftpPath.parse(newPath)
+    )
+  )
+
   handle('ssh:agentSftpUpload', async (_, name, remoteDir) => {
     const entry = lookupAgentSsh(String(name ?? ''))
     const targetDir = agentSshSftpPath.parse(remoteDir)
@@ -89,5 +109,32 @@ export function registerAgentSshSftpHandlers(
       return null
     }
     return downloadAgentSshSftpFile(entry, targetPath, picked.filePath)
+  })
+
+  handle('ssh:agentSyncList', () => listAgentSshSyncStates())
+  handle('ssh:agentSyncSave', (_, input) => saveAgentSshSyncProfile(input))
+  handle('ssh:agentSyncRemove', (_, id) => removeAgentSshSyncProfile(String(id ?? '')))
+  handle('ssh:agentSyncStartWatch', (_, id) => startAgentSshSyncWatch(String(id ?? '')))
+  handle('ssh:agentSyncStopWatch', (_, id) => stopAgentSshSyncWatch(String(id ?? '')))
+  handle('ssh:agentSyncSetPaused', (_, id, paused) =>
+    setAgentSshSyncPaused(String(id ?? ''), Boolean(paused))
+  )
+  handle('ssh:agentSyncPush', (_, id) => pushAgentSshSync(String(id ?? '')))
+  handle('ssh:agentSyncPull', (_, id) => pullAgentSshSync(String(id ?? '')))
+  handle('ssh:agentSyncPickLocalFolder', async () => {
+    const options: Electron.OpenDialogOptions = {
+      properties: ['openDirectory', 'createDirectory']
+    }
+    const parentWindow = getCurrentMainWindow()
+    const picked = parentWindow
+      ? await dialog.showOpenDialog(parentWindow, options)
+      : await dialog.showOpenDialog(options)
+    return picked.canceled || picked.filePaths.length === 0 ? null : picked.filePaths[0]
+  })
+  subscribeAgentSshSyncState((states) => {
+    const win = getCurrentMainWindow()
+    if (win && !win.isDestroyed()) {
+      win.webContents.send('ssh:agentSyncStateChanged', states)
+    }
   })
 }

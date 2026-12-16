@@ -12,7 +12,7 @@ import {
   type AgentSshSftpRemoveKind,
   type AgentSshSftpUploadResult
 } from '../../../shared/remote-runtime/ssh/agent-ssh-sftp'
-import { connectAgentSshSession, READY_TIMEOUT } from './agent-ssh-session'
+import { withPooledAgentSshSftp } from './agent-ssh-sftp-pool'
 
 export const MAX_SFTP_PREVIEW_BYTES = 512 * 1024
 export const MAX_SFTP_WRITE_BYTES = 2 * 1024 * 1024
@@ -25,35 +25,7 @@ function withSftp<T>(
   operation: (sftp: SFTPWrapper) => Promise<T>,
   timeout = SFTP_TIMEOUT
 ): Promise<T> {
-  return connectAgentSshSession<T>(
-    entry,
-    READY_TIMEOUT,
-    ({ client, complete, fail, active, resetTimeout }) => {
-      resetTimeout(timeout, 'SFTP operation timed out. Remote completion is unknown.')
-      client.sftp((error, sftp) => {
-        if (!active()) {
-          return
-        }
-        if (error) {
-          fail('Could not open the SFTP session.')
-          return
-        }
-        sftp.on('error', () => fail('SFTP connection failed.'))
-        sftp.once('close', () => {
-          if (active()) {
-            fail('SFTP disconnected before completion.')
-          }
-        })
-        // The session owns the client and destroys it on both complete and fail.
-        void operation(sftp).then(
-          (result) => complete(result),
-          (reason: unknown) => {
-            fail(reason instanceof Error ? reason.message : 'SFTP operation failed.')
-          }
-        )
-      })
-    }
-  )
+  return withPooledAgentSshSftp(entry, operation, timeout)
 }
 
 function request<T>(
@@ -204,6 +176,52 @@ export async function mkdirAgentSshSftp(
   return withSftp(entry, async (sftp) => {
     const path = await resolvePath(sftp, target)
     await action((done) => sftp.mkdir(path, done))
+  })
+}
+
+export async function ensureAgentSshRemoteDir(sftp: SFTPWrapper, remoteDir: string): Promise<void> {
+  const target = posix.normalize(remoteDir)
+  let current = posix.isAbsolute(target) ? '/' : '.'
+  for (const part of target.split('/')) {
+    if (!part || part === '.') {
+      continue
+    }
+    current = posix.join(current, part)
+    if (part === '..') {
+      continue
+    }
+    const path = current
+    const stat = (): Promise<Stats> => request<Stats>((done) => sftp.stat(path, done))
+    const existing = await stat().catch(() => undefined)
+    if (existing) {
+      if (!existing.isDirectory()) {
+        throw new Error(`Remote path is not a directory: ${path}`)
+      }
+      continue
+    }
+    try {
+      await action((done) => sftp.mkdir(path, done))
+    } catch (error) {
+      // SFTP v3 servers may report a generic failure when another writer wins the race.
+      const created = await stat().catch(() => undefined)
+      if (!created?.isDirectory()) {
+        throw error
+      }
+    }
+  }
+}
+
+export async function renameAgentSshSftp(
+  entry: AgentSshRegistration,
+  oldPath: string,
+  newPath: string
+): Promise<void> {
+  const source = agentSshSftpPath.parse(oldPath)
+  const destination = agentSshSftpPath.parse(newPath)
+  return withSftp(entry, async (sftp) => {
+    const from = await resolvePath(sftp, source)
+    const to = await resolvePath(sftp, destination)
+    await action((done) => sftp.rename(from, to, done))
   })
 }
 

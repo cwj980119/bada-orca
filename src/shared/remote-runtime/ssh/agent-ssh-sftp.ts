@@ -46,6 +46,7 @@ export type AgentSshSftpApi = {
   readFile: (name: string, remotePath: string) => Promise<AgentSshSftpReadResult>
   writeFile: (name: string, remotePath: string, content: string) => Promise<void>
   mkdir: (name: string, remotePath: string) => Promise<void>
+  rename: (name: string, oldPath: string, newPath: string) => Promise<void>
   remove: (name: string, remotePath: string, kind: AgentSshSftpRemoveKind) => Promise<void>
   uploadFile: (name: string, remoteDir: string) => Promise<AgentSshSftpUploadResult | null>
   downloadFile: (name: string, remotePath: string) => Promise<AgentSshSftpDownloadResult | null>
