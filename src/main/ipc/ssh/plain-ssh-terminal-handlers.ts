@@ -1,4 +1,4 @@
-/** IPC for plain SSH terminals; the renderer names a saved target id and never any argv. */
+/** IPC for plain SSH terminals. The renderer names a saved target or registered agent server and never any argv. */
 import { homedir } from 'node:os'
 import { ipcMain, type WebContents } from 'electron'
 import {
@@ -6,6 +6,8 @@ import {
   type PlainSshTerminalEvent
 } from '../../../shared/terminal/runtime/plain-ssh-terminal'
 import { isSshHostMoveBlocked } from '../../../shared/remote-runtime/ssh/ssh-host-move-blocked'
+import { lookupAgentSsh } from '../../ssh/agent-ssh/agent-ssh-registry'
+import { openAgentSshShell } from '../../ssh/agent-ssh/agent-ssh-session'
 import { mayUserSshConfigClaimAlias } from '../../ssh/config/ssh-config-alias-claim'
 import { getSshHostServerStatus } from '../../ssh/host-server/ssh-host-server-status'
 import { getSshTargetRegistryStore } from '../../ssh/targets/ssh-target-registry'
@@ -24,6 +26,8 @@ import {
 const deps: PlainSshTerminalDeps = {
   getTarget: (targetId) => getSshTargetRegistryStore()?.getTarget(targetId),
   isMoveBlocked: (targetId) => isSshHostMoveBlocked(getSshHostServerStatus(targetId)),
+  lookupAgentServer: lookupAgentSsh,
+  openAgentShell: openAgentSshShell,
   findSsh: findSystemSsh,
   mayConfigClaimAlias: mayUserSshConfigClaimAlias,
   loadPtySpawn: async () => {
@@ -67,21 +71,42 @@ export function registerPlainSshTerminalHandlers(
   ipcMain.removeAllListeners(close)
   ipcMain.removeAllListeners(ack)
 
-  handle(open, async (ipcEvent, args: { targetId?: unknown; cols?: unknown; rows?: unknown }) => {
-    const sender = ipcEvent.sender
-    endSessionsWithOwner(sender)
-    return openPlainSshTerminal(
-      deps,
-      { targetId: args?.targetId, cols: args?.cols, rows: args?.rows, owner: sender.id },
-      (payload: PlainSshTerminalEvent) => {
-        if (sender.isDestroyed()) {
-          return false
-        }
-        sender.send(event, payload)
-        return true
+  handle(
+    open,
+    async (
+      ipcEvent,
+      args: {
+        targetId?: unknown
+        agentServerName?: unknown
+        quickOpen?: unknown
+        instanceId?: unknown
+        cols?: unknown
+        rows?: unknown
       }
-    )
-  })
+    ) => {
+      const sender = ipcEvent.sender
+      endSessionsWithOwner(sender)
+      return openPlainSshTerminal(
+        deps,
+        {
+          targetId: args?.targetId,
+          agentServerName: args?.agentServerName,
+          quickOpen: args?.quickOpen,
+          instanceId: args?.instanceId,
+          cols: args?.cols,
+          rows: args?.rows,
+          owner: sender.id
+        },
+        (payload: PlainSshTerminalEvent) => {
+          if (sender.isDestroyed()) {
+            return false
+          }
+          sender.send(event, payload)
+          return true
+        }
+      )
+    }
+  )
   ipcMain.on(write, (ipcEvent, args: { sessionId?: unknown; data?: unknown }) => {
     writePlainSshTerminal(args?.sessionId, ipcEvent.sender.id, args?.data)
   })

@@ -1,4 +1,4 @@
-/** The plain SSH terminal's IPC contract: open by saved target id, then talk by session id. */
+/** The plain SSH terminal's IPC contract: open by saved target id or registered agent server name, then talk by session id. */
 export const PLAIN_SSH_TERMINAL_CHANNELS = {
   open: 'plainSsh:open',
   write: 'plainSsh:write',
@@ -9,10 +9,17 @@ export const PLAIN_SSH_TERMINAL_CHANNELS = {
   event: 'plainSsh:event'
 } as const
 
+export type PlainSshTerminalOpenArgs =
+  | { targetId: string; cols: number; rows: number; quickOpen?: boolean; instanceId?: string }
+  | { agentServerName: string; cols: number; rows: number; instanceId?: string }
+
 export type PlainSshTerminalOpenResult =
   | { ok: true; sessionId: string; label: string }
-  /** `already-open`: another window holds this host's one session. */
-  | { ok: false; reason: 'unknown-target' | 'not-blocked' | 'already-open' }
+  /** `already-open`: another window holds the requested session slot. */
+  | {
+      ok: false
+      reason: 'unknown-target' | 'unknown-agent-server' | 'not-blocked' | 'already-open'
+    }
   /** A newer open from the same window, a reload or quit took this one's place. */
   | { ok: false; reason: 'cancelled' }
   | { ok: false; reason: 'ssh-missing' | 'spawn-failed'; message: string }

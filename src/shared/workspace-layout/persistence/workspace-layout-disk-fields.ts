@@ -132,6 +132,7 @@ const ROW = {
   agentLaunchPane: 'unwritten',
   pendingActivationSpawn: 'unwritten',
   recovery: 'unwritten',
+  plainSshSource: 'unwritten',
   restoredFromSession: 'unwritten',
   sessionTitleFromHost: 'unwritten'
 } as const satisfies Record<keyof TerminalTab, DiskFieldWritten>

@@ -2,15 +2,12 @@ import { ipcRenderer } from 'electron'
 import {
   PLAIN_SSH_TERMINAL_CHANNELS,
   type PlainSshTerminalEvent,
+  type PlainSshTerminalOpenArgs,
   type PlainSshTerminalOpenResult
 } from '../../../shared/terminal/runtime/plain-ssh-terminal'
 
 export type PlainSshTerminalApi = {
-  open: (args: {
-    targetId: string
-    cols: number
-    rows: number
-  }) => Promise<PlainSshTerminalOpenResult>
+  open: (args: PlainSshTerminalOpenArgs) => Promise<PlainSshTerminalOpenResult>
   write: (args: { sessionId: string; data: string }) => void
   resize: (args: { sessionId: string; cols: number; rows: number }) => void
   close: (args: { sessionId: string }) => void

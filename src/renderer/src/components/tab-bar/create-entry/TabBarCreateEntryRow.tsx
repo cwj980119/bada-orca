@@ -9,6 +9,7 @@ import {
   Loader2,
   MessageSquare,
   Search,
+  Server,
   Smartphone,
   TerminalSquare
 } from 'lucide-react'
@@ -294,14 +295,18 @@ function getActionPresentation(
         <FileText className="size-3.5 shrink-0" aria-hidden="true" />
       ) : option.option.kind === 'new-simulator' || option.option.kind === 'go-to-simulator' ? (
         <Smartphone className="size-3.5 shrink-0" aria-hidden="true" />
+      ) : option.option.kind === 'open-ssh-server' ? (
+        <Server className="size-3.5 shrink-0" aria-hidden="true" />
       ) : (
         <TerminalSquare className="size-3.5 shrink-0" aria-hidden="true" />
       )
+    const sshDetail =
+      option.option.kind === 'open-ssh-server' ? (option.option.sshServer?.endpoint ?? '') : ''
     return {
-      detail: '',
+      detail: sshDetail,
       icon,
       label: option.option.label,
-      showDetail: false
+      showDetail: sshDetail.length > 0
     }
   }
   if (option.kind === 'tab') {

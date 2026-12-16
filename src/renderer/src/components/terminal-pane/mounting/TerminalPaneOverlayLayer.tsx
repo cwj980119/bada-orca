@@ -168,6 +168,7 @@ const TerminalPaneOverlayLayer = memo(function TerminalPaneOverlayLayer({
             worktreeId={worktreeId}
             worktreePath={worktreePath}
             startupCwd={terminalTab.startupCwd}
+            plainSshSource={terminalTab.plainSshSource}
             groupId={assignment?.groupId}
             isWorktreeActive={isWorktreeActive}
             isVisible={isVisible}

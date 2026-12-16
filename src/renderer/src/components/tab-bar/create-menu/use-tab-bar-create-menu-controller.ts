@@ -214,6 +214,8 @@ export function useTabBarCreateMenuController({
         onNewSimulatorTab?.()
         break
       case 'new-plugin-file': // usePluginNewFileMenuOptions handles these first.
+      case 'open-ssh-server': // useSshQuickOpenMenuOptions handles these first.
+        break
     }
   }
   const launchAgentRow = useTabAgentMenuLaunch({

@@ -11,7 +11,7 @@ import { isManagedOrcadSshTarget } from '../../../../ssh/targets/ssh-target-runt
 import { browseSshDirectory } from '../../../../ssh/filesystem/ssh-remote-directory-browse'
 import { defineMethod } from '../../core'
 import { agentSshCommand } from '../../../../../shared/remote-runtime/ssh/agent-ssh'
-import { executeAgentSsh, listAgentSsh } from '../../../../ssh/agent-ssh/agent-ssh-registry'
+import { executeAgentSsh, listAgentSshForMcp } from '../../../../ssh/agent-ssh/agent-ssh-registry'
 import {
   getPublicSshError,
   getPublicSshState
@@ -102,7 +102,7 @@ export const SSH_METHODS = [
       if (context.caller?.kind !== 'local-cli') {
         throw new Error('Local CLI required')
       }
-      return { names: listAgentSsh().map((entry) => entry.name) }
+      return { names: listAgentSshForMcp().map((entry) => entry.name) }
     }
   }),
   defineMethod({

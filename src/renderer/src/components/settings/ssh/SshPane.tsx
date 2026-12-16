@@ -1,6 +1,7 @@
 import { selectWorktreesByRepo } from '@/store/workspaces/catalog/workspace-record-fields'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
+import { SshWorkspaceHostsDisclosure } from './SshWorkspaceHostsDisclosure'
 import { useAppStore } from '@/store/index'
 import { toastSshConnectFailure } from '@/ssh/ssh-connect-failure-toast'
 import { useMountedRef } from '@/hooks/useMountedRef'
@@ -40,6 +41,7 @@ import { translate } from '@/i18n/i18n'
 import { useTranslate } from '@/i18n/use-translate'
 import { useSshAddTargetIntent } from './targets/use-ssh-add-target-intent'
 import { syncSshConfigTargetsPassively } from '../../../runtime/hosts/ssh/ssh-config-passive-sync'
+import { notifyQuickSshServersChanged } from '@/ssh/quick-ssh-servers'
 import type { SshTarget } from '../../../../../shared/remote-runtime/ssh/ssh-types'
 
 type SshPaneProps = { addTargetIntentSignal?: number }
@@ -65,6 +67,7 @@ export function SshPane({ addTargetIntentSignal }: SshPaneProps): React.JSX.Elem
   const mountedRef = useMountedRef()
   const [filter, setFilter] = useState('')
   const [restoreOpen, setRestoreOpen] = useState(false)
+  const [workspaceHostsOpen, setWorkspaceHostsOpen] = useState(false)
   const visibleTargets = useMemo(() => filterSshTargets(targets, filter), [targets, filter])
   const visibleIds = useMemo(() => sshTargetDisplayOrder(visibleTargets), [visibleTargets])
   const selection = useSshTargetSelection(visibleIds)
@@ -94,6 +97,7 @@ export function SshPane({ addTargetIntentSignal }: SshPaneProps): React.JSX.Elem
         }
         setTargets(result)
         setSshTargetsMetadata(result)
+        notifyQuickSshServersChanged()
       } catch {
         if (!opts?.signal?.aborted && mountedRef.current) {
           toast.error(
@@ -120,6 +124,7 @@ export function SshPane({ addTargetIntentSignal }: SshPaneProps): React.JSX.Elem
 
   const openAddTargetForm = useCallback((): void => {
     // Composer deep-links open the existing add form.
+    setWorkspaceHostsOpen(true)
     setEditingId(null)
     setForm(EMPTY_FORM)
     setShowForm(true)
@@ -274,57 +279,63 @@ export function SshPane({ addTargetIntentSignal }: SshPaneProps): React.JSX.Elem
         />
       </SshHostsHeaderPortal>
       {window.api.ssh.agentServers && <AgentSshServers api={window.api.ssh.agentServers} />}
-      <SshTargetDestructiveActions
-        onRemove={handleRemove}
-        removeQuietly={removeTargetQuietly}
-        onBulkRemoveFinished={finishBulkRemove}
+      <SshWorkspaceHostsDisclosure
+        open={workspaceHostsOpen}
+        count={targets.length}
+        onToggle={() => setWorkspaceHostsOpen((prev) => !prev)}
       >
-        {({ busyActionForTarget, requestRemove, requestBulkRemove }) => (
-          <>
-            <SshHostsListToolbar
-              totalCount={targets.length}
-              visibleCount={visibleTargets.length}
-              selectedCount={selection.selected.size}
-              allVisibleSelected={visibleIds.every((id) => selection.selected.has(id))}
-              // Keep active filters clearable even when reload drops the list below the threshold.
-              showFilter={targets.length > SSH_TARGET_FILTER_THRESHOLD || filter !== ''}
-              filter={filter}
-              busy={[...selection.selected].some((id) => busyActionForTarget(id) === 'remove')}
-              testing={bulkTesting}
-              hiddenDeselectedCount={hiddenDeselected}
-              onFilterChange={changeFilter}
-              onSelectVisible={() => selection.setGroup(visibleIds, true)}
-              onClearSelection={selection.clear}
-              onTestSelected={() =>
-                void testMany(targets.filter((target) => selection.selected.has(target.id)))
-              }
-              onRemoveSelected={() => requestRemoveSelected(requestBulkRemove, requestRemove)}
-            />
-            {targets.length === 0 ? (
-              <SshTargetsEmptyState />
-            ) : visibleTargets.length === 0 ? (
-              <p className="px-1 py-4 text-center text-xs text-muted-foreground">
-                {t('auto.components.settings.SshPane.noFilterMatch', 'No hosts match.')}
-              </p>
-            ) : (
-              <SshTargetList
-                targets={visibleTargets}
-                totalBySource={totalBySource}
-                connectionStates={sshConnectionStates}
-                testingIds={testingIds}
-                busyActionForTarget={busyActionForTarget}
-                selection={selection}
-                onConnect={handleConnect}
-                onDisconnect={handleDisconnect}
-                onTest={testOne}
-                onEdit={handleEdit}
-                onRemove={(target) => requestRemoveTarget(target, requestRemove)}
-                onServerChanged={() => void loadTargets()}
+        <SshTargetDestructiveActions
+          onRemove={handleRemove}
+          removeQuietly={removeTargetQuietly}
+          onBulkRemoveFinished={finishBulkRemove}
+        >
+          {({ busyActionForTarget, requestRemove, requestBulkRemove }) => (
+            <>
+              <SshHostsListToolbar
+                totalCount={targets.length}
+                visibleCount={visibleTargets.length}
+                selectedCount={selection.selected.size}
+                allVisibleSelected={visibleIds.every((id) => selection.selected.has(id))}
+                // Keep active filters clearable even when reload drops the list below the threshold.
+                showFilter={targets.length > SSH_TARGET_FILTER_THRESHOLD || filter !== ''}
+                filter={filter}
+                busy={[...selection.selected].some((id) => busyActionForTarget(id) === 'remove')}
+                testing={bulkTesting}
+                hiddenDeselectedCount={hiddenDeselected}
+                onFilterChange={changeFilter}
+                onSelectVisible={() => selection.setGroup(visibleIds, true)}
+                onClearSelection={selection.clear}
+                onTestSelected={() =>
+                  void testMany(targets.filter((target) => selection.selected.has(target.id)))
+                }
+                onRemoveSelected={() => requestRemoveSelected(requestBulkRemove, requestRemove)}
               />
-            )}
-          </>
-        )}
-      </SshTargetDestructiveActions>
+              {targets.length === 0 ? (
+                <SshTargetsEmptyState />
+              ) : visibleTargets.length === 0 ? (
+                <p className="px-1 py-4 text-center text-xs text-muted-foreground">
+                  {t('auto.components.settings.SshPane.noFilterMatch', 'No hosts match.')}
+                </p>
+              ) : (
+                <SshTargetList
+                  targets={visibleTargets}
+                  totalBySource={totalBySource}
+                  connectionStates={sshConnectionStates}
+                  testingIds={testingIds}
+                  busyActionForTarget={busyActionForTarget}
+                  selection={selection}
+                  onConnect={handleConnect}
+                  onDisconnect={handleDisconnect}
+                  onTest={testOne}
+                  onEdit={handleEdit}
+                  onRemove={(target) => requestRemoveTarget(target, requestRemove)}
+                  onServerChanged={() => void loadTargets()}
+                />
+              )}
+            </>
+          )}
+        </SshTargetDestructiveActions>
+      </SshWorkspaceHostsDisclosure>
 
       <SshRestoreRemovedHostsDialog
         open={restoreOpen}

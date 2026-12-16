@@ -1,32 +1,28 @@
-/** Offer one ephemeral unmanaged SSH session per blocked-migration host; no workspace persistence, agent/status or connected-host state. End on SSH exit, window close/reload or app quit. */
+/** Ephemeral SSH sessions share a host slot by default or use a workspace instance slot. */
 import { randomUUID } from 'node:crypto'
-import type * as pty from 'node-pty'
-import type { SshTarget } from '../../../shared/remote-runtime/ssh/ssh-types'
 import type {
   PlainSshTerminalEvent,
   PlainSshTerminalOpenResult
 } from '../../../shared/terminal/runtime/plain-ssh-terminal'
-import { buildInheritedLocalPtyEnvironment } from '../../providers/local-pty/local-pty-spawn-environment'
-import { spawnPtyExecutable } from '../../providers/local-pty/local-pty-executable-spawn'
 import { destroyPtyProcess } from '../../providers/local-pty/local-pty-termination'
-import { buildPlainSshTerminalArgs } from './plain-ssh-terminal-args'
+import type { AgentSshShellHandle } from '../agent-ssh/agent-ssh-session'
+import {
+  clampPlainSshSize,
+  resolvePlainSshDestination,
+  spawnPlainSshTargetPty,
+  wrapAgentSshTransport,
+  type PlainSshTerminalDeps,
+  type PlainSshTransport
+} from './plain-ssh-terminal-transport'
 
-export type PlainSshTerminalDeps = {
-  getTarget: (targetId: string) => SshTarget | undefined
-  isMoveBlocked: (targetId: string) => boolean
-  findSsh: () => string | null
-  mayConfigClaimAlias: (alias: string) => boolean
-  loadPtySpawn: () => Promise<typeof pty.spawn>
-  homeDir: () => string
-  platform: NodeJS.Platform
-}
+export type { PlainSshTerminalDeps } from './plain-ssh-terminal-transport'
 
 type PlainSshTerminalSink = (event: PlainSshTerminalEvent) => boolean
 
 type Session = {
   id: string
   owner: number
-  proc: pty.IPty
+  proc: PlainSshTransport
   exited: Promise<void>
   hungUp: boolean
   /** Output sent but not yet rendered by the window, in UTF-16 units. */
@@ -34,45 +30,31 @@ type Session = {
   paused: boolean
 }
 
-/** Claim before awaiting so concurrent opens cannot spawn twice. */
-type Slot = { owner: number; token: symbol; session: Session | null }
+/** Claim before awaiting so concurrent opens cannot spawn twice for the same slot. */
+type Slot = { owner: number; session: Session | null }
 
 const FORCE_KILL_AFTER_MS = 5_000
 const QUIT_FORCE_KILL_AFTER_MS = 1_000
 // Backpressure large output until rendered instead of accumulating unbounded IPC.
 const PAUSE_ABOVE_UNACKED = 512 * 1024
 const RESUME_BELOW_UNACKED = 128 * 1024
-const MIN_SIZE = 2
-const MAX_SIZE = 1_000
 
 const slots = new Map<string, Slot>()
 /** Track hung-up processes until exit so quit can still enforce its deadline. */
 const sessions = new Map<string, Session>()
 let quitting = false
 
-function sshMissingMessage(platform: NodeJS.Platform): string {
-  return platform === 'win32'
-    ? 'Orca couldn’t find OpenSSH (ssh.exe) on this computer. Install “OpenSSH Client” in Windows Settings > System > Optional features, then try again.'
-    : 'Orca couldn’t find ssh on this computer. Install the OpenSSH client, then try again.'
-}
-
-function clampSize(value: unknown, fallback: number): number {
-  return typeof value === 'number' && Number.isFinite(value)
-    ? Math.min(MAX_SIZE, Math.max(MIN_SIZE, Math.floor(value)))
-    : fallback
-}
-
-function releaseSlot(targetId: string, slot: Slot): void {
-  if (slots.get(targetId) === slot) {
-    slots.delete(targetId)
+function releaseSlot(key: string, slot: Slot): void {
+  if (slots.get(key) === slot) {
+    slots.delete(key)
   }
   if (slot.session) {
     hangUp(slot.session, FORCE_KILL_AFTER_MS)
   }
 }
 
-/** Windows node-pty can record exit before emitting it; catch native calls in that gap before they reach the fatal IPC guard. */
-function onLivePty(session: Session, call: (proc: pty.IPty) => void): void {
+/** Windows node-pty can record exit before emitting it. Guard native calls in that gap. */
+function onLiveTransport(session: Session, call: (proc: PlainSshTransport) => void): void {
   try {
     call(session.proc)
   } catch {}
@@ -84,19 +66,15 @@ function hangUp(session: Session, forceAfterMs: number): void {
     if (session.paused) {
       // Resume paused Windows PTYs so socket EOF can produce the exit event.
       session.paused = false
-      onLivePty(session, (proc) => proc.resume())
+      onLiveTransport(session, (proc) => proc.resume())
     }
-    try {
-      session.proc.kill()
-    } catch {}
+    onLiveTransport(session, (proc) => proc.kill())
   }
   // Re-arm for already-hung-up sessions so quit's shorter deadline still applies.
   const forceKill = setTimeout(() => {
     if (sessions.has(session.id)) {
-      try {
-        // Windows rejects signal names; the earlier kill already terminated its console.
-        session.proc.kill('SIGKILL')
-      } catch {}
+      // Windows rejects signal names. The earlier kill already terminated its console.
+      onLiveTransport(session, (proc) => proc.kill('SIGKILL'))
     }
   }, forceAfterMs)
   forceKill.unref?.()
@@ -105,111 +83,161 @@ function hangUp(session: Session, forceAfterMs: number): void {
 
 export async function openPlainSshTerminal(
   deps: PlainSshTerminalDeps,
-  request: { targetId: unknown; cols: unknown; rows: unknown; owner: number },
+  request: {
+    targetId?: unknown
+    agentServerName?: unknown
+    quickOpen?: unknown
+    instanceId?: unknown
+    cols: unknown
+    rows: unknown
+    owner: number
+  },
   sink: PlainSshTerminalSink
 ): Promise<PlainSshTerminalOpenResult> {
-  const targetId = typeof request.targetId === 'string' ? request.targetId : ''
-  const target = targetId ? deps.getTarget(targetId) : undefined
-  // Internal server-owned SSH hops are not user hosts.
-  if (!target || target.owner) {
-    return { ok: false, reason: 'unknown-target' }
+  const resolved = resolvePlainSshDestination(deps, request)
+  if (!resolved.ok) {
+    return resolved.result
   }
-  if (!deps.isMoveBlocked(target.id)) {
-    return { ok: false, reason: 'not-blocked' }
-  }
+  const { destination } = resolved
+  const { key, label } = destination
   if (quitting) {
     return { ok: false, reason: 'cancelled' }
   }
-  const held = slots.get(target.id)
+  const held = slots.get(key)
   if (held && held.owner !== request.owner) {
     return { ok: false, reason: 'already-open' }
   }
-  // Same-window opens supersede their own stale per-host claim.
+  // Same-window remounts supersede only their own slot.
   if (held) {
-    releaseSlot(target.id, held)
+    releaseSlot(key, held)
   }
-  const slot: Slot = { owner: request.owner, token: Symbol(target.id), session: null }
-  slots.set(target.id, slot)
-  const stillClaimed = (): boolean => !quitting && slots.get(target.id)?.token === slot.token
-
-  const sshPath = deps.findSsh()
-  if (!sshPath) {
-    releaseSlot(target.id, slot)
-    return { ok: false, reason: 'ssh-missing', message: sshMissingMessage(deps.platform) }
-  }
-  const args = buildPlainSshTerminalArgs(
-    target,
-    target.configHost && !deps.mayConfigClaimAlias(target.configHost)
-      ? { aliasClaimedByConfig: false }
-      : undefined
-  )
-  let proc: pty.IPty
-  try {
-    const ptySpawn = await deps.loadPtySpawn()
-    // Reload, replacement or quit revoked this claim during await; never spawn.
-    if (!stillClaimed()) {
-      return { ok: false, reason: 'cancelled' }
+  const slot: Slot = { owner: request.owner, session: null }
+  slots.set(key, slot)
+  const stillClaimed = (): boolean => !quitting && slots.get(key) === slot
+  const cols = clampPlainSshSize(request.cols, 80)
+  const rows = clampPlainSshSize(request.rows, 24)
+  const sessionId = randomUUID()
+  let session: Session | undefined
+  let finished = false
+  // An ssh2 channel can deliver its first output or exit before the open promise resumes.
+  const earlyData: string[] = []
+  let earlyExit: { exitCode: number; signal?: number } | undefined
+  const onData = (data: string): void => {
+    if (finished || earlyExit) {
+      return
     }
-    proc = spawnPtyExecutable({
-      file: sshPath,
-      args,
-      cols: clampSize(request.cols, 80),
-      rows: clampSize(request.rows, 24),
-      cwd: deps.homeDir(),
-      env: buildInheritedLocalPtyEnvironment(undefined),
-      ptySpawn
-    })
-  } catch (error) {
-    releaseSlot(target.id, slot)
-    return {
-      ok: false,
-      reason: 'spawn-failed',
-      message: error instanceof Error ? error.message : String(error)
+    if (!session) {
+      if (stillClaimed()) {
+        earlyData.push(data)
+      }
+      return
     }
-  }
-  let markExited: () => void = () => {}
-  const session: Session = {
-    id: randomUUID(),
-    owner: request.owner,
-    proc,
-    exited: new Promise((resolve) => {
-      markExited = resolve
-    }),
-    hungUp: false,
-    unacked: 0,
-    paused: false
-  }
-  sessions.set(session.id, session)
-  slot.session = session
-  proc.onData((data) => {
     if (session.hungUp) {
       return
     }
-    if (!sink({ kind: 'data', sessionId: session.id, data })) {
-      releaseSlot(target.id, slot)
+    if (!sink({ kind: 'data', sessionId, data })) {
+      releaseSlot(key, slot)
       return
     }
     session.unacked += data.length
     if (!session.paused && session.unacked > PAUSE_ABOVE_UNACKED) {
       session.paused = true
-      onLivePty(session, (live) => live.pause())
+      onLiveTransport(session, (live) => live.pause())
     }
-  })
-  proc.onExit(({ exitCode, signal }) => {
-    sessions.delete(session.id)
-    if (slots.get(target.id) === slot) {
-      slots.delete(target.id)
+  }
+  const onExit = (info: { exitCode: number; signal?: number }): void => {
+    if (finished) {
+      return
     }
-    destroyPtyProcess(proc, { alreadyKilled: true })
-    markExited()
+    if (!session) {
+      earlyExit ??= info
+      return
+    }
+    finished = true
+    sessions.delete(sessionId)
+    if (slots.get(key) === slot) {
+      slots.delete(key)
+    }
     sink({
       kind: 'exit',
-      sessionId: session.id,
-      exitCode,
-      ...(signal ? { signal } : {})
+      sessionId,
+      exitCode: info.exitCode,
+      ...(info.signal ? { signal: info.signal } : {})
     })
-  })
-  return { ok: true, sessionId: session.id, label: target.label }
+  }
+  const attach = (proc: PlainSshTransport, exited: Promise<void>): void => {
+    session = {
+      id: sessionId,
+      owner: request.owner,
+      proc,
+      exited,
+      hungUp: false,
+      unacked: 0,
+      paused: false
+    }
+    sessions.set(sessionId, session)
+    slot.session = session
+  }
+  if (destination.kind === 'agent') {
+    let shell: AgentSshShellHandle
+    try {
+      if (!deps.openAgentShell) {
+        throw new Error('Agent SSH shell unavailable.')
+      }
+      shell = await deps.openAgentShell(destination.entry, { cols, rows, onData, onExit })
+    } catch (error) {
+      finished = true
+      releaseSlot(key, slot)
+      return {
+        ok: false,
+        reason: 'spawn-failed',
+        message: error instanceof Error ? error.message : String(error)
+      }
+    }
+    if (!stillClaimed()) {
+      finished = true
+      try {
+        shell.close()
+      } catch {}
+      return { ok: false, reason: 'cancelled' }
+    }
+    attach(wrapAgentSshTransport(shell, cols, rows), shell.exited)
+    const pendingExit = earlyExit
+    earlyExit = undefined
+    for (const data of earlyData) {
+      onData(data)
+    }
+    earlyData.length = 0
+    if (pendingExit) {
+      onExit(pendingExit)
+    }
+  } else {
+    const spawned = await spawnPlainSshTargetPty(
+      deps,
+      destination.target,
+      { cols, rows },
+      stillClaimed
+    )
+    if (!spawned.ok) {
+      if (spawned.result.reason !== 'cancelled') {
+        releaseSlot(key, slot)
+      }
+      return spawned.result
+    }
+    const { proc } = spawned
+    let markExited: () => void = () => {}
+    const exited = new Promise<void>((resolve) => {
+      markExited = resolve
+    })
+    attach(proc, exited)
+    proc.onData(onData)
+    proc.onExit((info) => {
+      destroyPtyProcess(proc, { alreadyKilled: true })
+      markExited()
+      onExit(info)
+    })
+  }
+  return { ok: true, sessionId, label }
 }
 
 function ownedSession(sessionId: unknown, owner: number): Session | null {
@@ -220,7 +248,7 @@ function ownedSession(sessionId: unknown, owner: number): Session | null {
 export function writePlainSshTerminal(sessionId: unknown, owner: number, data: unknown): void {
   const session = ownedSession(sessionId, owner)
   if (session && typeof data === 'string') {
-    onLivePty(session, (proc) => proc.write(data))
+    onLiveTransport(session, (proc) => proc.write(data))
   }
 }
 
@@ -232,8 +260,8 @@ export function resizePlainSshTerminal(
 ): void {
   const session = ownedSession(sessionId, owner)
   if (session) {
-    onLivePty(session, (proc) =>
-      proc.resize(clampSize(cols, proc.cols), clampSize(rows, proc.rows))
+    onLiveTransport(session, (proc) =>
+      proc.resize(clampPlainSshSize(cols, proc.cols), clampPlainSshSize(rows, proc.rows))
     )
   }
 }
@@ -246,7 +274,7 @@ export function ackPlainSshTerminal(sessionId: unknown, owner: number, chars: un
   session.unacked = Math.max(0, session.unacked - chars)
   if (session.paused && session.unacked < RESUME_BELOW_UNACKED) {
     session.paused = false
-    onLivePty(session, (proc) => proc.resume())
+    onLiveTransport(session, (proc) => proc.resume())
   }
 }
 
@@ -255,9 +283,9 @@ export function closePlainSshTerminal(sessionId: unknown, owner: number): void {
   if (!session) {
     return
   }
-  for (const [targetId, slot] of slots) {
+  for (const [key, slot] of slots) {
     if (slot.session === session) {
-      releaseSlot(targetId, slot)
+      releaseSlot(key, slot)
       return
     }
   }
@@ -265,9 +293,9 @@ export function closePlainSshTerminal(sessionId: unknown, owner: number): void {
 }
 
 export function closePlainSshTerminalsOwnedBy(owner: number): void {
-  for (const [targetId, slot] of slots) {
+  for (const [key, slot] of slots) {
     if (slot.owner === owner) {
-      releaseSlot(targetId, slot)
+      releaseSlot(key, slot)
     }
   }
 }

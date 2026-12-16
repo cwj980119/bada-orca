@@ -111,14 +111,17 @@ export function createTerminalTabCreationActions(
           options,
           facts
         )
+        const customInitialTitle = options?.title?.trim()
+        const initialTitle =
+          customInitialTitle || options?.plainSshSource?.label?.trim() || defaultTitle
         tab = {
           id,
           // Why: CLI-created background sessions already own a PTY, so reveal attaches instead of spawning a duplicate.
           ptyId: options?.initialPtyId ?? null,
           worktreeId,
           // Why: reuse the lowest free ordinal so a fresh terminal stays "Terminal 1" after older tabs close, not a monotonic counter.
-          title: defaultTitle,
-          defaultTitle,
+          title: initialTitle,
+          defaultTitle: initialTitle,
           ...(quickCommandLabel ? { quickCommandLabel } : {}),
           customTitle: null,
           color: null,
@@ -129,6 +132,7 @@ export function createTerminalTabCreationActions(
           ...(options?.forceHostRuntime ? { forceHostRuntime: true } : {}),
           ...(options?.launchAgent ? { launchAgent: options.launchAgent } : {}),
           ...(options?.agentLaunchPane ? { agentLaunchPane: options.agentLaunchPane } : {}),
+          ...(options?.plainSshSource ? { plainSshSource: options.plainSshSource } : {}),
           // Tag click-driven spawn so bind cannot reorder Recent/Smart via activity/sortEpoch.
           ...(options?.pendingActivationSpawn ? { pendingActivationSpawn: true } : {})
         }

@@ -40,6 +40,10 @@ export type TerminalTabRecoveryLedger = {
   tabGeneration: number
 }
 
+export type PlainSshTabSource =
+  | { kind: 'agent-ssh'; serverName: string; label: string }
+  | { kind: 'ssh-target'; targetId: string; label: string; quickOpen?: boolean }
+
 export type TerminalTab = {
   id: string
   ptyId: string | null
@@ -81,6 +85,8 @@ export type TerminalTab = {
   pendingActivationSpawn?: boolean | number
   /** Saved bindings identify restored panes; host retirement must match that identity. Transient until PTY binding. */
   restoredFromSession?: true
+  /** Ephemeral plain/agent SSH session rendered directly in this tab instead of a local PTY. */
+  plainSshSource?: PlainSshTabSource
   /** Never persist in-flight recovery: stale ledgers would refuse valid post-restart recovery. Sanitize like pendingActivationSpawn. */
   recovery?: TerminalTabRecoveryLedger
 }

@@ -26,6 +26,7 @@ import { renderTabBarItems } from '../model/tab-bar-item-surface'
 import { WindowedTabStrip } from './WindowedTabStrip'
 import type { TabStripSegment } from './tab-strip-window'
 import { TabBarStaticCreateMenu } from '../create-menu/tab-bar-static-create-menu'
+import { TabBarSshMenuItems } from '../create-menu/TabBarSshMenuItems'
 import { NewTabMenuContent } from '../menu-fit/NewTabMenuContent'
 import ClientHostedBrowserTabRows from '../browser-tabs/ClientHostedBrowserTabRows'
 import { BotNewChatMenuItems } from '../../bots/BotNewChatMenuItems'
@@ -94,6 +95,7 @@ export function renderTabBarSurface(
     setNewTabMenuOpen,
     setCreateMenuQuery,
     createMenuOptions,
+    quickSshServers,
     windowsShellEntries,
     handleSelectCreateMenuOption,
     launchAgentFromNewTabEntry,
@@ -310,6 +312,13 @@ export function renderTabBarSurface(
               queueNewActiveTerminalFocusAfterNewTabMenuClose={
                 queueNewActiveTerminalFocusAfterNewTabMenuClose
               }
+            />
+          ) : null}
+          {showStaticCreateMenuItems && quickSshServers && quickSshServers.length > 0 ? (
+            <TabBarSshMenuItems
+              servers={quickSshServers}
+              worktreeId={worktreeId}
+              groupId={resolvedGroupId}
             />
           ) : null}
           {showStaticCreateMenuItems && showAgentLaunchItems && !botGroup ? (

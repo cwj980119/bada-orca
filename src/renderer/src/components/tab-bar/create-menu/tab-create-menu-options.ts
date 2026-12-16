@@ -1,5 +1,6 @@
 import { translate } from '@/i18n/i18n'
 import type { Translate } from '@/i18n/use-translate'
+import type { QuickSshServerEntry } from '@/ssh/quick-ssh-servers'
 import { normalizeMatchQuery, scoreQueryTokens } from '../create-entry/query-token-match'
 import type { BuiltInWindowsTerminalShell } from '../../../../../shared/shell/launch/windows-terminal-shell'
 import { isClipboardTextByteLengthOverLimit } from '../../../../../shared/clipboard/clipboard-text'
@@ -13,6 +14,7 @@ export type TabCreateMenuOptionKind =
   | 'new-terminal-shell'
   | 'open-markdown'
   | 'new-plugin-file'
+  | 'open-ssh-server'
 
 /** A plugin's new-file type, as the + menu offers it. */
 export type TabCreateMenuPluginNewFile = {
@@ -32,6 +34,7 @@ export type TabCreateMenuOption = {
   label: string
   shell?: BuiltInWindowsTerminalShell
   pluginNewFile?: TabCreateMenuPluginNewFile
+  sshServer?: QuickSshServerEntry
 }
 
 export type TabCreateMenuOptionsContext = {
@@ -210,6 +213,38 @@ export function withPluginNewFileMenuOptions(
     ...pluginOptions,
     ...options.slice(markdownIndex + 1)
   ]
+}
+
+export function withQuickSshMenuOptions(
+  options: readonly TabCreateMenuOption[],
+  servers: readonly QuickSshServerEntry[],
+  t: Translate = translate
+): TabCreateMenuOption[] {
+  if (servers.length === 0) {
+    return [...options]
+  }
+  const sshKeyword = t('auto.components.tab.bar.tab.create.menu.options.sshKeyword', 'ssh')
+  const sshTerminalKeyword = t(
+    'auto.components.tab.bar.tab.create.menu.options.sshTerminalKeyword',
+    'ssh terminal'
+  )
+  const sshOptions = servers.map((server): TabCreateMenuOption => ({
+    id: `open-ssh-server:${server.id}`,
+    kind: 'open-ssh-server',
+    label: t('auto.components.tab.bar.tab.create.menu.options.sshServerLabel', 'SSH · {{label}}', {
+      label: server.label
+    }),
+    sshServer: server,
+    keywords: [
+      sshKeyword,
+      sshTerminalKeyword,
+      server.label,
+      server.host,
+      server.endpoint,
+      ...(server.username ? [server.username] : [])
+    ]
+  }))
+  return [...options, ...sshOptions]
 }
 
 export function findMatchingTabCreateMenuOptions(

@@ -1,28 +1,49 @@
 import { useEffect, useState } from 'react'
+import { Download, Pencil, SquareTerminal } from 'lucide-react'
 import type {
-  AgentSshEndpoint,
+  AgentSshAuthType,
+  AgentSshServerSummary,
   AgentSshSettings
 } from '../../../../../shared/remote-runtime/ssh/agent-ssh'
+import { Badge } from '../../ui/badge'
 import { Button } from '../../ui/button'
-import { Input } from '../../ui/input'
-import { Label } from '../../ui/label'
 import { useTranslate } from '@/i18n/use-translate'
+import { notifyQuickSshServersChanged, openQuickSshTabOrPanel } from '@/ssh/quick-ssh-servers'
+import { AgentSshConfigImportDialog, type AgentSshDraftSeed } from './AgentSshConfigImportDialog'
+import { AgentSshServerForm } from './AgentSshServerForm'
 import { formatSshErrorOrFallback } from './targets/ssh-user-facing-error'
 
-const empty = { name: '', host: '', port: '22', username: '' }
+async function runAsyncAction(
+  action: () => Promise<void>,
+  onError: (err: unknown) => void,
+  onDone: () => void
+): Promise<void> {
+  try {
+    await action()
+  } catch (err) {
+    onError(err)
+  } finally {
+    onDone()
+  }
+}
 
 export function AgentSshServers({ api }: { api: AgentSshSettings }): React.JSX.Element {
   const t = useTranslate()
-  const [servers, setServers] = useState<AgentSshEndpoint[]>([])
-  const [draft, setDraft] = useState(empty)
+  const [servers, setServers] = useState<AgentSshServerSummary[]>([])
+  const [defaultKeys, setDefaultKeys] = useState<string[]>([])
+  const [editing, setEditing] = useState<AgentSshServerSummary | null>(null)
+  const [seed, setSeed] = useState<AgentSshDraftSeed | null>(null)
+  const [importOpen, setImportOpen] = useState(false)
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
-  const [key, setKey] = useState('')
-  const [password, setPassword] = useState('')
   const [removing, setRemoving] = useState('')
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
-  const report = (err: unknown): void => setError(formatSshErrorOrFallback(err, String(err)))
+  const report = (err: unknown): void =>
+    setError(err === '' ? '' : formatSshErrorOrFallback(err, String(err)))
+  const canOpenTerminal = Boolean(typeof window !== 'undefined' && window.api?.plainSsh)
+  const canImportConfig = Boolean(typeof window !== 'undefined' && window.api?.ssh?.listConfigHosts)
+
   useEffect(() => {
     let current = true
     void api.list().then(
@@ -37,19 +58,30 @@ export function AgentSshServers({ api }: { api: AgentSshSettings }): React.JSX.E
         }
       }
     )
+    if (api.listDefaultKeys) {
+      void api.listDefaultKeys().then(
+        (keys) => {
+          if (current) {
+            setDefaultKeys(keys)
+          }
+        },
+        () => {}
+      )
+    }
     return () => {
       current = false
     }
   }, [api])
+
   const reset = (): void => {
     setOpen(false)
-    setDraft(empty)
-    setKey('')
-    setPassword('')
+    setEditing(null)
+    setSeed(null)
     setError('')
     setRemoving('')
     setMessage('')
   }
+
   const run = async (action: () => Promise<void>): Promise<void> => {
     if (busy) {
       return
@@ -57,60 +89,81 @@ export function AgentSshServers({ api }: { api: AgentSshSettings }): React.JSX.E
     setBusy(true)
     setMessage('')
     setError('')
-    try {
-      await action()
-    } catch (err) {
-      report(err)
-    } finally {
-      setBusy(false)
+    await runAsyncAction(action, report, () => setBusy(false))
+  }
+
+  const authBadgeLabel = (type: AgentSshAuthType): string => {
+    if (type === 'privateKey') {
+      return t('agentSsh.authBadge.privateKey', 'Key')
     }
-  }
-  const submit = async (): Promise<void> => {
-    const endpoint = { ...draft, port: Number(draft.port) }
-    if (!key) {
-      setKey(await api.fingerprint(endpoint))
-      return
+    if (type === 'agent') {
+      return t('agentSsh.authBadge.agent', 'SSH Agent')
     }
-    setServers(await api.register({ ...endpoint, password, fingerprint: key }))
-    reset()
-    setMessage(t('agentSsh.saved', 'Login succeeded. Server saved.'))
+    return t('agentSsh.authBadge.password', 'Password')
   }
-  const labels = {
-    name: t('agentSsh.name', 'Server name'),
-    host: t('agentSsh.host', 'IP address or hostname'),
-    port: t('agentSsh.port', 'Port'),
-    username: t('agentSsh.username', 'Username')
-  }
+
+  const formKey = editing
+    ? `edit:${editing.name}`
+    : seed
+      ? `seed:${seed.name}:${seed.host}:${seed.port}`
+      : 'new'
+
   return (
     <section className="space-y-3 rounded-lg border p-4">
-      <div className="flex items-center justify-between gap-3">
-        <h3 className="text-sm font-medium">{t('agentSsh.title', 'SSH for agents')}</h3>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-medium">
+          {t('agentSsh.title', 'SSH servers (no server setup)')}
+        </h3>
         {!open && (
-          <Button
-            size="sm"
-            variant="outline"
-            disabled={busy}
-            onClick={() => {
-              reset()
-              setOpen(true)
-            }}
-          >
-            {t('agentSsh.add', 'Add SSH server')}
-          </Button>
+          <div className="flex items-center gap-2">
+            {canImportConfig && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() => setImportOpen(true)}
+              >
+                <Download className="size-3.5" />
+                {t('agentSsh.importConfig', 'Import from ~/.ssh/config')}
+              </Button>
+            )}
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => {
+                reset()
+                setOpen(true)
+              }}
+            >
+              {t('agentSsh.add', 'Add SSH server')}
+            </Button>
+          </div>
         )}
       </div>
       <p className="text-xs text-muted-foreground">
         {t(
           'agentSsh.description',
-          'Local agents and bots can run commands by server name with this account’s permissions. No orcad installation is needed. Passwords are encrypted with the OS keychain.'
+          'Open interactive SSH tabs from the + menu or Ctrl/Cmd+J without installing orcad on the server. Enable agent command execution per server when you want local agents and bots to run ssh_exec. Credentials are encrypted with the OS keychain.'
         )}
       </p>
       {servers.map((server) => (
         <div key={server.name} className="flex items-center gap-2">
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium">{server.name}</p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <p className="truncate text-sm font-medium">{server.name}</p>
+              <Badge variant="secondary" className="shrink-0">
+                {authBadgeLabel(server.authType)}
+              </Badge>
+              <Badge variant="outline" className="shrink-0">
+                {server.allowAgentExec
+                  ? t('agentSsh.execBadge.allowed', 'Agents allowed')
+                  : t('agentSsh.execBadge.terminalOnly', 'Terminal only')}
+              </Badge>
+            </div>
             <p className="truncate text-xs text-muted-foreground">
               {server.username}@{server.host}:{server.port}
+              {server.authType === 'privateKey' && server.keyPath ? ` · ${server.keyPath}` : ''}
             </p>
           </div>
           {removing === server.name ? (
@@ -125,6 +178,7 @@ export function AgentSshServers({ api }: { api: AgentSshSettings }): React.JSX.E
                 onClick={() =>
                   void run(async () => {
                     setServers(await api.remove(server.name))
+                    notifyQuickSshServersChanged()
                     reset()
                   })
                 }
@@ -134,6 +188,23 @@ export function AgentSshServers({ api }: { api: AgentSshSettings }): React.JSX.E
             </>
           ) : (
             <>
+              {canOpenTerminal && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={busy || open}
+                  onClick={() =>
+                    openQuickSshTabOrPanel({
+                      kind: 'agent-ssh',
+                      serverName: server.name,
+                      label: server.name
+                    })
+                  }
+                >
+                  <SquareTerminal className="size-3.5" />
+                  {t('agentSsh.openTerminal', 'Terminal')}
+                </Button>
+              )}
               <Button
                 variant="outline"
                 size="sm"
@@ -142,11 +213,30 @@ export function AgentSshServers({ api }: { api: AgentSshSettings }): React.JSX.E
                   void run(async () => {
                     setRemoving('')
                     await api.test(server.name)
-                    setMessage(`${server.name} · ${t('agentSsh.success', 'Connected')}`)
+                    setMessage(
+                      `${server.name} · ${
+                        server.allowAgentExec
+                          ? t('agentSsh.successExec', 'Connected and exec verified')
+                          : t('agentSsh.success', 'Connected')
+                      }`
+                    )
                   })
                 }
               >
                 {t('agentSsh.test', 'Test connection')}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={busy || open}
+                onClick={() => {
+                  reset()
+                  setEditing(server)
+                  setOpen(true)
+                }}
+              >
+                <Pencil className="size-3.5" />
+                {t('agentSsh.edit', 'Edit')}
               </Button>
               <Button
                 variant="ghost"
@@ -161,79 +251,24 @@ export function AgentSshServers({ api }: { api: AgentSshSettings }): React.JSX.E
         </div>
       ))}
       {open && (
-        <form
-          className="space-y-3"
-          onSubmit={(event) => {
-            event.preventDefault()
-            void run(submit)
+        <AgentSshServerForm
+          key={formKey}
+          api={api}
+          editing={editing}
+          seed={seed}
+          defaultKeys={defaultKeys}
+          busy={busy}
+          run={run}
+          onSaved={(next, nextMessage) => {
+            setServers(next)
+            notifyQuickSshServersChanged()
+            reset()
+            setMessage(nextMessage)
           }}
-        >
-          <fieldset disabled={busy || !!key} className="grid grid-cols-2 gap-3">
-            {(['name', 'host', 'username', 'port'] as const).map((field) => (
-              <div className="space-y-1.5" key={field}>
-                <Label htmlFor={`agent-ssh-${field}`}>{labels[field]}</Label>
-                <Input
-                  id={`agent-ssh-${field}`}
-                  required
-                  autoComplete="off"
-                  type={field === 'port' ? 'number' : 'text'}
-                  min={1}
-                  max={65535}
-                  maxLength={field === 'name' ? 100 : 255}
-                  value={draft[field]}
-                  onChange={(event) => setDraft({ ...draft, [field]: event.target.value })}
-                />
-              </div>
-            ))}
-          </fieldset>
-          {key && (
-            <div className="space-y-2">
-              <p className="text-xs text-muted-foreground">
-                {t(
-                  'agentSsh.key',
-                  'Verify the host key fingerprint with your administrator before entering the password.'
-                )}
-              </p>
-              <code className="block break-all text-xs">{key}</code>
-              <Label htmlFor="agent-ssh-password">{t('agentSsh.password', 'Password')}</Label>
-              <Input
-                id="agent-ssh-password"
-                type="password"
-                required
-                maxLength={4096}
-                disabled={busy}
-                autoComplete="new-password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-              />
-            </div>
-          )}
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={reset}>
-              {t('agentSsh.cancel', 'Cancel')}
-            </Button>
-            {key && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={busy}
-                onClick={() => {
-                  setKey('')
-                  setPassword('')
-                  setError('')
-                }}
-              >
-                {t('agentSsh.back', 'Back')}
-              </Button>
-            )}
-            <Button type="submit" size="sm" disabled={busy}>
-              {key
-                ? t('agentSsh.save', 'Trust, test and save')
-                : t('agentSsh.check', 'Check host key')}
-            </Button>
-          </div>
-        </form>
+          onMessage={setMessage}
+          onError={report}
+          onCancel={reset}
+        />
       )}
       {busy && (
         <p role="status" className="text-xs text-muted-foreground">
@@ -250,6 +285,15 @@ export function AgentSshServers({ api }: { api: AgentSshSettings }): React.JSX.E
           {error}
         </p>
       )}
+      <AgentSshConfigImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        onSelectSeed={(nextSeed) => {
+          reset()
+          setSeed(nextSeed)
+          setOpen(true)
+        }}
+      />
     </section>
   )
 }

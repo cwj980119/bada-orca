@@ -42,6 +42,7 @@ export function windowTabStartsInMain(state: AppState, tab: TerminalTab): boolea
   return (
     !tab.ptyId &&
     !tab.forceHostRuntime &&
+    !tab.plainSshSource &&
     // SSH and WSL starts keep the window's spawn and its prompts until L252.
     !getRemoteConnectionIdForWorktree(state, tab.worktreeId) &&
     !worktreeUsesWslPath(state, tab.worktreeId) &&

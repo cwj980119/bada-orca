@@ -1,3 +1,4 @@
+import { Server } from 'lucide-react'
 import { useTabAgent } from '@/lib/agent-session/tab-identity/use-tab-agent'
 import SortableTab from './SortableTab'
 import type { SortableTabProps } from './sortable-tab-props'
@@ -8,5 +9,10 @@ type TerminalSortableTabProps = Omit<SortableTabProps, 'tab' | 'agent'> & { tab:
 /** A terminal pane can change agents, so its identity is inferred from live pane signals. */
 export default function TerminalSortableTab(props: TerminalSortableTabProps): React.JSX.Element {
   const agent = useTabAgent(props.tab)
-  return <SortableTab {...props} agent={agent} />
+  const identityIcon =
+    props.identityIcon ??
+    (props.tab.plainSshSource ? (
+      <Server className="size-3 shrink-0 text-muted-foreground" />
+    ) : undefined)
+  return <SortableTab {...props} agent={agent} identityIcon={identityIcon} />
 }

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Minus, SquareTerminal, X } from 'lucide-react'
+import { Minus, RefreshCw, SquareTerminal, X } from 'lucide-react'
 import { translate } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 import { cn } from '@/lib/class-names'
@@ -7,7 +7,9 @@ import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
   minimizePlainSshPanel,
+  reconnectPlainSshPanel,
   removePlainSshPanel,
+  showAgentSshPanel,
   showPlainSshPanel,
   usePlainSshPanels,
   type PlainSshPanel
@@ -67,14 +69,29 @@ function HeaderIconButton({
 /** A non-modal window over Orca; minimized windows wait in a strip at the bottom right. */
 function PlainSshTerminalCard({ panel }: { panel: PlainSshPanel }): React.JSX.Element {
   const t = useTranslate()
-  const [phase, setPhase] = useState<PlainSshTerminalPhase>({ kind: 'opening' })
+  const [phaseState, setPhaseState] = useState<{
+    nonce: number
+    phase: PlainSshTerminalPhase
+  }>({ nonce: panel.reconnectNonce, phase: { kind: 'opening' } })
+  const phase: PlainSshTerminalPhase =
+    phaseState.nonce === panel.reconnectNonce ? phaseState.phase : { kind: 'opening' }
+  const setPhase = (next: PlainSshTerminalPhase): void =>
+    setPhaseState({ nonce: panel.reconnectNonce, phase: next })
   const message = phaseText(phase, t)
+  const canReconnect = phase.kind === 'failed' || phase.kind === 'ended'
+  const notice =
+    panel.source.kind === 'agent-ssh'
+      ? t(
+          'auto.components.plainSshTerminal.agentNotice',
+          'Quick SSH session — closing this window ends the connection.'
+        )
+      : plainSshUnmanagedNotice(t)
   return (
     <section
       aria-label={t('auto.components.plainSshTerminal.title', 'Plain SSH · {{host}}', {
         host: panel.label
       })}
-      data-plain-ssh-terminal={panel.targetId}
+      data-plain-ssh-terminal={panel.id}
       // Keep minimized panels mounted to preserve their SSH session and scrollback.
       className={cn(
         'pointer-events-auto flex h-[26rem] w-[min(44rem,calc(100vw-2rem))] flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-floating',
@@ -92,22 +109,37 @@ function PlainSshTerminalCard({ panel }: { panel: PlainSshPanel }): React.JSX.El
         </div>
         <HeaderIconButton
           label={t('auto.components.plainSshTerminal.minimize', 'Minimize')}
-          onClick={() => minimizePlainSshPanel(panel.targetId)}
+          onClick={() => minimizePlainSshPanel(panel.id)}
         >
           <Minus />
         </HeaderIconButton>
         <HeaderIconButton
           label={t('auto.components.plainSshTerminal.close', 'Close and end session')}
-          onClick={() => removePlainSshPanel(panel.targetId)}
+          onClick={() => removePlainSshPanel(panel.id)}
         >
           <X />
         </HeaderIconButton>
       </header>
       <p className="border-b border-border bg-muted px-3 py-1.5 text-xs text-status-warning">
-        {plainSshUnmanagedNotice(t)}
+        {notice}
       </p>
       {message ? (
-        <p className="px-3 py-1.5 text-xs text-destructive [overflow-wrap:anywhere]">{message}</p>
+        <div className="flex items-center justify-between gap-2 border-b border-border/60 px-3 py-1.5">
+          <p className="min-w-0 flex-1 text-xs text-destructive [overflow-wrap:anywhere]">
+            {message}
+          </p>
+          {canReconnect ? (
+            <Button
+              type="button"
+              size="xs"
+              variant="outline"
+              onClick={() => reconnectPlainSshPanel(panel.id)}
+            >
+              <RefreshCw className="size-3" />
+              {t('auto.components.plainSshTerminal.reconnect', 'Reconnect')}
+            </Button>
+          ) : null}
+        </div>
       ) : null}
       {/* An empty terminal under a failed open's error would read as a live session. */}
       <div
@@ -115,7 +147,9 @@ function PlainSshTerminalCard({ panel }: { panel: PlainSshPanel }): React.JSX.El
         className={cn('min-h-0 flex-1', phase.kind === 'failed' && 'hidden')}
       >
         <PlainSshTerminalView
-          targetId={panel.targetId}
+          key={`${panel.id}:${panel.reconnectNonce}`}
+          panelId={panel.id}
+          source={panel.source}
           hidden={panel.minimized}
           onPhase={setPhase}
         />
@@ -134,17 +168,25 @@ export function PlainSshTerminalPanels(): React.JSX.Element | null {
   return (
     <div className="pointer-events-none fixed right-4 bottom-4 z-50 flex flex-col items-end gap-2">
       {panels.map((panel) => (
-        <PlainSshTerminalCard key={panel.targetId} panel={panel} />
+        <PlainSshTerminalCard key={panel.id} panel={panel} />
       ))}
       {minimized.length > 0 ? (
         <div className="pointer-events-auto flex flex-wrap justify-end gap-2">
           {minimized.map((panel) => (
             <Button
-              key={panel.targetId}
+              key={panel.id}
               type="button"
               size="xs"
               variant="outline"
-              onClick={() => showPlainSshPanel(panel.targetId, panel.label)}
+              onClick={() => {
+                if (panel.source.kind === 'agent-ssh') {
+                  showAgentSshPanel(panel.source.serverName, panel.label)
+                } else {
+                  showPlainSshPanel(panel.source.targetId, panel.label, {
+                    quickOpen: panel.source.quickOpen
+                  })
+                }
+              }}
             >
               <SquareTerminal />
               {t('auto.components.plainSshTerminal.title', 'Plain SSH · {{host}}', {

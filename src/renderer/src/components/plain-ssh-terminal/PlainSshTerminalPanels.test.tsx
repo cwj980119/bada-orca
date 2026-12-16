@@ -127,4 +127,17 @@ describe('plain SSH terminal', () => {
     act(() => emit({ kind: 'exit', sessionId: 's1', exitCode: 0 }))
     await waitFor(() => expect(screen.queryByText('Plain SSH · lambda')).toBeNull())
   })
+
+  it('keeps the live SSH session open when minimizing and restoring a panel', async () => {
+    open.mockResolvedValue({ ok: true, sessionId: 's2', label: 'lambda' })
+    const user = userEvent.setup()
+    render(<Harness status={blocked} />)
+    await user.click(screen.getByRole('button', { name: 'Open plain SSH terminal' }))
+    await waitFor(() => expect(open).toHaveBeenCalledTimes(1))
+
+    await user.click(screen.getByRole('button', { name: 'Minimize' }))
+    await user.click(screen.getByRole('button', { name: 'Plain SSH · lambda' }))
+    expect(open).toHaveBeenCalledTimes(1)
+    expect(close).not.toHaveBeenCalled()
+  })
 })

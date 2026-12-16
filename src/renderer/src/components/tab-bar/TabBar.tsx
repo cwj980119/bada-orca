@@ -6,6 +6,7 @@ import type { TabBarItem } from './model/tab-bar-item-model'
 import { useTabBarRuntimeModel } from './model/use-tab-bar-runtime-model'
 import { useTabBarCreateMenuController } from './create-menu/use-tab-bar-create-menu-controller'
 import { usePluginNewFileMenuOptions } from './create-menu/use-plugin-new-file-menu-options'
+import { useSshQuickOpenMenuOptions } from './create-menu/use-ssh-quick-open-menu-options'
 import { useTabBarItemProjection } from './model/use-tab-bar-item-projection'
 import { renderTabBarSurface } from './strip/tab-bar-surface'
 import { useTabBarItemActions } from './model/use-tab-bar-item-actions'
@@ -58,10 +59,17 @@ function TabBarInner(props: TabBarProps): React.JSX.Element {
     baseCreateMenu.handleSelectCreateMenuOption,
     runtime.resolvedGroupId
   )
+  const sshCreateMenu = useSshQuickOpenMenuOptions(
+    pluginCreateMenu.menuOptions,
+    pluginCreateMenu.onSelectMenuOption,
+    baseCreateMenu.newTabMenuOpen,
+    { worktreeId, groupId: runtime.resolvedGroupId }
+  )
   const createMenu = {
     ...baseCreateMenu,
-    createMenuOptions: pluginCreateMenu.menuOptions,
-    handleSelectCreateMenuOption: pluginCreateMenu.onSelectMenuOption
+    createMenuOptions: sshCreateMenu.menuOptions,
+    handleSelectCreateMenuOption: sshCreateMenu.onSelectMenuOption,
+    quickSshServers: sshCreateMenu.quickSshServers
   }
   const itemProjection = useTabBarItemProjection({
     props,

@@ -95,6 +95,8 @@ export type TerminalActions = {
       /** The pane a host `agent.launch` laid out before its agent existed, while its fate is open. */
       agentLaunchPane?: TerminalTab['agentLaunchPane']
       quickCommandLabel?: string | null
+      title?: string
+      plainSshSource?: TerminalTab['plainSshSource']
       viewMode?: Tab['viewMode']
       startupCwd?: string
       forceHostRuntime?: boolean

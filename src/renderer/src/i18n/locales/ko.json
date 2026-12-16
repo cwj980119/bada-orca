@@ -1,18 +1,60 @@
 {
   "agentSsh": {
-    "title": "에이전트용 SSH",
+    "title": "SSH 서버 (무설치)",
     "add": "SSH 서버 추가",
-    "description": "로컬 에이전트와 봇이 서버 이름으로 이 계정의 권한을 사용해 명령을 실행합니다. orcad 설치가 필요 없으며 비밀번호는 OS 키 저장소로 암호화합니다.",
+    "importConfig": "~/.ssh/config에서 가져오기",
+    "importConfigTitle": "~/.ssh/config에서 가져오기",
+    "importConfigDescription": "호스트 별칭을 선택하면 접속 정보가 자동으로 채워집니다. 저장 전에 서버 키 지문을 확인합니다.",
+    "importConfigSearch": "호스트 검색…",
+    "importConfigEmpty": "~/.ssh/config에서 호스트를 찾지 못했습니다.",
+    "description": "서버에 orcad를 설치하지 않고도 + 메뉴와 Ctrl/Cmd+J에서 대화형 SSH 탭을 바로 열 수 있습니다. 로컬 에이전트·봇이 ssh_exec로 명령을 실행해야 하는 서버만 명령 실행을 허용하세요. 자격 증명은 OS 키 저장소로 암호화합니다.",
     "name": "서버 이름",
     "host": "IP 주소 또는 호스트 이름",
     "port": "포트",
     "username": "계정",
-    "key": "비밀번호를 입력하기 전에 아래 서버 키 지문이 관리자가 제공한 값과 일치하는지 확인하세요.",
+    "key": "인증 정보를 입력하기 전에 아래 서버 키 지문이 관리자가 제공한 값과 일치하는지 확인하세요.",
+    "authMethod": "인증 방식",
+    "authMode": {
+      "password": "비밀번호",
+      "privateKey": "개인키 파일",
+      "agent": "SSH 에이전트"
+    },
+    "authBadge": {
+      "password": "비밀번호",
+      "privateKey": "키 인증",
+      "agent": "SSH 에이전트"
+    },
+    "execBadge": {
+      "allowed": "에이전트 허용",
+      "terminalOnly": "터미널 전용"
+    },
+    "allowAgentExec": "에이전트·봇 명령 실행 허용 (ssh_exec)",
+    "allowAgentExecHelp": "켜면 연결 테스트 시 비대화형 명령 실행(exec)도 함께 검증합니다. 터미널 접속 전용 서버는 꺼 두세요.",
     "password": "비밀번호",
+    "keepPassword": "비워 두면 저장된 비밀번호를 유지합니다",
+    "keyPath": "개인키 파일",
+    "keyPathPlaceholder": "~/.ssh/id_ed25519",
+    "browseKey": "찾아보기…",
+    "detectedKeys": "감지된 키:",
+    "pubKeyError": "선택한 파일이 공개키(.pub)입니다. 짝이 맞는 개인키 파일을 선택하세요.",
+    "passphrase": "키 암호(선택)",
+    "passphraseHint": "암호화된 개인키인 경우에만 입력",
+    "keepPassphrase": "비워 두면 저장된 키 암호를 유지합니다",
+    "clearPassphrase": "저장된 키 암호 제거",
+    "restorePassphrase": "저장된 키 암호 유지",
+    "agentHelp": "OS의 SSH 에이전트에 등록된 키를 사용합니다(macOS/Linux는 SSH_AUTH_SOCK, Windows는 OpenSSH Authentication Agent). 개인키나 비밀번호를 Orca에 저장하지 않습니다.",
+    "edit": "편집",
+    "editTitle": "SSH 서버 편집 · {{name}}",
+    "recheckKey": "서버 키 다시 확인",
+    "keyRefreshed": "서버 키 지문을 새로 확인했습니다.",
+    "openTerminal": "터미널",
     "save": "신뢰하고 연결 테스트 후 저장",
+    "saveChanges": "연결 테스트 후 변경 저장",
     "saved": "로그인에 성공해 서버를 저장했습니다.",
+    "updated": "로그인에 성공해 서버 설정을 업데이트했습니다.",
     "test": "연결 테스트",
     "success": "연결 성공",
+    "successExec": "연결 및 명령 실행 확인 완료",
     "delete": "삭제",
     "confirm": "저장된 계정 삭제",
     "cancel": "취소",
@@ -5333,7 +5375,9 @@
             "1a8af49530": "CMD 프롬프트",
             "2148f65e04": "PowerShell",
             "7a9b4af2af": "탭을 왼쪽으로 스크롤",
-            "232e075b07": "탭을 오른쪽으로 스크롤"
+            "232e075b07": "탭을 오른쪽으로 스크롤",
+            "openSshServer": "SSH 서버",
+            "manageSshServers": "SSH 서버 관리…"
           },
           "TabBarCreateEntry": {
             "d62d63b807": "파일 생성",
@@ -5391,6 +5435,9 @@
               "menu": {
                 "options": {
                   "5501c2fb7a": "터미널",
+                  "sshKeyword": "ssh",
+                  "sshServerLabel": "SSH · {{label}}",
+                  "sshTerminalKeyword": "ssh 터미널",
                   "9630dd5494": "셸",
                   "a094576900": "새 터미널",
                   "4f23f4d01d": "새 shell",
@@ -10133,6 +10180,8 @@
           "syncedServerSingular": "서버 {{count}}개를 동기화했습니다.",
           "syncedServerPlural": "서버 {{count}}개를 동기화했습니다.",
           "noFilterMatch": "일치하는 호스트가 없습니다.",
+          "remoteWorkspaceHosts": "원격 워크스페이스 호스트 (orcad 필요)",
+          "remoteWorkspaceHostsHelp": "Node.js와 orcad를 설치할 수 있는 서버에서 원격 Git 워크스페이스·파일 탐색기·포트 포워딩을 사용할 때 등록합니다.",
           "addHost": "호스트 추가",
           "alreadyInSync": "~/.ssh/config가 이미 동기화되어 있습니다."
         },
@@ -10165,6 +10214,7 @@
           "select": "{{label}} 선택",
           "orcaServer": "Orca 서버",
           "moreActions": "{{label}} 작업 더 보기",
+          "openTerminal": "SSH 터미널 열기",
           "testConnection": "연결 테스트",
           "edit": "편집…",
           "remove": "제거…"
@@ -18536,6 +18586,7 @@
       },
       "cmd": {
         "j": {
+          "sshServers": "SSH 서버",
           "quick": {
             "actions": {
               "c884a6398e": "저장된 터미널 명령을 만듭니다.",
@@ -20334,6 +20385,9 @@
         "minimize": "최소화",
         "close": "닫고 세션 종료",
         "unknownTarget": "이 SSH 호스트는 더 이상 Orca에 저장되어 있지 않습니다.",
+        "unknownAgentServer": "이 등록된 SSH 서버는 더 이상 Orca에 저장되어 있지 않습니다.",
+        "agentNotice": "빠른 SSH 세션 — 이 창을 닫으면 연결이 종료됩니다.",
+        "reconnect": "다시 연결",
         "notBlocked": "Orca가 이 호스트에 다시 연결할 수 있으므로 대신 해당 터미널을 사용하세요. 일반 SSH는 Orca가 호스트에서 설정할 수 없는 동안에만 사용합니다.",
         "alreadyOpen": "다른 Orca 창에서 이 호스트에 대한 일반 SSH 터미널이 이미 열려 있습니다.",
         "endedBySignal": "ssh가 중지되었습니다(신호 {{signal}}). 읽은 후 이 창을 닫으세요.",

@@ -14,12 +14,13 @@ import {
   buildPreviewTerminalOptions
 } from '@/components/standalone-terminal/rendering/preview-terminal-options'
 import { openStandaloneTerminal } from '@/components/standalone-terminal/open-standalone-terminal'
-import { removePlainSshPanel } from '@/ssh/plain-ssh-terminal-panels'
+import { removePlainSshPanel, type PlainSshPanelSource } from '@/ssh/plain-ssh-terminal-panels'
 import { usePluginFontReady } from '@/store/plugins/appearance/plugin-fonts'
 import type { ITheme, Terminal } from '@xterm/xterm'
 import type { GlobalSettings } from '../../../../shared/settings/global-settings-types'
 import type {
   PlainSshTerminalEvent,
+  PlainSshTerminalOpenArgs,
   PlainSshTerminalOpenResult
 } from '../../../../shared/terminal/runtime/plain-ssh-terminal'
 
@@ -41,6 +42,11 @@ export function plainSshOpenFailureText(
       return translate(
         'auto.components.plainSshTerminal.unknownTarget',
         'This SSH host is no longer saved in Orca.'
+      )
+    case 'unknown-agent-server':
+      return translate(
+        'auto.components.plainSshTerminal.unknownAgentServer',
+        'This registered SSH server is no longer saved in Orca.'
       )
     case 'not-blocked':
       return translate(
@@ -79,13 +85,19 @@ function resolveThemeColors(
 
 /** One plain SSH session on Orca's standalone terminal; it starts on mount and hangs up on unmount. */
 export function PlainSshTerminalView({
-  targetId,
+  panelId,
+  source,
+  instanceId,
   hidden,
-  onPhase
+  onPhase,
+  onCleanExit
 }: {
-  targetId: string
+  panelId: string
+  source: PlainSshPanelSource
+  instanceId?: string
   hidden: boolean
   onPhase: (phase: PlainSshTerminalPhase) => void
+  onCleanExit?: () => void
 }): React.JSX.Element {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const terminalRef = useRef<Terminal | null>(null)
@@ -99,12 +111,18 @@ export function PlainSshTerminalView({
   const systemPrefersDarkRef = useRef(systemPrefersDark)
   const macOptionAsAltRef = useRef(macOptionAsAlt)
   const onPhaseRef = useRef(onPhase)
+  const onCleanExitRef = useRef(onCleanExit)
   useLayoutEffect(() => {
     settingsRef.current = settings
     systemPrefersDarkRef.current = systemPrefersDark
     macOptionAsAltRef.current = macOptionAsAlt
     onPhaseRef.current = onPhase
-  }, [settings, systemPrefersDark, macOptionAsAlt, onPhase])
+    onCleanExitRef.current = onCleanExit
+  }, [settings, systemPrefersDark, macOptionAsAlt, onPhase, onCleanExit])
+
+  const sourceKind = source.kind
+  const sourceKey = source.kind === 'agent-ssh' ? source.serverName : source.targetId
+  const sourceQuickOpen = source.kind === 'ssh-target' ? Boolean(source.quickOpen) : false
 
   useEffect(() => {
     const container = containerRef.current
@@ -129,7 +147,7 @@ export function PlainSshTerminalView({
         scrollback: SCROLLBACK_ROWS
       }),
       kittyKeyboardModes,
-      sessionKey: `plain-ssh:${targetId}`,
+      sessionKey: `plain-ssh:${panelId}`,
       sendInput: (data) => {
         if (!sessionId) {
           return false
@@ -194,7 +212,11 @@ export function PlainSshTerminalView({
       const clean = event.exitCode === 0 && !event.signal
       finish(clean ? null : { kind: 'ended', exitCode: event.exitCode, signal: event.signal })
       if (clean) {
-        removePlainSshPanel(targetId)
+        if (onCleanExitRef.current) {
+          onCleanExitRef.current()
+        } else {
+          removePlainSshPanel(panelId)
+        }
       }
     }
     unsubscribe = api.onEvent((event) => {
@@ -219,8 +241,23 @@ export function PlainSshTerminalView({
         handle(event, sessionId)
       }
     })
+    const openArgs: PlainSshTerminalOpenArgs =
+      sourceKind === 'agent-ssh'
+        ? {
+            agentServerName: sourceKey,
+            cols: terminal.cols,
+            rows: terminal.rows,
+            ...(instanceId ? { instanceId } : {})
+          }
+        : {
+            targetId: sourceKey,
+            cols: terminal.cols,
+            rows: terminal.rows,
+            ...(sourceQuickOpen ? { quickOpen: true } : {}),
+            ...(instanceId ? { instanceId } : {})
+          }
     void api
-      .open({ targetId, cols: terminal.cols, rows: terminal.rows })
+      .open(openArgs)
       .then((result) => {
         if (disposed) {
           if (result.ok) {
@@ -280,7 +317,7 @@ export function PlainSshTerminalView({
       terminalRef.current = null
       fitRef.current = null
     }
-  }, [targetId])
+  }, [panelId, sourceKind, sourceKey, sourceQuickOpen, instanceId])
 
   // Why: appearance and Option-as-Alt changes must land live; reopening would hang up ssh.
   useEffect(() => {

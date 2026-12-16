@@ -3,11 +3,25 @@ import { AgentSshServers } from './AgentSshServers'
 import type { AgentSshSettings } from '../../../../../shared/remote-runtime/ssh/agent-ssh'
 
 const api: AgentSshSettings = {
-  list: async () => [{ name: 'Staging', host: '192.0.2.12', username: 'deploy', port: 22 }],
+  list: async () => [
+    {
+      name: 'Staging',
+      host: '192.0.2.12',
+      username: 'deploy',
+      port: 22,
+      authType: 'privateKey',
+      keyPath: '~/.ssh/id_ed25519',
+      hasPassphrase: false,
+      fingerprint: 'SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+      allowAgentExec: true
+    }
+  ],
   test: async () => {},
   register: async () => [],
-  fingerprint: async () => 'SHA256:example',
-  remove: async () => []
+  update: async () => [],
+  fingerprint: async () => 'SHA256:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+  remove: async () => [],
+  listDefaultKeys: async () => ['~/.ssh/id_ed25519']
 }
 
 export const registration = defineFixture({

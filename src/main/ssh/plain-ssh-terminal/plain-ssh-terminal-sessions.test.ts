@@ -24,11 +24,11 @@ const lambda: SshTarget = {
 }
 
 type FakePty = {
-  write: ReturnType<typeof vi.fn>
-  resize: ReturnType<typeof vi.fn>
-  kill: ReturnType<typeof vi.fn>
-  pause: ReturnType<typeof vi.fn>
-  resume: ReturnType<typeof vi.fn>
+  write: ReturnType<typeof vi.fn<(data: string) => void>>
+  resize: ReturnType<typeof vi.fn<(cols: number, rows: number) => void>>
+  kill: ReturnType<typeof vi.fn<() => void>>
+  pause: ReturnType<typeof vi.fn<() => void>>
+  resume: ReturnType<typeof vi.fn<() => void>>
   emitData: (data: string) => void
   emitExit: (exitCode: number, signal?: number) => void
 }
@@ -39,23 +39,19 @@ function fakeSpawn(): pty.IPty {
   let onData: ((data: string) => void) | null = null
   let onExit: ((event: { exitCode: number; signal?: number }) => void) | null = null
   const fake: FakePty = {
-    write: vi.fn(),
-    resize: vi.fn(),
-    kill: vi.fn(() => fake.emitExit(129)),
-    pause: vi.fn(),
-    resume: vi.fn(),
+    write: vi.fn<(data: string) => void>(),
+    resize: vi.fn<(cols: number, rows: number) => void>(),
+    kill: vi.fn<() => void>(() => fake.emitExit(129)),
+    pause: vi.fn<() => void>(),
+    resume: vi.fn<() => void>(),
     emitData: (data) => onData?.(data),
     emitExit: (exitCode, signal) => onExit?.({ exitCode, signal })
   }
   spawned.push(fake)
   const proc = {
+    ...fake,
     cols: 80,
     rows: 24,
-    write: fake.write,
-    resize: fake.resize,
-    kill: fake.kill,
-    pause: fake.pause,
-    resume: fake.resume,
     destroy: vi.fn(),
     onData: (listener: (data: string) => void) => {
       onData = listener
@@ -79,6 +75,40 @@ function deps(overrides: Partial<PlainSshTerminalDeps> = {}): PlainSshTerminalDe
     loadPtySpawn: async () => fakeSpawn,
     homeDir: () => '/home/me',
     platform: 'linux',
+    lookupAgentServer: (name) => {
+      if (name !== 'lambda') {
+        throw new Error('Unknown agent SSH server. Check ssh_list.')
+      }
+      return {
+        name,
+        host: '10.0.0.5',
+        port: 22,
+        username: 'dev',
+        fingerprint: `SHA256:${'A'.repeat(43)}`,
+        auth: { type: 'agent' }
+      }
+    },
+    openAgentShell: async (_entry, options) => {
+      const proc = fakeSpawn()
+      const fake = spawned.at(-1)!
+      proc.onData(options.onData)
+      const exited = new Promise<void>((resolve) => {
+        proc.onExit((info) => {
+          resolve()
+          options.onExit(info)
+        })
+      })
+      fake.kill.mockImplementation(() => fake.emitExit(0))
+      options.onData('banner\r\n')
+      return {
+        write: (data) => fake.write(data),
+        resize: (cols, rows) => fake.resize(cols, rows),
+        pause: () => fake.pause(),
+        resume: () => fake.resume(),
+        close: () => fake.kill(),
+        exited
+      }
+    },
     ...overrides
   }
 }
@@ -93,6 +123,20 @@ function open(
     events.push(event)
     return true
   })
+}
+
+function gatedSpawn(): { slow: PlainSshTerminalDeps; release: () => void } {
+  let release: () => void = () => {}
+  const gate = new Promise<void>((resolve) => {
+    release = resolve
+  })
+  const slow = deps({
+    loadPtySpawn: async () => {
+      await gate
+      return fakeSpawn
+    }
+  })
+  return { slow, release }
 }
 
 afterEach(async () => {
@@ -124,19 +168,9 @@ describe('plain SSH terminal sessions', () => {
   })
 
   it('claims the host before awaiting, so concurrent opens never spawn twice', async () => {
-    let release: () => void = () => {}
-    const gate = new Promise<void>((resolve) => {
-      release = resolve
-    })
-    const slow = deps({
-      loadPtySpawn: async () => {
-        await gate
-        return fakeSpawn
-      }
-    })
+    const { slow, release } = gatedSpawn()
     const first = open(slow, 'lambda', 1)
     const other = await open(slow, 'lambda', 2)
-    // Same-window remount replaces its pending claim; older async open must yield.
     const again = open(slow, 'lambda', 1)
     release()
     expect(other).toEqual({ ok: false, reason: 'already-open' })
@@ -146,20 +180,8 @@ describe('plain SSH terminal sessions', () => {
   })
 
   it('spawns nothing for an open whose window reloaded while it was pending', async () => {
-    let release: () => void = () => {}
-    const gate = new Promise<void>((resolve) => {
-      release = resolve
-    })
-    const pending = open(
-      deps({
-        loadPtySpawn: async () => {
-          await gate
-          return fakeSpawn
-        }
-      }),
-      'lambda',
-      3
-    )
+    const { slow, release } = gatedSpawn()
+    const pending = open(slow, 'lambda', 3)
     closePlainSshTerminalsOwnedBy(3)
     release()
     expect(await pending).toEqual({ ok: false, reason: 'cancelled' })
@@ -180,7 +202,7 @@ describe('plain SSH terminal sessions', () => {
     const result = await open(deps(), 'lambda', 7, events)
     const sessionId = result.ok ? result.sessionId : ''
     spawned[0].emitData('Welcome to lambda\r\n')
-    writePlainSshTerminal(sessionId, 8, 'rm -rf /\r')
+    writePlainSshTerminal(sessionId, 8, 'unauthorized\r')
     resizePlainSshTerminal(sessionId, 8, 10, 10)
     closePlainSshTerminal(sessionId, 8)
     expect(spawned[0].write).not.toHaveBeenCalled()
@@ -211,5 +233,84 @@ describe('plain SSH terminal sessions', () => {
     spawned[0].emitExit(129)
     await quit
     expect(await open(deps(), 'lambda', 9)).toEqual({ ok: false, reason: 'cancelled' })
+  })
+
+  it('allows non-blocked SshTarget when quickOpen is true while keeping default blocked gate', async () => {
+    const unblocked = deps({ isMoveBlocked: () => false })
+    expect(await open(unblocked, 'lambda', 1)).toEqual({ ok: false, reason: 'not-blocked' })
+    const result = await openPlainSshTerminal(
+      unblocked,
+      { targetId: 'lambda', quickOpen: true, cols: 90, rows: 30, owner: 1 },
+      () => true
+    )
+    expect(result).toMatchObject({ ok: true, label: 'lambda' })
+    expect(spawned).toHaveLength(1)
+  })
+
+  it.each([{ agentServerName: 'lambda' }, { targetId: 'lambda', quickOpen: true }])(
+    'keeps concurrent tabs open and preserves the default slot for %o',
+    async (destination) => {
+      const d = deps()
+      const start = (
+        owner: number,
+        instanceId?: unknown
+      ): ReturnType<typeof openPlainSshTerminal> =>
+        openPlainSshTerminal(
+          d,
+          { ...destination, owner, instanceId, cols: 80, rows: 24 },
+          () => true
+        )
+      const [first, second] = await Promise.all([start(1, 'tab-1'), start(1, 'tab-2')])
+      if (!first.ok || !second.ok) {
+        throw new Error('Both tabs should open')
+      }
+      expect(first.sessionId).not.toBe(second.sessionId)
+      writePlainSshTerminal(first.sessionId, 1, 'first')
+      writePlainSshTerminal(second.sessionId, 1, 'second')
+      expect(spawned[0].write).toHaveBeenCalledWith('first')
+      expect(spawned[1].write).toHaveBeenCalledWith('second')
+      expect(await start(1)).toMatchObject({ ok: true })
+      const held = { ok: false, reason: 'already-open' }
+      expect(await start(2)).toEqual(held)
+      expect(await start(2, '   ')).toEqual(held)
+      expect(await start(2, ' tab-1 ')).toEqual(held)
+      expect(spawned).toHaveLength(3)
+      for (const proc of spawned) {
+        expect(proc.kill).not.toHaveBeenCalled()
+      }
+    }
+  )
+
+  it('ignores instance IDs for blocked-host fallback', async () => {
+    const args = { targetId: 'lambda', cols: 80, rows: 24, instanceId: 'tab-1', owner: 1 }
+    expect(await openPlainSshTerminal(deps(), args, () => true)).toMatchObject({ ok: true })
+    expect(await open(deps(), 'lambda', 2)).toEqual({ ok: false, reason: 'already-open' })
+  })
+
+  it('opens an interactive agent shell and isolates its slot from targets', async () => {
+    const events: PlainSshTerminalEvent[] = []
+    const d = deps()
+    const start = (agentServerName: string): ReturnType<typeof openPlainSshTerminal> =>
+      openPlainSshTerminal(d, { agentServerName, cols: 100, rows: 32, owner: 2 }, (event) => {
+        events.push(event)
+        return true
+      })
+    expect(await start('missing')).toEqual({ ok: false, reason: 'unknown-agent-server' })
+    expect(await open(d, 'lambda', 1)).toMatchObject({ ok: true })
+    const opened = await start('lambda')
+    expect(opened).toMatchObject({ ok: true, label: 'lambda' })
+    const sessionId = opened.ok ? opened.sessionId : ''
+    const shell = spawned[1]
+    shell.emitData('prompt$ ')
+    writePlainSshTerminal(sessionId, 2, 'whoami\r')
+    resizePlainSshTerminal(sessionId, 2, 132, 40)
+    expect(shell.write).toHaveBeenCalledWith('whoami\r')
+    expect(shell.resize).toHaveBeenCalledWith(132, 40)
+    closePlainSshTerminal(sessionId, 2)
+    expect(events).toEqual([
+      { kind: 'data', sessionId, data: 'banner\r\n' },
+      { kind: 'data', sessionId, data: 'prompt$ ' },
+      { kind: 'exit', sessionId, exitCode: 0 }
+    ])
   })
 })

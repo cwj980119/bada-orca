@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
-import { Loader2, MoreHorizontal, Pencil, PlugZap, Trash2 } from 'lucide-react'
+import { Loader2, MoreHorizontal, Pencil, PlugZap, SquareTerminal, Trash2 } from 'lucide-react'
+import { openQuickSshTabOrPanel } from '@/ssh/quick-ssh-servers'
 import type {
   SshConnectionState,
   SshConnectionStatus,
@@ -267,6 +268,22 @@ export function SshTargetCard({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-44">
+            {window.api?.plainSsh && !target.owner ? (
+              <DropdownMenuItem
+                disabled={hasActionInFlight}
+                onSelect={() =>
+                  openQuickSshTabOrPanel({
+                    kind: 'ssh-target',
+                    targetId: target.id,
+                    label: target.label || target.host,
+                    quickOpen: true
+                  })
+                }
+              >
+                <SquareTerminal />
+                {t('auto.components.settings.SshTargetCard.openTerminal', 'Open SSH terminal')}
+              </DropdownMenuItem>
+            ) : null}
             <DropdownMenuItem
               disabled={
                 testing ||

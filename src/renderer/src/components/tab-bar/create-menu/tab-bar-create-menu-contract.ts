@@ -5,6 +5,7 @@ import type { TabAgentLaunchOption } from '../create-entry/tab-agent-launch-opti
 import type { useTabAgentMenuLaunch } from '../../agent/launch-menu/AgentMenuItems'
 import type { TabCreateMenuOption } from './tab-create-menu-options'
 import type { WindowsShellMenuEntry } from './tab-bar-windows-shell-options'
+import type { QuickSshServerEntry } from '@/ssh/quick-ssh-servers'
 
 export type TabBarCreateMenuController = {
   agentMenu: NewTabAgentMenuModel
@@ -16,6 +17,7 @@ export type TabBarCreateMenuController = {
   setNewTabMenuOpen: (open: boolean) => void
   setCreateMenuQuery: (query: string) => void
   createMenuOptions: TabCreateMenuOption[]
+  quickSshServers?: readonly QuickSshServerEntry[]
   windowsShellEntries: WindowsShellMenuEntry[] | undefined
   handleSelectCreateMenuOption: (option: TabCreateMenuOption) => void
   launchAgentFromNewTabEntry: (option: TabAgentLaunchOption) => boolean | Promise<boolean>

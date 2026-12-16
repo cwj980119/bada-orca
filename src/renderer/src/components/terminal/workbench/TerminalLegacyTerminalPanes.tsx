@@ -1,4 +1,5 @@
 import { createPortal } from 'react-dom'
+import { PlainSshTerminalTabPane } from '../../plain-ssh-terminal/PlainSshTerminalTabPane'
 import TerminalPane from '../../terminal-pane/TerminalPane'
 import { TerminalRestoringPlaceholder } from '../../terminal-pane/mounting/TerminalRestoringPlaceholder'
 import { findActivityTerminalPortal } from '../../activity/terminal-portal/activity-terminal-portal'
@@ -84,7 +85,15 @@ export function TerminalLegacyTerminalPanes({
                 ) {
                   return null
                 }
-                const terminalPane = (
+                const terminalPane = tab.plainSshSource ? (
+                  <PlainSshTerminalTabPane
+                    key={tab.id}
+                    tabId={tab.id}
+                    source={tab.plainSshSource}
+                    isVisible={isActiveTerminalTab || isActivityPortalTab}
+                    onCloseTab={(reason) => handleCloseTab(tab.id, reason)}
+                  />
+                ) : (
                   <TerminalPane
                     key={`${tab.id}-${tab.generation ?? 0}`}
                     tabId={tab.id}

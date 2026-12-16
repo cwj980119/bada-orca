@@ -27,8 +27,11 @@ export const sshApi = {
     list: () => ipcRenderer.invoke('ssh:agentList'),
     fingerprint: (input) => ipcRenderer.invoke('ssh:agentFingerprint', input),
     register: (input) => ipcRenderer.invoke('ssh:agentRegister', input),
+    update: (input) => ipcRenderer.invoke('ssh:agentUpdate', input),
     remove: (name) => ipcRenderer.invoke('ssh:agentRemove', name),
-    test: (name) => ipcRenderer.invoke('ssh:agentTest', name)
+    test: (name) => ipcRenderer.invoke('ssh:agentTest', name),
+    pickKeyFile: () => ipcRenderer.invoke('ssh:agentPickKeyFile'),
+    listDefaultKeys: () => ipcRenderer.invoke('ssh:agentListDefaultKeys')
   } satisfies AgentSshSettings,
   listTargets: (): Promise<SshTarget[]> => ipcRenderer.invoke('ssh:listTargets'),
 

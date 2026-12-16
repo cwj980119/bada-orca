@@ -2,8 +2,10 @@ import { memo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useAppStore } from '../../../store/index'
 import { isProvenProcessExit } from '../../../../../shared/terminal/pty/lifecycle/terminal-exit-cause'
+import type { PlainSshTabSource } from '../../../../../shared/workspace-layout/terminal-tab-types'
 import { RetainedPaneHost } from '../../tab-group/retained-pane/RetainedPaneHost'
 import type { ActivityTerminalPortalTarget } from '../../activity/terminal-portal/activity-terminal-portal'
+import { PlainSshTerminalTabPane } from '../../plain-ssh-terminal/PlainSshTerminalTabPane'
 import TerminalPane from '../TerminalPane'
 import type { HiddenTerminalPrewarm } from '../controller/terminal-pane-types'
 import { closeTerminalTab } from '../../terminal/tab-lifecycle/terminal-tab-actions'
@@ -15,6 +17,7 @@ type TerminalOverlaySlotProps = {
   worktreeId: string
   worktreePath: string
   startupCwd: string | undefined
+  plainSshSource?: PlainSshTabSource
   groupId: string | undefined
   isWorktreeActive: boolean
   isVisible: boolean
@@ -36,6 +39,7 @@ export const TerminalOverlaySlot = memo(function TerminalOverlaySlot({
   worktreeId,
   worktreePath,
   startupCwd,
+  plainSshSource,
   groupId,
   isWorktreeActive,
   isVisible,
@@ -56,7 +60,16 @@ export const TerminalOverlaySlot = memo(function TerminalOverlaySlot({
 
   // Drop with the reveal in one render, or a later lease release re-runs resume and steals focus.
   const prewarm = isVisible || activityTerminalPortal !== null ? null : hiddenPrewarm
-  const terminalPane = (
+  const terminalPane = plainSshSource ? (
+    <PlainSshTerminalTabPane
+      tabId={terminalTabId}
+      source={plainSshSource}
+      isVisible={isVisible || activityTerminalPortal !== null}
+      onCloseTab={(reason) => {
+        closeTerminalTab(terminalTabId, { reason, onClosed: captureEmptiedReaction() })
+      }}
+    />
+  ) : (
     <TerminalPane
       key={`${terminalTabId}-${terminalGeneration ?? 0}`}
       tabId={terminalTabId}

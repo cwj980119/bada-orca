@@ -1,10 +1,14 @@
+import { access } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 import { setSshStartupReady } from './ssh-startup-ready'
-import { ipcMain, type BrowserWindow } from 'electron'
+import { dialog, ipcMain, type BrowserWindow } from 'electron'
 import type { Store } from '../../persistence/loading-store/store'
 import {
   agentSshSettings,
   bindAgentSshProfile,
-  listAgentSsh
+  listAgentSsh,
+  listDefaultAgentSshKeys
 } from '../../ssh/agent-ssh/agent-ssh-registry'
 import { SshConnectionStore } from '../../ssh/targets/ssh-connection-store'
 import { awaitSignInForCredentialHosts } from './ssh-sign-in-requirement'
@@ -90,8 +94,11 @@ const SSH_IPC_CHANNELS = [
   'ssh:agentList',
   'ssh:agentFingerprint',
   'ssh:agentRegister',
+  'ssh:agentUpdate',
   'ssh:agentRemove',
   'ssh:agentTest',
+  'ssh:agentPickKeyFile',
+  'ssh:agentListDefaultKeys',
   'ssh:listTargets',
   'ssh:listRemovedTargetLabels',
   'ssh:addTarget',
@@ -184,8 +191,25 @@ export async function registerSshHandlers(
   handle('ssh:agentList', () => listAgentSsh())
   handle('ssh:agentFingerprint', (_, input) => agentSshSettings.fingerprint(input))
   handle('ssh:agentRegister', (_, input) => agentSshSettings.register(input))
+  handle('ssh:agentUpdate', (_, input) => agentSshSettings.update(input))
   handle('ssh:agentRemove', (_, name) => agentSshSettings.remove(name))
   handle('ssh:agentTest', (_, name) => agentSshSettings.test(name))
+  handle('ssh:agentListDefaultKeys', () => listDefaultAgentSshKeys())
+  handle('ssh:agentPickKeyFile', async () => {
+    const sshDir = join(homedir(), '.ssh')
+    const defaultPath = await access(sshDir)
+      .then(() => sshDir)
+      .catch(() => homedir())
+    const options: Electron.OpenDialogOptions = {
+      defaultPath,
+      properties: ['openFile', 'showHiddenFiles']
+    }
+    const parentWindow = getCurrentMainWindow()
+    const result = parentWindow
+      ? await dialog.showOpenDialog(parentWindow, options)
+      : await dialog.showOpenDialog(options)
+    return result.canceled || result.filePaths.length === 0 ? null : result.filePaths[0]
+  })
   registerSshConnectionHandlers(handle)
   registerSshPortForwardHandlers(handle)
   registerPlainSshTerminalHandlers(handle)

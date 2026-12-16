@@ -1,18 +1,60 @@
 {
   "agentSsh": {
-    "title": "SSH for agents",
+    "title": "SSH servers (no server setup)",
     "add": "Add SSH server",
-    "description": "Local agents and bots can run commands by server name with this account’s permissions. No orcad installation is needed. Passwords are encrypted with the OS keychain.",
+    "importConfig": "Import from ~/.ssh/config",
+    "importConfigTitle": "Import from ~/.ssh/config",
+    "importConfigDescription": "Select a host alias to prefill server details. You will verify the host key fingerprint before saving.",
+    "importConfigSearch": "Filter hosts…",
+    "importConfigEmpty": "No SSH config hosts found.",
+    "description": "Open interactive SSH tabs from the + menu or Ctrl/Cmd+J without installing orcad on the server. Enable agent command execution per server when you want local agents and bots to run ssh_exec. Credentials are encrypted with the OS keychain.",
     "name": "Server name",
     "host": "IP address or hostname",
     "port": "Port",
     "username": "Username",
-    "key": "Verify the host key fingerprint with your administrator before entering the password.",
+    "key": "Verify the host key fingerprint with your administrator before authenticating.",
+    "authMethod": "Authentication",
+    "authMode": {
+      "password": "Password",
+      "privateKey": "Private key",
+      "agent": "SSH Agent"
+    },
+    "authBadge": {
+      "password": "Password",
+      "privateKey": "Key",
+      "agent": "SSH Agent"
+    },
+    "execBadge": {
+      "allowed": "Agents allowed",
+      "terminalOnly": "Terminal only"
+    },
+    "allowAgentExec": "Allow agents and bots to run commands (ssh_exec)",
+    "allowAgentExecHelp": "When enabled, connection tests also verify non-interactive command execution. Leave off for terminal-only servers.",
     "password": "Password",
+    "keepPassword": "Leave blank to keep the saved password",
+    "keyPath": "Private key file",
+    "keyPathPlaceholder": "~/.ssh/id_ed25519",
+    "browseKey": "Browse…",
+    "detectedKeys": "Detected keys:",
+    "pubKeyError": "Selected file looks like a public key (.pub). Choose the matching private key file instead.",
+    "passphrase": "Passphrase (optional)",
+    "passphraseHint": "Only required for encrypted private keys",
+    "keepPassphrase": "Leave blank to keep the saved passphrase",
+    "clearPassphrase": "Remove saved passphrase",
+    "restorePassphrase": "Keep saved passphrase",
+    "agentHelp": "Uses keys loaded in your OS SSH agent (SSH_AUTH_SOCK on macOS/Linux, OpenSSH Authentication Agent on Windows). No private key or password is stored by Orca.",
+    "edit": "Edit",
+    "editTitle": "Edit SSH server · {{name}}",
+    "recheckKey": "Re-check host key",
+    "keyRefreshed": "Host key fingerprint refreshed.",
+    "openTerminal": "Terminal",
     "save": "Trust, test and save",
+    "saveChanges": "Test and save changes",
     "saved": "Login succeeded. Server saved.",
+    "updated": "Login succeeded. Server updated.",
     "test": "Test connection",
     "success": "Connected",
+    "successExec": "Connected and exec verified",
     "delete": "Remove",
     "confirm": "Delete saved login",
     "cancel": "Cancel",
@@ -5962,7 +6004,9 @@
             "1a8af49530": "CMD Prompt",
             "2148f65e04": "PowerShell",
             "7a9b4af2af": "Scroll tabs left",
-            "232e075b07": "Scroll tabs right"
+            "232e075b07": "Scroll tabs right",
+            "openSshServer": "SSH servers",
+            "manageSshServers": "Manage SSH servers…"
           },
           "TabBarCreateEntry": {
             "d62d63b807": "Create file",
@@ -6020,6 +6064,9 @@
               "menu": {
                 "options": {
                   "5501c2fb7a": "terminal",
+                  "sshKeyword": "ssh",
+                  "sshServerLabel": "SSH · {{label}}",
+                  "sshTerminalKeyword": "ssh terminal",
                   "9630dd5494": "shell",
                   "a094576900": "new terminal",
                   "4f23f4d01d": "new shell",
@@ -10822,6 +10869,8 @@
           "syncedServerSingular": "Synced {{count}} server",
           "syncedServerPlural": "Synced {{count}} servers",
           "noFilterMatch": "No hosts match.",
+          "remoteWorkspaceHosts": "Remote workspace hosts (requires orcad)",
+          "remoteWorkspaceHostsHelp": "For remote Git workspaces, file explorer, and port forwarding on servers where Node.js and orcad can be installed.",
           "addHost": "Add host",
           "alreadyInSync": "~/.ssh/config already in sync"
         },
@@ -10854,6 +10903,7 @@
           "select": "Select {{label}}",
           "orcaServer": "Orca server",
           "moreActions": "More actions for {{label}}",
+          "openTerminal": "Open SSH terminal",
           "testConnection": "Test connection",
           "edit": "Edit…",
           "remove": "Remove…"
@@ -19165,6 +19215,7 @@
       },
       "cmd": {
         "j": {
+          "sshServers": "SSH Servers",
           "quick": {
             "actions": {
               "c884a6398e": "Create a saved terminal command.",
@@ -20907,6 +20958,9 @@
         "minimize": "Minimize",
         "close": "Close and end session",
         "unknownTarget": "This SSH host is no longer saved in Orca.",
+        "unknownAgentServer": "This registered SSH server is no longer saved in Orca.",
+        "agentNotice": "Quick SSH session — closing this window ends the connection.",
+        "reconnect": "Reconnect",
         "notBlocked": "Orca can reach this host again, so use its terminals instead. Plain SSH is only for while Orca can’t set up on the host.",
         "alreadyOpen": "Another Orca window already has a plain SSH terminal open to this host.",
         "endedBySignal": "ssh was stopped (signal {{signal}}). Close this window when you’re done reading.",
