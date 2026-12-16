@@ -139,7 +139,7 @@ export function IntranetSettingsPane({
       >
         <div data-settings-row="" className="space-y-2 py-4">
           <Label htmlFor="intranet-hosts">
-            {t('intranet.allowedHosts', 'Allowed hostnames, IP addresses and IPv4 ranges')}
+            {t('intranet.allowedHosts', 'Allowed hostnames, IP ranges and URL wildcards')}
           </Label>
           <Textarea
             id="intranet-hosts"
@@ -148,14 +148,16 @@ export function IntranetSettingsPane({
               setHosts(event.target.value)
               setSaved(false)
             }}
-            placeholder={'git.company.internal\n10.20.0.0/16'}
+            placeholder={
+              'git.company.internal\n17.3.0.0~17.3.255.255\n10.20.0.0/16\n*.company.internal\ngoogle.com/*'
+            }
             className="font-mono"
-            rows={4}
+            rows={5}
           />
           <p className="text-settings-detail text-muted-foreground">
             {t(
               'intranet.hostsHelp',
-              'One entry per line. Use hostnames without a scheme or path. This applies to connections made by Orca. CLI tools retain their own network configuration.'
+              'One entry per line (or comma-separated). Supports exact hostnames, IPv4 CIDR (10.20.0.0/16), IPv4 ranges (17.3.0.0~17.3.255.255), subdomain wildcards (*.company.internal), and URL/path wildcards (google.com/*, https://company.internal/api/*). Path-specific rules apply to HTTP/HTTPS URLs only.'
             )}
           </p>
         </div>

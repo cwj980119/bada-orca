@@ -215,7 +215,7 @@ export async function registerSshHandlers(
   })
   registerSshConnectionHandlers(handle)
   registerSshPortForwardHandlers(handle)
-  registerAgentSshSftpHandlers(handle, getCurrentMainWindow)
+  registerAgentSshSftpHandlers(handle, getCurrentMainWindow, store)
   registerPlainSshTerminalHandlers(handle)
   // COMPAT(legacy-relay-bridge): terminals an older Orca's relay still runs.
   registerLegacyRelayBridgeIpc({

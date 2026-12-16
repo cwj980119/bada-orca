@@ -69,8 +69,11 @@ export const IntranetSettingsSchema = z
           .string()
           .trim()
           .min(1)
-          .max(253)
-          .refine(isIntranetHostEntry, 'Enter a hostname, IP address, or IPv4 CIDR range.')
+          .max(512)
+          .refine(
+            isIntranetHostEntry,
+            'Enter a hostname, IP address, IPv4 CIDR or range (17.3.0.0~17.3.255.255), or domain/path wildcard (*.company.internal, google.com/*).'
+          )
       )
       .max(256),
     opencode: z
@@ -100,13 +103,6 @@ export const IntranetSettingsSchema = z
             code: 'custom',
             message: 'Model IDs must be unique.',
             path: ['models']
-          })
-        }
-        if (models.length && model && !models.some((entry) => entry.id === model)) {
-          context.addIssue({
-            code: 'custom',
-            message: 'Choose a registered default model.',
-            path: ['model']
           })
         }
         if (

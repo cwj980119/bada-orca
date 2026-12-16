@@ -120,8 +120,16 @@ function errorDetails(error: unknown) {
   }
 }
 
+function isIntranetBlocked(code: unknown, message: string): boolean {
+  return (
+    code === 'ORCA_INTRANET_BLOCKED' ||
+    /disabled by the intranet policy|intranet allowlist/i.test(message)
+  )
+}
+
 export function isHandshakeAlgorithmMismatch(error: unknown): boolean {
-  return /handshake failed|no matching/i.test(errorDetails(error).message)
+  const { code, message } = errorDetails(error)
+  return !isIntranetBlocked(code, message) && /handshake failed|no matching/i.test(message)
 }
 
 export function formatSshConnectError(
@@ -131,6 +139,9 @@ export function formatSshConnectError(
 ): string {
   const { code, level, message } = errorDetails(error)
   const address = `${endpoint.host}:${endpoint.port}`
+  if (isIntranetBlocked(code, message)) {
+    return `Host "${endpoint.host}" is blocked by the intranet allowlist. Add it to Internal servers in Intranet settings.`
+  }
   if (level === 'client-authentication') {
     return fallback
   }

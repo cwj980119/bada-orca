@@ -75,9 +75,9 @@ class FakeClient extends EventEmitter {
   config!: ConnectConfig
   channel = new FakeChannel()
   destroy = vi.fn(() => this.emit('close'))
-  shell = vi.fn((_options: unknown, callback: (error: null, channel: FakeChannel) => void) => {
+  shell = vi.fn((_options: unknown, callback: (error: null, channel: FakeChannel) => void) =>
     callback(null, this.channel)
-  })
+  )
   exec = vi.fn((_cmd: string, callback: ExecCallback) => {
     callback(null, this.channel)
     this.channel.emit('exit', 0)
@@ -85,6 +85,7 @@ class FakeClient extends EventEmitter {
   })
   connect(config: ConnectConfig): void {
     recordClient(this)
+    attempts.push(this)
     this.config = config
     if (beforeVerification(this)) {
       return
@@ -102,11 +103,10 @@ class FakeClient extends EventEmitter {
   }
 }
 let client: FakeClient
-const attempts: FakeClient[] = []
 function recordClient(instance: FakeClient): void {
   client = instance
-  attempts.push(instance)
 }
+const attempts: FakeClient[] = []
 let beforeVerification: (connection: FakeClient) => boolean
 let onVerified: (connection: FakeClient) => void
 let tempDir: string
@@ -134,22 +134,24 @@ describe('Agent SSH connection diagnostics', () => {
     'Connection timed out reaching build.example.test:2222. Check network, VPN, or firewall rules.'
   const unresolved =
     'Could not resolve host "build.example.test". Check the IP/hostname or import from ~/.ssh/config.'
+  const blocked =
+    'Host "build.example.test" is blocked by the intranet allowlist. Add it to Internal servers in Intranet settings.'
   function emitFailure(connection: FakeClient, error: Error): boolean {
     connection.emit('error', error)
     connection.emit('close')
     return true
   }
-  function mismatch(): Error {
-    return Object.assign(
+  const mismatch = () =>
+    Object.assign(
       new Error(`Handshake failed: no matching key exchange algorithm ${password.password}`),
-      {
-        level: 'client-handshake'
-      }
+      { level: 'client-handshake' }
     )
-  }
-  function requireLegacy(connection: FakeClient): boolean {
-    return connection.config.algorithms ? false : emitFailure(connection, mismatch())
-  }
+  const requireLegacy = (connection: FakeClient) =>
+    connection.config.algorithms ? false : emitFailure(connection, mismatch())
+  const connect = () =>
+    connectAgentSshSession<string>(registration, READY_TIMEOUT, ({ complete }) =>
+      complete('connected')
+    )
   function checkRetry(): void {
     expect(attempts).toHaveLength(2)
     expect(attempts.at(0)?.config.algorithms).toBeUndefined()
@@ -159,11 +161,16 @@ describe('Agent SSH connection diagnostics', () => {
     expect(LEGACY_COMPAT_ALGORITHMS.serverHostKey).toContain('ssh-rsa')
     expect(LEGACY_COMPAT_ALGORITHMS.cipher).toContain('aes128-cbc')
   }
-  function connect(): Promise<string> {
-    return connectAgentSshSession<string>(registration, READY_TIMEOUT, ({ complete }) => {
-      complete('connected')
-    })
-  }
+  it.each([
+    new Error('External socket connections are disabled by the intranet policy.'),
+    new Error('Denied by the INTRANET ALLOWLIST.'),
+    Object.assign(new Error('Socket blocked'), { code: 'ORCA_INTRANET_BLOCKED' })
+  ])('reports intranet allowlist guidance during host key discovery for %s', async (error) => {
+    beforeVerification = (connection) => emitFailure(connection, error)
+    await expect(readAgentHostKey(endpoint)).rejects.toThrow(new Error(blocked))
+    expect(attempts).toHaveLength(1)
+    expect(client.destroy).toHaveBeenCalledOnce()
+  })
   it.each([
     ['ENOTFOUND', unresolved],
     ['EAI_AGAIN', unresolved],
@@ -189,23 +196,23 @@ describe('Agent SSH connection diagnostics', () => {
     expect(attempts).toHaveLength(1)
     expect(client.destroy).toHaveBeenCalledOnce()
   })
-  it('retries host key discovery once with legacy algorithms', async () => {
-    beforeVerification = requireLegacy
-    await expect(readAgentHostKey(endpoint)).resolves.toBe(endpoint.fingerprint)
-    checkRetry()
-    expect(client.config.password).toBeUndefined()
-  })
+  it.each(['discovery', 'session'])(
+    'retries %s once with legacy algorithms and verifies the host key',
+    async (kind) => {
+      beforeVerification = requireLegacy
+      const discovery = kind === 'discovery'
+      await expect(discovery ? readAgentHostKey(endpoint) : connect()).resolves.toBe(
+        discovery ? endpoint.fingerprint : 'connected'
+      )
+      checkRetry()
+      expect(client.config.password).toBe(discovery ? undefined : password.password)
+    }
+  )
   it('reports connection refusal before authentication', async () => {
     beforeVerification = (connection) =>
       emitFailure(connection, Object.assign(new Error(password.password), { code: 'ECONNREFUSED' }))
     await expect(connect()).rejects.toThrow(new Error(refused))
     expect(attempts).toHaveLength(1)
-  })
-  it('retries a session with legacy algorithms and verifies the host key', async () => {
-    beforeVerification = requireLegacy
-    await expect(connect()).resolves.toBe('connected')
-    checkRetry()
-    expect(client.config.password).toBe(password.password)
   })
   it.each(['discovery', 'session'])(
     'limits %s to one retry and redacts handshake errors',
@@ -220,21 +227,20 @@ describe('Agent SSH connection diagnostics', () => {
       checkRetry()
     }
   )
-  it('does not retry negotiation errors after host verification', async () => {
-    onVerified = (connection) => connection.emit('error', mismatch())
-    await expect(connect()).rejects.toThrow(/SSH handshake failed with build.example.test:2222/)
-    expect(attempts).toHaveLength(1)
-  })
-  it('keeps authentication failures private even when their text mentions negotiation', async () => {
-    const error = Object.assign(mismatch(), { level: 'client-authentication' })
-    onVerified = (connection) => connection.emit('error', error)
-    await expect(connect()).rejects.toThrow(
-      new Error('SSH login failed. Check the server, username and password.')
-    )
-    expect(attempts).toHaveLength(1)
-  })
+  it.each(['client-handshake', 'client-authentication'])(
+    'does not retry %s errors after verification',
+    async (level) => {
+      onVerified = (connection) => connection.emit('error', Object.assign(mismatch(), { level }))
+      const expected =
+        level === 'client-authentication'
+          ? new Error('SSH login failed. Check the server, username and password.')
+          : /SSH handshake failed with build.example.test:2222/
+      await expect(connect()).rejects.toThrow(expected)
+      expect(attempts).toHaveLength(1)
+    }
+  )
   it('classifies timeout levels, unreachable hosts, resets and unknown errors safely', () => {
-    const format = (error: unknown): string => formatSshConnectError(error, endpoint, 'fallback')
+    const format = (error: unknown) => formatSshConnectError(error, endpoint, 'fallback')
     expect(format({ level: 'client-timeout' })).toBe(timedOut)
     expect(format(new Error('Timed out while waiting'))).toBe(timedOut)
     for (const code of ['ENETUNREACH', 'EHOSTUNREACH']) {
@@ -255,6 +261,13 @@ describe('Agent SSH connection diagnostics', () => {
 })
 
 describe('Agent SSH registry', () => {
+  const checkExec = () => expect(client.exec).toHaveBeenCalledWith('true', expect.any(Function))
+  function configureExec(implementation: (_cmd: string, callback: ExecCallback) => void): void {
+    onVerified = (connection) => {
+      connection.exec.mockImplementation(implementation)
+      connection.emit('ready')
+    }
+  }
   it('directs users selecting a .pub file to the matching private key', async () => {
     const auth = { ...privateKey, keyPath: '~/.ssh/id_ed25519.PUB' }
     const message = /public key \(\.pub\).*matching private key/i
@@ -263,16 +276,18 @@ describe('Agent SSH registry', () => {
     expect(readSshIdentityFile).not.toHaveBeenCalled()
   })
   it('defaults legacy passwords to exec enabled and migrates auth on update', async () => {
-    const legacy = [{ ...endpoint, password: password.password }]
-    const encoded = store.encryptString(JSON.stringify(legacy)).toString('base64')
+    const encoded = store
+      .encryptString(JSON.stringify([{ ...endpoint, password: password.password }]))
+      .toString('base64')
     writeFileSync(registry, encoded)
     expect(listAgentSsh()).toEqual([summary])
     expect(listAgentSshForMcp()).toEqual([summary])
     expect(lookupAgentSsh(endpoint.name)).toEqual(registration)
     expect(readFileSync(registry, 'utf8')).toBe(encoded)
-    const summaries = await agentSshSettings.update({ ...update, name: 'build-v2' })
-    expect(summaries).toEqual([{ ...summary, name: 'build-v2' }])
-    expect(client.exec).toHaveBeenCalledWith('true', expect.any(Function))
+    expect(await agentSshSettings.update({ ...update, name: 'build-v2' })).toEqual([
+      { ...summary, name: 'build-v2' }
+    ])
+    checkExec()
     const encrypted = Buffer.from(readFileSync(registry, 'utf8'), 'base64')
     expect(JSON.parse(store.decryptString(encrypted))).toEqual([
       { ...registration, name: 'build-v2' }
@@ -299,20 +314,17 @@ describe('Agent SSH registry', () => {
       'Agent command execution is disabled for this SSH server.'
     )
     await agentSshSettings.update({ ...update, allowAgentExec: true })
-    expect(client.exec).toHaveBeenCalledWith('true', expect.any(Function))
+    checkExec()
     expect(listAgentSsh()).toEqual([summary])
   })
   it('checks exec on register and test and explains how to handle refusal', async () => {
     await agentSshSettings.register(registration)
-    expect(client.exec).toHaveBeenCalledWith('true', expect.any(Function))
-    onVerified = (connection) => {
-      connection.exec.mockImplementation((_cmd, cb) => cb(new Error('refused'), connection.channel))
-      connection.emit('ready')
-    }
+    checkExec()
+    configureExec((_cmd, cb) => cb(new Error('refused'), client.channel))
     const message =
       'SSH login succeeded, but non-interactive command execution (exec) was refused. You can still save this server as terminal-only.'
     await expect(agentSshSettings.test(endpoint.name)).rejects.toThrow(message)
-    expect(client.exec).toHaveBeenCalledWith('true', expect.any(Function))
+    checkExec()
     await expect(agentSshSettings.register({ ...registration, name: 'other' })).rejects.toThrow(
       message
     )
@@ -320,10 +332,7 @@ describe('Agent SSH registry', () => {
   })
   it('times out an unanswered exec request five seconds after login', async () => {
     vi.useFakeTimers()
-    onVerified = (connection) => {
-      connection.exec.mockImplementation(() => {})
-      connection.emit('ready')
-    }
+    configureExec(() => {})
     const check = expect(agentSshSettings.register(registration)).rejects.toThrow(
       /timed out.*terminal-only/
     )
@@ -336,14 +345,11 @@ describe('Agent SSH registry', () => {
     [0, 'TERM'],
     [null, null]
   ])('rejects exit %s with signal %s', async (code, signal) => {
-    onVerified = (connection) => {
-      connection.exec.mockImplementation((_cmd, cb) => {
-        cb(null, connection.channel)
-        connection.channel.emit('exit', code, signal)
-        connection.channel.emit('close')
-      })
-      connection.emit('ready')
-    }
+    configureExec((_cmd, cb) => {
+      cb(null, client.channel)
+      client.channel.emit('exit', code, signal)
+      client.channel.emit('close')
+    })
     await expect(agentSshSettings.register(registration)).rejects.toThrow(
       /check failed.*terminal-only/
     )
@@ -361,8 +367,9 @@ describe('Agent SSH registry', () => {
       { ...summary, authType: 'privateKey', keyPath: auth.keyPath, hasPassphrase: true }
     ])
     expect(listAgentSsh()).toEqual(summaries)
-    const replaced = await agentSshSettings.update({ ...update, auth: { type: 'agent' } })
-    expect(replaced).toEqual([{ ...summary, authType: 'agent' }])
+    expect(await agentSshSettings.update({ ...update, auth: { type: 'agent' } })).toEqual([
+      { ...summary, authType: 'agent' }
+    ])
     expect(lookupAgentSsh(endpoint.name).auth).toEqual({ type: 'agent' })
   })
   it('rejects a rename that would overwrite another registration', async () => {
@@ -394,7 +401,7 @@ describe('Agent SSH authentication', () => {
     connection: FakeClient,
     prompts: string[],
     finish: (answers: string[]) => void
-  ) {
+  ): void {
     connection.emit(
       'keyboard-interactive',
       'PAM',
@@ -455,11 +462,10 @@ describe('Agent SSH authentication', () => {
     )
   })
 })
-
 describe('openAgentSshShell', () => {
   it('streams UTF-8, forwards terminal controls and finishes once on remote close', async () => {
-    const onData = vi.fn()
-    const onExit = vi.fn()
+    const onData = vi.fn(),
+      onExit = vi.fn()
     const shell = await openAgentSshShell(registration, { cols: 80, rows: 24, onData, onExit })
     const { channel } = client
     expect(client.shell).toHaveBeenCalledWith(

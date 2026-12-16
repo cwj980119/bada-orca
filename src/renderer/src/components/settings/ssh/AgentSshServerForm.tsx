@@ -76,6 +76,7 @@ export function AgentSshServerForm({
   const [keyPath, setKeyPath] = useState(editing?.keyPath ?? seed?.keyPath ?? '')
   const [passphrase, setPassphrase] = useState('')
   const [clearSavedPassphrase, setClearSavedPassphrase] = useState(false)
+  const [pendingAllowlistHost, setPendingAllowlistHost] = useState<string | null>(null)
 
   const currentHost = draft.host.trim()
   const currentPort = Number(draft.port)
@@ -123,8 +124,16 @@ export function AgentSshServerForm({
     return nextFingerprint
   }
 
-  const submit = async (): Promise<void> => {
+  const submit = async (skipAllowlistCheck = false): Promise<void> => {
     const endpoint = { ...draft, host: currentHost, port: currentPort }
+    if (!skipAllowlistCheck && api.checkIntranetHost && currentHost) {
+      const check = await api.checkIntranetHost(currentHost)
+      if (!check.allowed) {
+        setPendingAllowlistHost(check.normalizedHost || currentHost)
+        return
+      }
+    }
+    setPendingAllowlistHost(null)
     if (!effectiveFingerprint) {
       await verifyCurrentHostKey()
       onMessage(
@@ -172,6 +181,23 @@ export function AgentSshServerForm({
     onSaved(next, t('agentSsh.saved', 'Login succeeded. Server saved.'))
   }
 
+  const approveAllowlistAndContinue = async (): Promise<void> => {
+    if (!pendingAllowlistHost || !api.allowIntranetHost) {
+      return
+    }
+    const result = await api.allowIntranetHost(pendingAllowlistHost)
+    if (!result.allowed) {
+      onError(
+        t('agentSsh.allowlistFailed', 'Could not add {{host}} to the Intranet allowlist.', {
+          host: pendingAllowlistHost
+        })
+      )
+      return
+    }
+    setPendingAllowlistHost(null)
+    await submit(true)
+  }
+
   const pickKeyFile = async (): Promise<void> => {
     if (!api.pickKeyFile || busy) {
       return
@@ -199,7 +225,7 @@ export function AgentSshServerForm({
       className="space-y-3 rounded-md border border-border/60 bg-muted/20 p-3"
       onSubmit={(event) => {
         event.preventDefault()
-        void run(submit)
+        void run(() => submit())
       }}
     >
       <div className="flex items-center justify-between gap-2">
@@ -238,7 +264,12 @@ export function AgentSshServerForm({
               max={65535}
               maxLength={field === 'name' ? 100 : 255}
               value={draft[field]}
-              onChange={(event) => setDraft({ ...draft, [field]: event.target.value })}
+              onChange={(event) => {
+                setDraft({ ...draft, [field]: event.target.value })
+                if (field === 'host') {
+                  setPendingAllowlistHost(null)
+                }
+              }}
             />
           </div>
         ))}
@@ -296,6 +327,39 @@ export function AgentSshServerForm({
           )}
         </p>
       </div>
+      {pendingAllowlistHost && (
+        <div
+          role="alert"
+          className="space-y-2 rounded-md border border-border bg-muted/50 p-3 text-xs"
+        >
+          <p className="text-foreground">
+            {t(
+              'agentSsh.allowlistPrompt',
+              '{{host}} is not in the Intranet allowlist. Add this host to the allowlist and continue?',
+              { host: pendingAllowlistHost }
+            )}
+          </p>
+          <div className="flex flex-wrap justify-end gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              disabled={busy}
+              onClick={() => setPendingAllowlistHost(null)}
+            >
+              {t('agentSsh.cancel', 'Cancel')}
+            </Button>
+            <Button
+              type="button"
+              size="xs"
+              disabled={busy}
+              onClick={() => void run(approveAllowlistAndContinue)}
+            >
+              {t('agentSsh.allowlistApprove', 'Add to allowlist and continue')}
+            </Button>
+          </div>
+        </div>
+      )}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={onCancel}>
           {t('agentSsh.cancel', 'Cancel')}

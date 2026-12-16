@@ -36,7 +36,9 @@ export const sshApi = {
     remove: (name) => ipcRenderer.invoke('ssh:agentRemove', name),
     test: (name) => ipcRenderer.invoke('ssh:agentTest', name),
     pickKeyFile: () => ipcRenderer.invoke('ssh:agentPickKeyFile'),
-    listDefaultKeys: () => ipcRenderer.invoke('ssh:agentListDefaultKeys')
+    listDefaultKeys: () => ipcRenderer.invoke('ssh:agentListDefaultKeys'),
+    checkIntranetHost: (host) => ipcRenderer.invoke('ssh:agentCheckIntranetHost', host),
+    allowIntranetHost: (host) => ipcRenderer.invoke('ssh:agentAllowIntranetHost', host)
   } satisfies AgentSshSettings,
   agentSftp: {
     list: (name, remotePath) => ipcRenderer.invoke('ssh:agentSftpList', name, remotePath),

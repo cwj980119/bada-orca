@@ -113,4 +113,6 @@ export type AgentSshSettings = {
   test: (name: string) => Promise<void>
   pickKeyFile?: () => Promise<string | null>
   listDefaultKeys?: () => Promise<string[]>
+  checkIntranetHost?: (host: string) => Promise<{ allowed: boolean; normalizedHost: string }>
+  allowIntranetHost?: (host: string) => Promise<{ allowed: boolean; normalizedHost: string }>
 }

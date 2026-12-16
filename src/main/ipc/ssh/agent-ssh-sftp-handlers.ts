@@ -1,9 +1,16 @@
 import { posix } from 'node:path'
 import { dialog, type BrowserWindow, type IpcMainInvokeEvent } from 'electron'
+import { isIntranetHostEntry } from '../../../shared/intranet/intranet-host-entry'
+import { isIntranetHost } from '../../../shared/intranet/intranet-network-policy'
+import {
+  intranetAllowedHosts,
+  readIntranetSettings
+} from '../../../shared/intranet/intranet-settings'
 import {
   agentSshSftpPath,
   agentSshSftpRemoveKind
 } from '../../../shared/remote-runtime/ssh/agent-ssh-sftp'
+import type { Store } from '../../persistence/loading-store/store'
 import { lookupAgentSsh } from '../../ssh/agent-ssh/agent-ssh-registry'
 import {
   downloadAgentSshSftpFile,
@@ -34,8 +41,48 @@ type SshIpcHandle = (
 
 export function registerAgentSshSftpHandlers(
   handle: SshIpcHandle,
-  getCurrentMainWindow: () => BrowserWindow | null
+  getCurrentMainWindow: () => BrowserWindow | null,
+  store: Store
 ): void {
+  const normalizeHostInput = (raw: unknown): string =>
+    String(raw ?? '')
+      .trim()
+      .replace(/^\[|\]$/g, '')
+      .replace(/\.$/, '')
+
+  handle('ssh:agentCheckIntranetHost', (_, host) => {
+    const normalizedHost = normalizeHostInput(host)
+    if (!normalizedHost) {
+      return { allowed: false, normalizedHost }
+    }
+    const intranet = readIntranetSettings(store.getSettings().intranet)
+    return {
+      allowed: isIntranetHost(normalizedHost, intranetAllowedHosts(intranet)),
+      normalizedHost
+    }
+  })
+
+  handle('ssh:agentAllowIntranetHost', (_, host) => {
+    const normalizedHost = normalizeHostInput(host)
+    if (!normalizedHost || !isIntranetHostEntry(normalizedHost)) {
+      throw new Error('Enter a valid hostname or IP address to add to the intranet allowlist.')
+    }
+    const intranet = readIntranetSettings(store.getSettings().intranet)
+    const nextIntranet = isIntranetHost(normalizedHost, intranetAllowedHosts(intranet))
+      ? intranet
+      : {
+          ...intranet,
+          allowedHosts: [...new Set([...intranet.allowedHosts, normalizedHost])]
+        }
+    if (nextIntranet !== intranet) {
+      store.updateSettings({ intranet: nextIntranet })
+    }
+    const updated = readIntranetSettings(store.getSettings().intranet)
+    return {
+      allowed: isIntranetHost(normalizedHost, intranetAllowedHosts(updated)),
+      normalizedHost
+    }
+  })
   handle('ssh:agentSftpList', (_, name, remotePath) =>
     listAgentSshSftp(
       lookupAgentSsh(String(name ?? '')),
