@@ -46,6 +46,12 @@ export const agentSshAuth = z.discriminatedUnion('type', [
 ])
 export type AgentSshAuth = z.infer<typeof agentSshAuth>
 
+export const agentSshStartupCommand = z
+  .string()
+  .max(4096)
+  .refine((value) => !value.includes('\0'), 'Startup command cannot contain NUL bytes.')
+  .transform((value) => value.trim())
+
 export const agentSshFingerprint = z.string().regex(/^SHA256:[A-Za-z0-9+/]{43}$/)
 export const agentSshFingerprintRequest = agentSshEndpoint.extend({
   excludeName: agentSshName.optional()
@@ -53,7 +59,8 @@ export const agentSshFingerprintRequest = agentSshEndpoint.extend({
 export const agentSshRegistration = agentSshEndpoint.extend({
   auth: agentSshAuth,
   fingerprint: agentSshFingerprint,
-  allowAgentExec: z.boolean().optional()
+  allowAgentExec: z.boolean().optional(),
+  startupCommand: agentSshStartupCommand.optional()
 })
 export const agentSshStoredEntry = z.union([
   agentSshRegistration,
@@ -67,7 +74,8 @@ export const agentSshUpdate = agentSshEndpoint.extend({
   fingerprint: agentSshFingerprint,
   auth: agentSshAuth.optional(),
   keepSavedPassphrase: z.boolean().optional(),
-  allowAgentExec: z.boolean().optional()
+  allowAgentExec: z.boolean().optional(),
+  startupCommand: agentSshStartupCommand.optional()
 })
 export const agentSshCommand = z.object({
   name: agentSshName,
@@ -86,6 +94,7 @@ export type AgentSshServerSummary = AgentSshEndpoint & {
   hasPassphrase?: boolean
   fingerprint: string
   allowAgentExec: boolean
+  startupCommand?: string
 }
 export type AgentSshResult = {
   stdout: string

@@ -165,6 +165,11 @@ export function AgentSshServers({ api }: { api: AgentSshSettings }): React.JSX.E
               {server.username}@{server.host}:{server.port}
               {server.authType === 'privateKey' && server.keyPath ? ` · ${server.keyPath}` : ''}
             </p>
+            {server.startupCommand && (
+              <p className="truncate font-mono text-2xs text-muted-foreground">
+                $ {server.startupCommand}
+              </p>
+            )}
           </div>
           {removing === server.name ? (
             <>

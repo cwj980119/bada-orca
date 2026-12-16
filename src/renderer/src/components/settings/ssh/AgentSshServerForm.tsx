@@ -71,6 +71,7 @@ export function AgentSshServerForm({
     editing?.authType ?? seed?.authType ?? 'password'
   )
   const [allowAgentExec, setAllowAgentExec] = useState<boolean>(editing?.allowAgentExec ?? false)
+  const [startupCommand, setStartupCommand] = useState<string>(editing?.startupCommand ?? '')
   const [password, setPassword] = useState('')
   const [keyPath, setKeyPath] = useState(editing?.keyPath ?? seed?.keyPath ?? '')
   const [passphrase, setPassphrase] = useState('')
@@ -144,6 +145,7 @@ export function AgentSshServerForm({
         previousName: editing.name,
         fingerprint: effectiveFingerprint,
         allowAgentExec,
+        startupCommand,
         ...(auth ? { auth } : {}),
         ...(keepSavedPassphrase ? { keepSavedPassphrase: true } : {})
       })
@@ -153,11 +155,13 @@ export function AgentSshServerForm({
     if (!auth) {
       return
     }
+    const trimmedStartup = startupCommand.trim()
     const next = await api.register({
       ...endpoint,
       auth,
       fingerprint: effectiveFingerprint,
-      allowAgentExec
+      allowAgentExec,
+      ...(trimmedStartup ? { startupCommand: trimmedStartup } : {})
     })
     onSaved(next, t('agentSsh.saved', 'Login succeeded. Server saved.'))
   }
@@ -270,6 +274,28 @@ export function AgentSshServerForm({
           onToggleClearSavedPassphrase={() => setClearSavedPassphrase((prev) => !prev)}
           onPickKeyFile={() => void pickKeyFile()}
         />
+      )}
+      {effectiveFingerprint && (
+        <div className="space-y-1.5">
+          <Label htmlFor="agent-ssh-startup-command">
+            {t('agentSsh.startupCommand', 'Startup command (optional)')}
+          </Label>
+          <Input
+            id="agent-ssh-startup-command"
+            autoComplete="off"
+            disabled={busy}
+            maxLength={4096}
+            placeholder={t('agentSsh.startupCommandPlaceholder', 'e.g. tmux attach || tmux')}
+            value={startupCommand}
+            onChange={(event) => setStartupCommand(event.target.value)}
+          />
+          <p className="text-2xs text-muted-foreground">
+            {t(
+              'agentSsh.startupCommandHelp',
+              'Sent automatically once after opening an interactive SSH terminal tab.'
+            )}
+          </p>
+        </div>
       )}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={onCancel}>

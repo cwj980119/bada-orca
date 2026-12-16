@@ -21,6 +21,7 @@ import type { FilesystemPathFlavor } from '../../../shared/file-access/filesyste
 import type { PreloadApi } from '../../api-types'
 
 import type { AgentSshSettings } from '../../../shared/remote-runtime/ssh/agent-ssh'
+import type { AgentSshSftpApi } from '../../../shared/remote-runtime/ssh/agent-ssh-sftp'
 
 export const sshApi = {
   agentServers: {
@@ -33,6 +34,18 @@ export const sshApi = {
     pickKeyFile: () => ipcRenderer.invoke('ssh:agentPickKeyFile'),
     listDefaultKeys: () => ipcRenderer.invoke('ssh:agentListDefaultKeys')
   } satisfies AgentSshSettings,
+  agentSftp: {
+    list: (name, remotePath) => ipcRenderer.invoke('ssh:agentSftpList', name, remotePath),
+    readFile: (name, remotePath) => ipcRenderer.invoke('ssh:agentSftpRead', name, remotePath),
+    writeFile: (name, remotePath, content) =>
+      ipcRenderer.invoke('ssh:agentSftpWrite', name, remotePath, content),
+    mkdir: (name, remotePath) => ipcRenderer.invoke('ssh:agentSftpMkdir', name, remotePath),
+    remove: (name, remotePath, kind) =>
+      ipcRenderer.invoke('ssh:agentSftpRemove', name, remotePath, kind),
+    uploadFile: (name, remoteDir) => ipcRenderer.invoke('ssh:agentSftpUpload', name, remoteDir),
+    downloadFile: (name, remotePath) =>
+      ipcRenderer.invoke('ssh:agentSftpDownload', name, remotePath)
+  } satisfies AgentSshSftpApi,
   listTargets: (): Promise<SshTarget[]> => ipcRenderer.invoke('ssh:listTargets'),
 
   listRemovedTargetLabels: (): Promise<Record<string, string>> =>

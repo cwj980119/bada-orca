@@ -1,4 +1,5 @@
-import { existsSync, readFileSync, statSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
+import { stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { isDeepStrictEqual } from 'node:util'
@@ -20,6 +21,7 @@ import {
 import { readAgentHostKey, runAgentSsh, verifyAgentSshExec } from './agent-ssh-session'
 
 let profileDirectory: (() => string) | undefined
+let pendingWrite = Promise.resolve()
 export function bindAgentSshProfile(directory: () => string): void {
   profileDirectory = directory
 }
@@ -60,6 +62,25 @@ function write(path: string, entries: AgentSshRegistration[]): void {
     throw new Error('Could not store SSH accounts securely.')
   }
 }
+function mutate(
+  path: string,
+  change: (entries: AgentSshRegistration[]) => void
+): Promise<AgentSshServerSummary[]> {
+  const result = pendingWrite.then(() => {
+    if (path !== registryPath()) {
+      throw new Error('Profile changed')
+    }
+    const entries = read(path)
+    change(entries)
+    write(path, entries)
+    return publicEntries(entries)
+  })
+  pendingWrite = result.then(
+    () => undefined,
+    () => undefined
+  )
+  return result
+}
 function named(entries: AgentSshRegistration[], name: string): AgentSshRegistration | undefined {
   return entries.find((entry) => normalizeTypedName(entry.name) === normalizeTypedName(name))
 }
@@ -90,6 +111,7 @@ function publicEntries(entries: AgentSshRegistration[]): AgentSshServerSummary[]
     authType: entry.auth.type,
     fingerprint: entry.fingerprint,
     allowAgentExec: entry.allowAgentExec !== false,
+    ...(entry.startupCommand ? { startupCommand: entry.startupCommand } : {}),
     ...(entry.auth.type === 'privateKey'
       ? { keyPath: entry.auth.keyPath, hasPassphrase: !!entry.auth.passphrase }
       : {})
@@ -101,18 +123,19 @@ export function listAgentSsh(): AgentSshServerSummary[] {
 export function listAgentSshForMcp(): AgentSshServerSummary[] {
   return publicEntries(read(registryPath()).filter((entry) => entry.allowAgentExec !== false))
 }
-export function listDefaultAgentSshKeys(): string[] {
+export async function listDefaultAgentSshKeys(): Promise<string[]> {
   const directory = join(homedir(), '.ssh')
   const names = ['id_ed25519', 'id_rsa', 'id_ecdsa', 'id_dsa', 'id_xmss']
-  return names
-    .filter((name) => {
+  const keys = await Promise.all(
+    names.map(async (name) => {
       try {
-        return statSync(join(directory, name)).isFile()
+        return (await stat(join(directory, name))).isFile() ? `~/.ssh/${name}` : null
       } catch {
-        return false
+        return null
       }
     })
-    .map((name) => `~/.ssh/${name}`)
+  )
+  return keys.filter((key): key is string => key !== null)
 }
 export async function executeAgentSsh(
   name: string,
@@ -131,7 +154,7 @@ async function verifyRegistration(entry: AgentSshRegistration): Promise<void> {
 }
 
 export const agentSshSettings = {
-  fingerprint(input: unknown) {
+  async fingerprint(input: unknown) {
     const parsed = agentSshFingerprintRequest.safeParse(input)
     if (!parsed.success) {
       throw new Error('Check the SSH name, host, username and port (1–65535).')
@@ -143,30 +166,35 @@ export const agentSshSettings = {
   async register(input: unknown) {
     const parsed = agentSshRegistration.safeParse(input)
     if (!parsed.success) {
-      const issue = parsed.error.issues.find((item) => item.path[1] === 'keyPath')
+      const issue = parsed.error.issues.find((item) => item.path.at(1) === 'keyPath')
       throw new Error(issue?.message ?? 'Invalid SSH registration')
     }
     const path = registryPath()
     const entry = parsed.data
-    await verifyRegistration(entry)
-    if (path !== registryPath()) {
-      throw new Error('Profile changed')
+    if (!entry.startupCommand) {
+      delete entry.startupCommand
     }
-    const entries = read(path)
-    checkName(entries, entry.name)
-    entries.push(entry)
-    write(path, entries)
-    return publicEntries(entries)
+    await verifyRegistration(entry)
+    return mutate(path, (entries) => {
+      checkName(entries, entry.name)
+      entries.push(entry)
+    })
   },
   async update(input: unknown) {
     const parsed = agentSshUpdate.safeParse(input)
     if (!parsed.success) {
-      const issue = parsed.error.issues.find((item) => item.path[1] === 'keyPath')
+      const issue = parsed.error.issues.find((item) => item.path.at(1) === 'keyPath')
       throw new Error(issue?.message ?? 'Invalid SSH update')
     }
     const path = registryPath()
     const entries = read(path)
-    const { previousName, keepSavedPassphrase, auth: requestedAuth, ...endpoint } = parsed.data
+    const {
+      previousName,
+      keepSavedPassphrase,
+      auth: requestedAuth,
+      startupCommand,
+      ...endpoint
+    } = parsed.data
     const existing = requireEntry(entries, previousName)
     const endpointChanged = endpoint.host !== existing.host || endpoint.port !== existing.port
     if (endpointChanged && !requestedAuth && existing.auth.type === 'password') {
@@ -182,37 +210,34 @@ export const agentSshSettings = {
     ) {
       auth = { ...auth, passphrase: existing.auth.passphrase }
     }
+    const command = startupCommand ?? existing.startupCommand
     const entry: AgentSshRegistration = {
       ...endpoint,
       auth,
-      allowAgentExec: parsed.data.allowAgentExec ?? existing.allowAgentExec
+      allowAgentExec: parsed.data.allowAgentExec ?? existing.allowAgentExec,
+      ...(command ? { startupCommand: command } : {})
     }
     checkName(entries, entry.name, previousName)
     await verifyRegistration(entry)
-    if (path !== registryPath()) {
-      throw new Error('Profile changed')
-    }
-    // Preserve unrelated edits made while SSH was connecting and reject stale edits.
-    const current = read(path)
-    const original = requireEntry(current, previousName)
-    if (!isDeepStrictEqual(original, existing)) {
-      throw new Error('SSH registration changed. Reload it and try again.')
-    }
-    checkName(current, entry.name, previousName)
-    current[current.indexOf(original)] = entry
-    write(path, current)
-    return publicEntries(current)
+    return mutate(path, (current) => {
+      const original = requireEntry(current, previousName)
+      if (!isDeepStrictEqual(original, existing)) {
+        throw new Error('SSH registration changed. Reload it and try again.')
+      }
+      checkName(current, entry.name, previousName)
+      current[current.indexOf(original)] = entry
+    })
   },
   async test(name: string) {
-    const entry = lookupAgentSsh(name)
-    await verifyRegistration(entry)
+    await verifyRegistration(lookupAgentSsh(name))
   },
   remove(name: string) {
-    const path = registryPath()
-    const entries = read(path)
-    const entry = named(entries, agentSshName.parse(name))
-    const next = entries.filter((row) => row !== entry)
-    write(path, next)
-    return publicEntries(next)
+    const parsedName = agentSshName.parse(name)
+    return mutate(registryPath(), (entries) => {
+      const entry = named(entries, parsedName)
+      if (entry) {
+        entries.splice(entries.indexOf(entry), 1)
+      }
+    })
   }
 }

@@ -84,6 +84,8 @@ export async function openAgentSshShell(
             return
           }
           let closed = false
+          let startupCommand = input.startupCommand?.trim()
+          let startupTimer: ReturnType<typeof setTimeout> | undefined
           let exitCode: number | undefined
           let exitSignal: number | undefined
           let resolveExited!: () => void
@@ -96,6 +98,8 @@ export async function openAgentSshShell(
               return
             }
             closed = true
+            clearTimeout(startupTimer)
+            startupCommand = undefined
             try {
               const tail = decoder.end()
               if (tail) {
@@ -114,17 +118,35 @@ export async function openAgentSshShell(
             }
           }
           const disconnected = (): void => finish(1)
+          const sendStartupCommand = (): void => {
+            if (!closed && startupCommand) {
+              const command = startupCommand
+              startupCommand = undefined
+              clearTimeout(startupTimer)
+              try {
+                channel.write(`${command}\n`)
+              } catch {
+                disconnected()
+              }
+            }
+          }
           channel.on('error', disconnected)
           channel.stderr.on('error', disconnected)
+          if (startupCommand) {
+            startupTimer = setTimeout(sendStartupCommand, 400)
+          }
           channel.on('data', (data: Buffer) => {
             if (!closed) {
               const text = decoder.write(data)
               if (text) {
                 options.onData(text)
               }
+              sendStartupCommand()
             }
           })
           channel.on('exit', (code: number | null, reason?: string) => {
+            clearTimeout(startupTimer)
+            startupCommand = undefined
             if (reason) {
               const name = reason.startsWith('SIG') ? reason : `SIG${reason}`
               const signals: Readonly<Record<string, number>> = constants.signals
