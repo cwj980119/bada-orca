@@ -52,6 +52,7 @@ type WatchOptions = {
 }
 
 export async function subscribeSyncLocalRoot(localRoot: string, options: WatchOptions) {
+  await mkdir(localRoot, { recursive: true })
   let closed = false
   function report(error: unknown) {
     if (!closed) {
