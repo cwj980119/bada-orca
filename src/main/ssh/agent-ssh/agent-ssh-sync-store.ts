@@ -228,6 +228,30 @@ export function createWatchBatchQueue(
   }
 }
 
+export function recordSyncActivity(
+  state: AgentSshSyncState,
+  relativePath: string,
+  detail?: string,
+  direction: 'up' | 'down' = 'down'
+): void {
+  if (detail !== undefined) {
+    state.lastError = detail
+    const latest = state.recentEvents[0]
+    if (
+      latest?.status === 'error' &&
+      latest.relativePath === relativePath &&
+      latest.direction === direction &&
+      latest.detail === detail
+    ) {
+      latest.timestamp = Date.now()
+      return
+    }
+  }
+  const status = detail === undefined ? 'ok' : 'error'
+  state.recentEvents.unshift({ timestamp: Date.now(), direction, relativePath, status, detail })
+  state.recentEvents.splice(100)
+}
+
 export async function stopLocalSyncWatch(r: {
   timers: Map<string, ReturnType<typeof setTimeout>>
   subscription?: { unsubscribe(): Promise<void> }

@@ -25,65 +25,69 @@ import {
   uploadSyncFile,
   type SyncTransferRuntime
 } from './agent-ssh-sync-file-ops'
+import { recordSyncActivity } from './agent-ssh-sync-store'
 
 export const AUTO_PULL_INTERVAL_MS = 5000
+export const MAX_CONSECUTIVE_POLL_ERRORS = 3
 export type { SyncTransferRuntime }
 
 type PollRuntime = SyncTransferRuntime & {
   transferQueue: ReturnType<typeof createSerialQueue>
   pollTimer?: ReturnType<typeof setTimeout>
   pollController?: AbortController
+  consecutiveErrors?: number
 }
+type PollState = Omit<PollRuntime, 'transferQueue'>
 
-export function stopAutoPull(r: PollRuntime): void {
+export function stopAutoPull(r: PollState): void {
   clearTimeout(r.pollTimer)
   delete r.pollTimer
   r.pollController?.abort()
   delete r.pollController
 }
 
+const enabled = ({ state }: PollRuntime): boolean =>
+  state.watching && !state.paused && state.profile.autoPull
+
 export function scheduleAutoPull(r: PollRuntime, publish: () => void, immediate = false): void {
-  const enabled = () => r.state.watching && !r.state.paused && r.state.profile.autoPull
-  if (!enabled() || r.pollTimer !== undefined || r.pollController) {
+  if (immediate) {
+    r.consecutiveErrors = 0
+  }
+  if (!enabled(r) || r.pollTimer !== undefined || r.pollController) {
     return
   }
+  const base = r.state.profile.pollIntervalMs || AUTO_PULL_INTERVAL_MS
+  const errors = r.consecutiveErrors ?? 0
+  const delay = errors > 0 ? Math.min(60_000, base * 2 ** Math.min(errors, 4)) : base
   r.pollTimer = setTimeout(
     () => {
       delete r.pollTimer
-      if (!enabled()) {
-        return
+      if (enabled(r)) {
+        void queuePoll(r, publish, false)
       }
-      const controller = new AbortController()
-      r.pollController = controller
-      void r
-        .transferQueue(async () => {
-          if (enabled() && !controller.signal.aborted) {
-            await runAgentSshAutoPullPoll(r, publish, controller.signal)
-          }
-        })
-        .finally(() => {
-          if (r.pollController === controller) {
-            delete r.pollController
-            scheduleAutoPull(r, publish)
-          }
-        })
     },
-    immediate ? 150 : r.state.profile.pollIntervalMs || AUTO_PULL_INTERVAL_MS
+    immediate ? 150 : delay
   )
   r.pollTimer.unref?.()
 }
 
-export async function triggerAgentSshAutoPullNow(
-  r: PollRuntime,
-  publish: () => void
-): Promise<void> {
+export async function triggerAgentSshAutoPullNow(r: PollRuntime, publish: () => void) {
+  r.consecutiveErrors = 0
+  r.state.paused = false
   clearTimeout(r.pollTimer)
   delete r.pollTimer
+  await queuePoll(r, publish, true)
+}
+
+const matches = (file: SyncFileMeta, size: number, mtimeMs: number): boolean =>
+  file.size === size && Math.abs(file.mtimeMs - mtimeMs) <= MTIME_TOLERANCE_MS
+
+async function queuePoll(r: PollRuntime, publish: () => void, manual: boolean): Promise<void> {
   const controller = new AbortController()
   r.pollController = controller
   try {
     await r.transferQueue(async () => {
-      if (!controller.signal.aborted) {
+      if (!controller.signal.aborted && (manual || enabled(r))) {
         await runAgentSshAutoPullPoll(r, publish, controller.signal)
       }
     })
@@ -95,12 +99,8 @@ export async function triggerAgentSshAutoPullNow(
   }
 }
 
-function matches(file: SyncFileMeta, size: number, mtimeMs: number): boolean {
-  return file.size === size && Math.abs(file.mtimeMs - mtimeMs) <= MTIME_TOLERANCE_MS
-}
-
 export async function runAgentSshAutoPullPoll(
-  r: SyncTransferRuntime,
+  r: PollState,
   publish: () => void,
   signal?: AbortSignal
 ): Promise<void> {
@@ -111,21 +111,12 @@ export async function runAgentSshAutoPullPoll(
   const keepBothPaths: string[] = []
   const baseline = (r.baseline ??= new Map())
   let progress: AgentSshSyncProgress | undefined
-  function record(relativePath: string, detail?: string, direction: 'up' | 'down' = 'down') {
-    if (detail !== undefined) {
-      state.lastError = detail
-    }
-    state.recentEvents.unshift({
-      timestamp: Date.now(),
-      direction,
-      relativePath,
-      status: detail === undefined ? 'ok' : 'error',
-      detail
-    })
-    state.recentEvents.splice(100)
-  }
-  function failure(path: string, error: unknown, direction: 'up' | 'down' = 'down') {
+  let pollFailed = false
+  const record = (relativePath: string, detail?: string, direction: 'up' | 'down' = 'down') =>
+    recordSyncActivity(state, relativePath, detail, direction)
+  const failure = (path: string, error: unknown, direction: 'up' | 'down' = 'down') => {
     if (!signal?.aborted) {
+      pollFailed = true
       record(path, error instanceof Error ? error.message : String(error), direction)
     }
   }
@@ -139,7 +130,7 @@ export async function runAgentSshAutoPullPoll(
         touch()
       }
       heartbeat()
-      const [localScan, remoteScan] = await Promise.all([
+      const [{ files: localFiles }, { files: remoteFiles }] = await Promise.all([
         scanLocalFiles(localRoot, r.ignored, heartbeat).catch(
           async (error: NodeJS.ErrnoException) => {
             if (error.code !== 'ENOENT' || (await localInfo(localRoot))) {
@@ -150,8 +141,6 @@ export async function runAgentSshAutoPullPoll(
         ),
         scanRemoteWithFastPath(sftp, remoteRoot, r.ignored, heartbeat, context)
       ])
-      const localFiles = localScan.files
-      const remoteFiles = remoteScan.files
       const localCache = createLocalDirCache()
       heartbeat()
       const downloads: SyncFileMeta[] = []
@@ -285,12 +274,26 @@ export async function runAgentSshAutoPullPoll(
         failure(path, error)
       }
     }
+    if (!pollFailed && !signal?.aborted) {
+      r.consecutiveErrors = 0
+      if (!state.conflicts?.length) {
+        delete state.lastError
+      }
+    }
   } catch (error) {
+    pollFailed = true
     failure('.', error)
   } finally {
     state.checking = false
     if (!signal?.aborted) {
       state.lastCheckedAt = Date.now()
+      if (pollFailed) {
+        r.consecutiveErrors = (r.consecutiveErrors ?? 0) + 1
+        if (r.consecutiveErrors >= MAX_CONSECUTIVE_POLL_ERRORS) {
+          state.paused = true
+          stopAutoPull(r)
+        }
+      }
     }
     if (progress && state.progress === progress) {
       state.syncing = false

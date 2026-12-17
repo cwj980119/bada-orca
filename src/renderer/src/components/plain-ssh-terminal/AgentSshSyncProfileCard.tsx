@@ -99,7 +99,7 @@ export function AgentSshSyncProfileCard({
   const pulling = pending === 'preview-down' || pending === 'pull'
   const pushing = pending === 'preview-up' || pending === 'push'
   const preparing = pending === 'preview-up' || pending === 'preview-down'
-  const disabled = busy || refreshing || Boolean(pending)
+  const transferDisabled = busy || syncing || checking
   const status = syncing
     ? t('agentSsh.sync.syncing', 'Syncing')
     : preparing
@@ -151,7 +151,7 @@ export function AgentSshSyncProfileCard({
             title={`${checkLabel} (R)`}
             aria-label={checkLabel}
             aria-busy={refreshing}
-            disabled={disabled}
+            disabled={transferDisabled}
             onClick={onSyncNow}
           >
             <RefreshCw className={`size-3.5 ${refreshing ? 'animate-spin' : ''}`} />
@@ -172,7 +172,7 @@ export function AgentSshSyncProfileCard({
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
-              <DropdownMenuItem disabled={disabled} onSelect={onEdit}>
+              <DropdownMenuItem disabled={busy} onSelect={onEdit}>
                 <Pencil className="size-3.5" />
                 {t('agentSsh.sync.edit', 'Edit')}
               </DropdownMenuItem>
@@ -185,7 +185,7 @@ export function AgentSshSyncProfileCard({
                 {t('agentSsh.sync.copyRemotePath', 'Copy remote path')}
               </DropdownMenuItem>
               {profile.syncMode !== 'manual' && (
-                <DropdownMenuItem disabled={disabled} onSelect={() => onAction('watch')}>
+                <DropdownMenuItem disabled={busy} onSelect={() => onAction('watch')}>
                   {active ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
                   {active
                     ? t('agentSsh.sync.pauseWatch', 'Pause watch')
@@ -197,7 +197,7 @@ export function AgentSshSyncProfileCard({
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 variant="destructive"
-                disabled={disabled}
+                disabled={busy}
                 onSelect={() => onConfirmChange(true)}
               >
                 <Trash2 className="size-3.5" />
@@ -265,7 +265,7 @@ export function AgentSshSyncProfileCard({
           <div className="min-w-0 flex-1">
             <AgentSshSyncModePicker
               value={profile.syncMode}
-              disabled={disabled}
+              disabled={busy}
               compact
               onChange={onSyncModeChange}
             />
@@ -278,7 +278,7 @@ export function AgentSshSyncProfileCard({
             size="xs"
             variant="outline"
             title={`${pullLabel} (L)`}
-            disabled={disabled}
+            disabled={transferDisabled}
             aria-busy={pulling}
             onClick={() => onAction('pull')}
           >
@@ -294,7 +294,7 @@ export function AgentSshSyncProfileCard({
             size="xs"
             variant="outline"
             title={`${pushLabel} (P)`}
-            disabled={disabled}
+            disabled={transferDisabled}
             aria-busy={pushing}
             onClick={() => onAction('push')}
           >
@@ -310,7 +310,7 @@ export function AgentSshSyncProfileCard({
       {preview && !syncing && (
         <AgentSshSyncPreviewCard
           preview={preview}
-          busy={disabled}
+          busy={transferDisabled}
           onRun={onRunPreview}
           onCancel={onCancelPreview}
           onInspectConflict={onInspectConflict}
@@ -334,7 +334,7 @@ export function AgentSshSyncProfileCard({
                   type="button"
                   size="xs"
                   variant="outline"
-                  disabled={disabled}
+                  disabled={transferDisabled}
                   onClick={() => onInspectConflict(path)}
                 >
                   <GitCompareArrows className="size-3" />
@@ -354,7 +354,7 @@ export function AgentSshSyncProfileCard({
             type="button"
             size="xs"
             variant="destructive"
-            disabled={disabled}
+            disabled={busy}
             onClick={() => onAction('remove')}
           >
             {pending === 'remove' && <Loader2 className="size-3 animate-spin" />}
