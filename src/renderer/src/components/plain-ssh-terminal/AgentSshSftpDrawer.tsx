@@ -38,6 +38,7 @@ function ServerFiles({ serverName, onClose }: DrawerProps): React.JSX.Element {
   const pending = useRef(new Set<string>())
   const [mode, setMode] = useState<'files' | 'sync'>('files')
   const [directory, setDirectory] = useState<AgentSshSftpListResult | null>(null)
+  const [selectedDir, setSelectedDir] = useState('')
   const [expandedPaths, setExpandedPaths] = useState<Set<string>>(new Set())
   const [childrenByPath, setChildrenByPath] = useState<Children>({})
   const [loadingPaths, setLoadingPaths] = useState<Set<string>>(new Set())
@@ -140,6 +141,7 @@ function ServerFiles({ serverName, onClose }: DrawerProps): React.JSX.Element {
           setLoadingPaths(new Set())
           setChildrenByPath({})
           setDirectory({ cwd: result.cwd, entries: sorted(result.entries) })
+          setSelectedDir(result.cwd)
           setPath(result.cwd)
           clearActions()
           const roots = result.entries.filter((entry) => entry.kind === 'directory')
@@ -173,6 +175,8 @@ function ServerFiles({ serverName, onClose }: DrawerProps): React.JSX.Element {
   const toggleFolder = (entry: AgentSshSftpEntry): void => {
     clearActions()
     setNotice(null)
+    setSelectedDir(entry.path)
+    setPath(entry.path)
     if (expandedPaths.has(entry.path)) {
       setExpandedPaths((previous) => without(previous, entry.path))
       return
@@ -183,20 +187,19 @@ function ServerFiles({ serverName, onClose }: DrawerProps): React.JSX.Element {
     }
   }
   const download = (remotePath: string): void => {
-    if (busy) {
-      return
-    }
-    run(
-      'download',
-      (client) => client.downloadFile(serverName, remotePath),
-      (result) => {
-        if (result) {
-          status(
-            t('agentSsh.sftp.downloaded', 'Downloaded to {{path}}', { path: result.savedPath })
-          )
+    if (!busy) {
+      run(
+        'download',
+        (client) => client.downloadFile(serverName, remotePath),
+        (result) => {
+          if (result) {
+            status(
+              t('agentSsh.sftp.downloaded', 'Downloaded to {{path}}', { path: result.savedPath })
+            )
+          }
         }
-      }
-    )
+      )
+    }
   }
   const upload = (): void => {
     run(
@@ -293,20 +296,18 @@ function ServerFiles({ serverName, onClose }: DrawerProps): React.JSX.Element {
     )
   }
   const remove = (entry: AgentSshSftpEntry): void => {
-    const kind = entry.kind === 'directory' ? 'directory' : 'file'
     run(
       'remove',
-      (client) => client.remove(serverName, entry.path, kind),
+      (client) =>
+        client.remove(serverName, entry.path, entry.kind === 'directory' ? 'directory' : 'file'),
       () => {
         setRemoving(null)
-        navigate(
-          cwd,
-          new Set(
-            [...expandedPaths].filter(
-              (item) => item !== entry.path && !item.startsWith(`${entry.path}/`)
-            )
+        const next = new Set(
+          [...expandedPaths].filter(
+            (item) => item !== entry.path && !item.startsWith(`${entry.path}/`)
           )
         )
+        navigate(cwd, next)
       }
     )
   }
@@ -330,7 +331,7 @@ function ServerFiles({ serverName, onClose }: DrawerProps): React.JSX.Element {
         onClose={onClose}
       />
       {mode === 'sync' ? (
-        <AgentSshSyncPanel serverName={serverName} currentRemoteDir={cwd} />
+        <AgentSshSyncPanel serverName={serverName} currentRemoteDir={selectedDir || cwd} />
       ) : (
         <>
           <AgentSshSftpStatusBanners notice={notice} busy={busy} />

@@ -153,7 +153,23 @@
       "etaAlmostDone": "< 1s left",
       "etaSeconds": "~{{seconds}}s left",
       "etaMinutes": "~{{minutes}}m {{seconds}}s left",
-      "etaHours": "~{{hours}}h {{minutes}}m left"
+      "etaHours": "~{{hours}}h {{minutes}}m left",
+      "guide": "Push copies Local → Remote; Pull copies Remote → Local. Unchanged files are skipped automatically, and newer files on the target side trigger a conflict warning before overwriting.",
+      "pushLabel": "Push (Local → Remote)",
+      "pullLabel": "Pull (Remote → Local)",
+      "previewPushTitle": "Push preview: Local → Remote",
+      "previewPullTitle": "Pull preview: Remote → Local",
+      "previewSummary": "{{transfer}} to sync · {{unchanged}} unchanged",
+      "previewBreakdown": "New: {{newCount}} · Updated: {{updateCount}}",
+      "alreadyInSync": "All files are already up to date.",
+      "close": "Close",
+      "conflictPushWarning": "{{count}} remote file(s) are newer than local. Overwriting may lose remote changes.",
+      "conflictPullWarning": "{{count}} local file(s) are newer than remote. Overwriting may lose local changes.",
+      "syncSafe": "Sync safe ({{count}})",
+      "overwriteAll": "Overwrite all ({{count}})",
+      "startTransfer": "Start sync ({{count}})",
+      "stop": "Stop",
+      "stopSync": "Stop sync"
     }
   },
   "intranet": {

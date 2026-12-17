@@ -153,7 +153,23 @@
       "etaAlmostDone": "1초 미만 남음",
       "etaSeconds": "약 {{seconds}}초 남음",
       "etaMinutes": "약 {{minutes}}분 {{seconds}}초 남음",
-      "etaHours": "약 {{hours}}시간 {{minutes}}분 남음"
+      "etaHours": "약 {{hours}}시간 {{minutes}}분 남음",
+      "guide": "업로드(Push)는 로컬 → 서버, 다운로드(Pull)는 서버 → 로컬 기준입니다. 크기·수정시각이 같은 파일은 자동 건너뛰며, 덮어쓸 대상 파일이 더 최신이면 충돌 경고를 띄워 선택할 수 있습니다.",
+      "pushLabel": "업로드 (로컬 → 서버)",
+      "pullLabel": "다운로드 (서버 → 로컬)",
+      "previewPushTitle": "업로드 미리보기: 로컬 → 서버",
+      "previewPullTitle": "다운로드 미리보기: 서버 → 로컬",
+      "previewSummary": "전송 {{transfer}}개 · 동일 {{unchanged}}개 건너뜀",
+      "previewBreakdown": "신규 {{newCount}}개 · 업데이트 {{updateCount}}개",
+      "alreadyInSync": "모든 파일이 이미 최신 상태입니다.",
+      "close": "닫기",
+      "conflictPushWarning": "서버 파일 {{count}}개가 로컬보다 더 최신입니다. 덮어쓰면 서버 변경 내용이 사라질 수 있습니다.",
+      "conflictPullWarning": "로컬 파일 {{count}}개가 서버보다 더 최신입니다. 덮어쓰면 로컬 변경 내용이 사라질 수 있습니다.",
+      "syncSafe": "충돌 제외 동기화 ({{count}})",
+      "overwriteAll": "기준 쪽으로 전체 덮어쓰기 ({{count}})",
+      "startTransfer": "동기화 시작 ({{count}})",
+      "stop": "중지",
+      "stopSync": "동기화 중지"
     }
   },
   "intranet": {

@@ -10,9 +10,11 @@ import { ensureAgentSshRemoteDir } from './agent-ssh-sftp'
 import { evictAgentSshSftpPool, withPooledAgentSshSftp } from './agent-ssh-sftp-pool'
 import {
   bindAgentSshSyncProfile,
+  cancelAgentSshSync,
   createSyncIgnoreMatcher,
   disposeAllAgentSshSyncWatchers,
   listAgentSshSyncStates,
+  previewAgentSshSync,
   pullAgentSshSync,
   pushAgentSshSync,
   removeAgentSshSyncProfile,
@@ -55,13 +57,17 @@ let notify: WatchCallback
 let directory: string
 let root: string
 let sftp: ReturnType<typeof makeSftp>
-function attrs(kind: 'file' | 'directory' | 'link', size = 10) {
+function attrs(kind: 'file' | 'directory' | 'link', size = 10, mtime = 1000) {
   return {
     size,
+    mtime,
     isDirectory: () => kind === 'directory',
     isFile: () => kind === 'file',
     isSymbolicLink: () => kind === 'link'
   }
+}
+function transferDone(cbOrOpts: Done | Record<string, unknown>, maybeCb?: Done): Done {
+  return typeof cbOrOpts === 'function' ? cbOrOpts : maybeCb!
 }
 const remote = [
   { filename: 'src', attrs: attrs('directory') },
@@ -77,10 +83,24 @@ function makeSftp() {
     ),
     mkdir: vi.fn((_path: string, cb: Done) => cb(null)),
     unlink: vi.fn((_path: string, cb: Done) => cb(null)),
-    fastPut: vi.fn((_local: string, _remote: string, cb: Done) => cb(null)),
-    fastGet: vi.fn((_remote: string, local: string, cb: Done) => {
-      void writeFile(local, 'downloaded').then(() => cb(null), cb)
-    }),
+    utimes: vi.fn((_path: string, _atime: number | Date, _mtime: number | Date, cb: Done) =>
+      cb(null)
+    ),
+    fastPut: vi.fn(
+      (_local: string, _remote: string, cbOrOpts: Done | Record<string, unknown>, maybeCb?: Done) =>
+        transferDone(cbOrOpts, maybeCb)(null)
+    ),
+    fastGet: vi.fn(
+      (
+        _remote: string,
+        local: string,
+        cbOrOpts: Done | Record<string, unknown>,
+        maybeCb?: Done
+      ) => {
+        const done = transferDone(cbOrOpts, maybeCb)
+        void writeFile(local, 'downloaded').then(() => done(null), done)
+      }
+    ),
     readdir: vi.fn((path: string, cb: Reply<typeof remote>) => {
       cb(null, path === '/work' ? remote : [{ filename: 'index.ts', attrs: attrs('file') }])
     })
@@ -206,7 +226,9 @@ describe('SSH sync transfers', () => {
   it('lists live progress immediately while fastGet is blocked', async () => {
     const id = await profile()
     const entered = new Promise<Done>((resolve) => {
-      sftp.fastGet.mockImplementationOnce((_remote, _local, done) => resolve(done))
+      sftp.fastGet.mockImplementationOnce((_remote, _local, cbOrOpts, maybeCb) =>
+        resolve(transferDone(cbOrOpts, maybeCb))
+      )
     })
     const pull = pullAgentSshSync(id)
     const release = await entered
@@ -245,14 +267,26 @@ describe('SSH sync transfers', () => {
         { filename: 'b', attrs: attrs('file', b) }
       ])
     )
-    sftp.fastGet.mockImplementationOnce((_remote, _local, done) => {
-      vi.setSystemTime(1200)
-      done(null)
+    const gateB = new Promise<Done>((resolve) => {
+      sftp.fastGet.mockImplementation((remotePath, local, cbOrOpts, maybeCb) => {
+        const done = transferDone(cbOrOpts, maybeCb)
+        if (remotePath.endsWith('/a')) {
+          vi.setSystemTime(1200)
+          done(null)
+          return
+        }
+        resolve(done)
+        void writeFile(local, 'b')
+      })
     })
     const history: AgentSshSyncState[] = []
     const off = subscribeAgentSshSyncState((states) => history.push(...states))
     try {
-      expect(await pullAgentSshSync(id)).toMatchObject({ downloaded: 2, errors: [] })
+      const pull = pullAgentSshSync(id)
+      const releaseB = await gateB
+      await new Promise((resolve) => setImmediate(resolve))
+      releaseB(null)
+      expect(await pull).toMatchObject({ downloaded: 2, errors: [] })
     } finally {
       off()
     }
@@ -262,7 +296,7 @@ describe('SSH sync transfers', () => {
       totalFiles: 2,
       totalBytes: a + b
     })
-    expect(history.find((state) => state.progress?.currentFile === 'b')?.progress).toMatchObject({
+    expect(history.find((state) => state.progress?.completedFiles === 1)?.progress).toMatchObject({
       completedFiles: 1,
       completedBytes: a,
       estimatedRemainingMs: eta
@@ -280,11 +314,51 @@ describe('SSH sync transfers', () => {
     const local = join(root, 'src', 'index.ts')
     await writeFile(local, 'source')
     expect(await pushAgentSshSync(id)).toMatchObject({ uploaded: 1, skipped: 2, errors: [] })
-    expect(sftp.fastPut).toHaveBeenCalledWith(local, '/work/src/index.ts', expect.any(Function))
+    expect(sftp.fastPut).toHaveBeenCalledWith(
+      local,
+      '/work/src/index.ts',
+      expect.any(Object),
+      expect.any(Function)
+    )
     const file = join(directory, 'agent-ssh-sync.json')
     expect(JSON.parse(await readFile(file, 'utf8'))).toMatchObject([{ id, localRoot: root }])
     await removeAgentSshSyncProfile(id)
     expect(JSON.parse(await readFile(file, 'utf8'))).toEqual([])
+  })
+  it('previews new, unchanged and conflict files and honors conflictStrategy skip', async () => {
+    const id = await profile()
+    await writeFile(join(root, 'new.txt'), 'brand-new')
+    await writeFile(join(root, 'conflict.txt'), 'local-older')
+    const nowSec = Math.floor(Date.now() / 1000)
+    sftp.readdir.mockImplementation((_path, cb) =>
+      cb(null, [{ filename: 'conflict.txt', attrs: attrs('file', 20, nowSec + 120) }])
+    )
+    const preview = await previewAgentSshSync(id, 'up')
+    expect(preview).toMatchObject({
+      direction: 'up',
+      toTransfer: 2,
+      newCount: 1,
+      updateCount: 0,
+      unchangedCount: 0
+    })
+    expect(preview.conflicts.map((c) => c.relativePath)).toEqual(['conflict.txt'])
+    const safeResult = await pushAgentSshSync(id, { conflictStrategy: 'skip' })
+    expect(safeResult).toMatchObject({ uploaded: 1, skipped: 1, errors: [] })
+  })
+  it('cancels an active transfer cleanly via cancelAgentSshSync', async () => {
+    const id = await profile()
+    const entered = new Promise<Done>((resolve) => {
+      sftp.fastGet.mockImplementationOnce((_remote, _local, cbOrOpts, maybeCb) =>
+        resolve(transferDone(cbOrOpts, maybeCb))
+      )
+    })
+    const pull = pullAgentSshSync(id)
+    const release = await entered
+    await cancelAgentSshSync(id)
+    release(null)
+    await pull
+    const states = await listAgentSshSyncStates()
+    expect(states.at(0)?.syncing).toBe(false)
   })
   it('pulls safely and suppresses watcher feedback for two seconds', async () => {
     vi.useFakeTimers()

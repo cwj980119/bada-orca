@@ -4,7 +4,7 @@ import { normalizeTypedName } from '../../../shared/text/typed-name-normalizatio
 import { connectAgentSshSession, READY_TIMEOUT } from './agent-ssh-session'
 
 const IDLE_TIMEOUT = 60_000
-const DEFAULT_OPERATION_TIMEOUT = 30 * 60_000
+const DEFAULT_OPERATION_TIMEOUT = 120_000
 const pool = new Map<string, PooledSession>()
 
 function serverKey(entry: AgentSshRegistration): string {
@@ -92,11 +92,19 @@ class PooledSession {
     }
   }
 
-  async run<T>(action: (sftp: SFTPWrapper) => Promise<T>, timeout: number): Promise<T> {
+  async run<T>(
+    action: (sftp: SFTPWrapper, touch: () => void) => Promise<T>,
+    timeout: number
+  ): Promise<T> {
     clearTimeout(this.idleTimer)
     this.refCount += 1
     let timer: ReturnType<typeof setTimeout> | undefined
     let onDisconnect: ((error: Error) => void) | undefined
+    const touch = (): void => {
+      if (!this.closed && timer !== undefined) {
+        timer.refresh()
+      }
+    }
     try {
       const sftp = await this.ready
       if (this.closed) {
@@ -116,11 +124,12 @@ class PooledSession {
           if (this.closed) {
             throw new Error('SFTP session closed.')
           }
-          return action(sftp)
+          return action(sftp, touch)
         })
       ])
     } finally {
       clearTimeout(timer)
+      timer = undefined
       if (onDisconnect) {
         this.pending.delete(onDisconnect)
       }
@@ -167,7 +176,7 @@ function isOperationError(error: unknown): boolean {
 
 export async function withPooledAgentSshSftp<T>(
   entry: AgentSshRegistration,
-  action: (sftp: SFTPWrapper) => Promise<T>,
+  action: (sftp: SFTPWrapper, touch: () => void) => Promise<T>,
   timeout = DEFAULT_OPERATION_TIMEOUT
 ): Promise<T> {
   const key = serverKey(entry)

@@ -1,26 +1,23 @@
 import { useEffect, useState } from 'react'
-import {
-  ArrowDown,
-  ArrowUp,
-  Download,
-  Pause,
-  Pencil,
-  Play,
-  Plus,
-  Trash2,
-  Upload
-} from 'lucide-react'
+import { Download, Pause, Pencil, Play, Plus, Trash2, Upload } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import {
   DEFAULT_SFTP_SYNC_IGNORES,
   type AgentSshSyncApi,
+  type AgentSshSyncPreview,
   type AgentSshSyncProfile,
+  type AgentSshSyncRunOptions,
   type AgentSshSyncState
 } from '../../../../shared/remote-runtime/ssh/agent-ssh-sync'
+import { AgentSshSyncPreviewCard } from './AgentSshSyncPreviewCard'
 import { AgentSshSyncProfileForm, type AgentSshSyncDraft as Draft } from './AgentSshSyncProfileForm'
-import { AgentSshSyncProgressCard, CompactSyncPath } from './AgentSshSyncProgressView'
+import {
+  AgentSshSyncLog as SyncLog,
+  AgentSshSyncProgressCard,
+  CompactSyncPath
+} from './AgentSshSyncProgressView'
 
 type Props = {
   serverName: string
@@ -56,62 +53,28 @@ async function runAsync(
   }
 }
 
-function SyncLog({ events }: { events: AgentSshSyncState['recentEvents'] }) {
-  const t = useTranslate()
-  if (events.length === 0) {
-    return null
-  }
-  return (
-    <div className="space-y-1 border-t pt-2">
-      <h4 className="text-xs font-medium text-muted-foreground">
-        {t('agentSsh.sync.recentEvents', 'Recent activity')}
-      </h4>
-      <ul className="scrollbar-sleek max-h-32 space-y-1 overflow-y-auto text-xs">
-        {events.map((event) => {
-          const up = event.direction === 'up'
-          const failed = event.status === 'error'
-          const Icon = up ? ArrowUp : ArrowDown
-          return (
-            <li key={`${event.timestamp}-${event.direction}-${event.relativePath}-${event.status}`}>
-              <div className="flex min-w-0 items-center gap-1.5">
-                <Icon className="size-3 shrink-0" aria-hidden="true" />
-                <span className="sr-only">
-                  {up
-                    ? t('agentSsh.sync.upload', 'Upload')
-                    : t('agentSsh.sync.download', 'Download')}
-                </span>
-                <span className="min-w-0 flex-1 truncate font-mono" title={event.relativePath}>
-                  {event.relativePath}
-                </span>
-                <span className={failed ? 'text-destructive' : 'text-muted-foreground'}>
-                  {failed ? t('agentSsh.sync.error', 'Error') : t('agentSsh.sync.ok', 'OK')}
-                </span>
-              </div>
-              {failed && event.detail && (
-                <p className="break-words pl-4 text-destructive">{event.detail}</p>
-              )}
-            </li>
-          )
-        })}
-      </ul>
-    </div>
-  )
-}
-
 function ProfileCard({
   state,
   busy,
   confirming,
+  preview,
   onConfirmChange,
   onEdit,
-  onAction
+  onAction,
+  onRunPreview,
+  onCancelPreview,
+  onCancelSync
 }: {
   state: AgentSshSyncState
   busy: boolean
   confirming: boolean
+  preview: AgentSshSyncPreview | null
   onConfirmChange: (value: boolean) => void
   onEdit: () => void
   onAction: (action: 'push' | 'pull' | 'watch' | 'remove') => void
+  onRunPreview: (options: AgentSshSyncRunOptions) => void
+  onCancelPreview: () => void
+  onCancelSync: () => void
 }) {
   const t = useTranslate()
   const { profile, syncing, watching, paused, lastError, recentEvents } = state
@@ -140,15 +103,25 @@ function ProfileCard({
         </div>
         <Badge variant={syncing || active ? 'secondary' : 'outline'}>{status}</Badge>
       </div>
-      {state.progress && <AgentSshSyncProgressCard progress={state.progress} />}
+      {state.progress && (
+        <AgentSshSyncProgressCard progress={state.progress} onCancel={onCancelSync} />
+      )}
+      {preview && !syncing && (
+        <AgentSshSyncPreviewCard
+          preview={preview}
+          busy={busy}
+          onRun={onRunPreview}
+          onCancel={onCancelPreview}
+        />
+      )}
       <div className="flex flex-wrap items-center gap-1">
         <Button size="sm" variant="outline" disabled={disabled} onClick={() => onAction('push')}>
           <Upload />
-          {t('agentSsh.sync.push', 'Push')}
+          {t('agentSsh.sync.pushLabel', 'Push (Local → Remote)')}
         </Button>
         <Button size="sm" variant="outline" disabled={disabled} onClick={() => onAction('pull')}>
           <Download />
-          {t('agentSsh.sync.pull', 'Pull')}
+          {t('agentSsh.sync.pullLabel', 'Pull (Remote → Local)')}
         </Button>
         <Button size="sm" variant="outline" disabled={disabled} onClick={() => onAction('watch')}>
           {active ? <Pause /> : <Play />}
@@ -205,6 +178,10 @@ function SyncPanelContent({ api, serverName, currentRemoteDir }: Props & { api: 
   const [states, setStates] = useState<AgentSshSyncState[] | null>(null)
   const [draft, setDraft] = useState<Draft | null>(null)
   const [removing, setRemoving] = useState<string | null>(null)
+  const [previewState, setPreviewState] = useState<{
+    id: string
+    preview: AgentSshSyncPreview
+  } | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -256,6 +233,7 @@ function SyncPanelContent({ api, serverName, currentRemoteDir }: Props & { api: 
           disabled={busy || Boolean(draft) || !states}
           onClick={() => {
             setRemoving(null)
+            setPreviewState(null)
             setDraft(createDraft(currentRemoteDir))
           }}
         >
@@ -263,6 +241,12 @@ function SyncPanelContent({ api, serverName, currentRemoteDir }: Props & { api: 
           {t('agentSsh.sync.addProfile', 'Add profile')}
         </Button>
       </div>
+      <p className="text-xs text-muted-foreground">
+        {t(
+          'agentSsh.sync.guide',
+          'Push copies Local → Remote; Pull copies Remote → Local. Unchanged files are skipped automatically, and newer files on the target side trigger a conflict warning before overwriting.'
+        )}
+      </p>
       {error && (
         <p role="alert" className="break-words text-xs text-destructive">
           {error}
@@ -321,16 +305,35 @@ function SyncPanelContent({ api, serverName, currentRemoteDir }: Props & { api: 
             state={state}
             busy={busy || Boolean(draft)}
             confirming={removing === id}
+            preview={previewState?.id === id ? previewState.preview : null}
             onConfirmChange={(value) => setRemoving(value ? id : null)}
             onEdit={() => {
               setRemoving(null)
+              setPreviewState(null)
               setDraft(createDraft(currentRemoteDir, state.profile))
+            }}
+            onCancelPreview={() => setPreviewState(null)}
+            onCancelSync={() => void api.cancel(id)}
+            onRunPreview={(options) => {
+              const direction = previewState?.preview.direction
+              if (!direction) {
+                return
+              }
+              setPreviewState(null)
+              run(async () => {
+                const result =
+                  direction === 'up' ? await api.push(id, options) : await api.pull(id, options)
+                if (result.errors.length > 0) {
+                  setError(result.errors.join('\n'))
+                }
+              })
             }}
             onAction={(action) =>
               run(async () => {
                 if (action === 'remove') {
                   setStates(await api.remove(id))
                   setRemoving(null)
+                  setPreviewState(null)
                 } else if (action === 'watch') {
                   setStates(
                     state.watching || state.paused
@@ -338,10 +341,9 @@ function SyncPanelContent({ api, serverName, currentRemoteDir }: Props & { api: 
                       : await api.startWatch(id)
                   )
                 } else {
-                  const result = await api[action](id)
-                  if (result.errors.length > 0) {
-                    setError(result.errors.join('\n'))
-                  }
+                  const direction = action === 'push' ? 'up' : 'down'
+                  const preview = await api.preview(id, direction)
+                  setPreviewState({ id, preview })
                 }
               })
             }

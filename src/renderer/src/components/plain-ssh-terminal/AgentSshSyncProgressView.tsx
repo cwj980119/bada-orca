@@ -1,6 +1,10 @@
 import { useState } from 'react'
-import { Loader2 } from 'lucide-react'
-import type { AgentSshSyncProgress } from '../../../../shared/remote-runtime/ssh/agent-ssh-sync'
+import { ArrowDown, ArrowUp, Loader2, Square } from 'lucide-react'
+import type {
+  AgentSshSyncProgress,
+  AgentSshSyncState
+} from '../../../../shared/remote-runtime/ssh/agent-ssh-sync'
+import { Button } from '@/components/ui/button'
 import { getIntlLocale } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
 
@@ -102,9 +106,11 @@ export function CompactSyncPath({
 }
 
 export function AgentSshSyncProgressCard({
-  progress
+  progress,
+  onCancel
 }: {
   progress: AgentSshSyncProgress
+  onCancel?: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   const isScanning = progress.phase === 'scanning'
@@ -145,7 +151,21 @@ export function AgentSshSyncProgressCard({
               : directionLabel}
           </span>
         </span>
-        {eta && <span className="shrink-0 text-muted-foreground">{eta}</span>}
+        <div className="flex shrink-0 items-center gap-1.5">
+          {eta && <span className="text-muted-foreground">{eta}</span>}
+          {onCancel && (
+            <Button
+              type="button"
+              size="xs"
+              variant="ghost"
+              onClick={onCancel}
+              title={t('agentSsh.sync.stopSync', 'Stop sync')}
+            >
+              <Square className="size-3" />
+              {t('agentSsh.sync.stop', 'Stop')}
+            </Button>
+          )}
+        </div>
       </div>
       <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
         <div
@@ -167,6 +187,52 @@ export function AgentSshSyncProgressCard({
           )}
         </div>
       )}
+    </div>
+  )
+}
+
+export function AgentSshSyncLog({
+  events
+}: {
+  events: AgentSshSyncState['recentEvents']
+}): React.JSX.Element | null {
+  const t = useTranslate()
+  if (events.length === 0) {
+    return null
+  }
+  return (
+    <div className="space-y-1 border-t pt-2">
+      <h4 className="text-xs font-medium text-muted-foreground">
+        {t('agentSsh.sync.recentEvents', 'Recent activity')}
+      </h4>
+      <ul className="scrollbar-sleek max-h-32 space-y-1 overflow-y-auto text-xs">
+        {events.map((event) => {
+          const up = event.direction === 'up'
+          const failed = event.status === 'error'
+          const Icon = up ? ArrowUp : ArrowDown
+          return (
+            <li key={`${event.timestamp}-${event.direction}-${event.relativePath}-${event.status}`}>
+              <div className="flex min-w-0 items-center gap-1.5">
+                <Icon className="size-3 shrink-0" aria-hidden="true" />
+                <span className="sr-only">
+                  {up
+                    ? t('agentSsh.sync.upload', 'Upload')
+                    : t('agentSsh.sync.download', 'Download')}
+                </span>
+                <span className="min-w-0 flex-1 truncate font-mono" title={event.relativePath}>
+                  {event.relativePath}
+                </span>
+                <span className={failed ? 'text-destructive' : 'text-muted-foreground'}>
+                  {failed ? t('agentSsh.sync.error', 'Error') : t('agentSsh.sync.ok', 'OK')}
+                </span>
+              </div>
+              {failed && event.detail && (
+                <p className="break-words pl-4 text-destructive">{event.detail}</p>
+              )}
+            </li>
+          )
+        })}
+      </ul>
     </div>
   )
 }

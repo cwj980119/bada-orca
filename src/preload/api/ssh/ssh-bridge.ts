@@ -61,8 +61,10 @@ export const sshApi = {
     startWatch: (id) => ipcRenderer.invoke('ssh:agentSyncStartWatch', id),
     stopWatch: (id) => ipcRenderer.invoke('ssh:agentSyncStopWatch', id),
     setPaused: (id, paused) => ipcRenderer.invoke('ssh:agentSyncSetPaused', id, paused),
-    push: (id) => ipcRenderer.invoke('ssh:agentSyncPush', id),
-    pull: (id) => ipcRenderer.invoke('ssh:agentSyncPull', id),
+    preview: (id, direction) => ipcRenderer.invoke('ssh:agentSyncPreview', id, direction),
+    push: (id, options) => ipcRenderer.invoke('ssh:agentSyncPush', id, options),
+    pull: (id, options) => ipcRenderer.invoke('ssh:agentSyncPull', id, options),
+    cancel: (id) => ipcRenderer.invoke('ssh:agentSyncCancel', id),
     pickLocalFolder: () => ipcRenderer.invoke('ssh:agentSyncPickLocalFolder'),
     onStateChanged: (callback) => {
       const listener = (_event: Electron.IpcRendererEvent, states: AgentSshSyncState[]): void => {

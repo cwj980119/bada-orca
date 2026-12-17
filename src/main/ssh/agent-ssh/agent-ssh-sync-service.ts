@@ -1,50 +1,31 @@
 import { randomUUID } from 'node:crypto'
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { dirname, isAbsolute, join, relative, win32 } from 'node:path'
+import { dirname, join } from 'node:path'
 import { subscribe } from '@parcel/watcher'
-import ignore from 'ignore'
 import {
   DEFAULT_SFTP_SYNC_IGNORES,
   agentSshSyncProfileInput,
+  type AgentSshSyncDirection,
   type AgentSshSyncProfile,
+  type AgentSshSyncRunOptions,
   type AgentSshSyncState
 } from '../../../shared/remote-runtime/ssh/agent-ssh-sync'
-import { runAgentSshSyncTransfer, type SyncTransferRuntime } from './agent-ssh-sync-transfer'
+import {
+  createSerialQueue as createQueue,
+  createSyncIgnoreMatcher,
+  toPosixRelativePath
+} from './agent-ssh-sync-compare'
+import {
+  previewAgentSshSyncTransfer,
+  runAgentSshSyncTransfer,
+  type SyncTransferRuntime
+} from './agent-ssh-sync-transfer'
 
-export function toPosixRelativePath(localRoot: string, fullPath: string): string {
-  const windows = /^[a-z]:[\\/]|^\\\\/i.test(localRoot) || localRoot.includes('\\')
-  const path = windows ? win32.relative(localRoot, fullPath) : relative(localRoot, fullPath)
-  const result = path.replaceAll('\\', '/')
-  if (
-    fullPath.split(/[\\/]/).includes('..') ||
-    result.split('/').includes('..') ||
-    isAbsolute(path) ||
-    win32.isAbsolute(path) ||
-    result.includes('\0')
-  ) {
-    throw new Error('Path outside sync root')
-  }
-  return result
-}
-export function createSyncIgnoreMatcher(patterns: readonly string[]) {
-  const matcher = ignore().add([...patterns])
-  return (path: string): boolean => !!path && matcher.ignores(path.replaceAll('\\', '/'))
-}
-
-function createQueue() {
-  let tail = Promise.resolve()
-  return function enqueue<T>(action: () => Promise<T>): Promise<T> {
-    const result = tail.then(action)
-    tail = result.then(
-      () => undefined,
-      () => undefined
-    )
-    return result
-  }
-}
+export { createSyncIgnoreMatcher, toPosixRelativePath }
 type Runtime = SyncTransferRuntime & {
   subscription?: Awaited<ReturnType<typeof subscribe>>
   transferQueue: ReturnType<typeof createQueue>
+  active?: AbortController
 }
 const runtimes = new Map<string, Runtime>()
 const listeners = new Set<(states: AgentSshSyncState[]) => void>()
@@ -110,7 +91,12 @@ async function readProfiles() {
     return
   }
   loadedPath = ''
-  await Promise.all(Array.from(runtimes.values(), stop))
+  await Promise.all(
+    Array.from(runtimes.values(), (r) => {
+      r.active?.abort()
+      return stop(r)
+    })
+  )
   runtimes.clear()
   const raw = await readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => {
     if (error.code !== 'ENOENT') {
@@ -122,11 +108,7 @@ async function readProfiles() {
   for (const r of profiles) {
     runtimes.set(r.state.profile.id, r)
   }
-  for (const r of runtimes.values()) {
-    if (r.state.profile.autoUpload) {
-      await watch(r)
-    }
-  }
+  await Promise.all(profiles.filter((r) => r.state.profile.autoUpload).map(watch))
   loadedPath = path
 }
 async function load() {
@@ -160,15 +142,15 @@ async function replace(id: string, next?: Runtime) {
   const temp = `${loadedPath}.${randomUUID()}.tmp`
   await mkdir(dirname(loadedPath), { recursive: true })
   try {
-    await writeFile(temp, JSON.stringify(Array.from(entries.values(), (r) => r.state.profile)), {
-      mode: 0o600
-    })
+    const json = JSON.stringify(Array.from(entries.values(), (r) => r.state.profile))
+    await writeFile(temp, json, { mode: 0o600 })
     await rename(temp, loadedPath)
   } finally {
     await rm(temp, { force: true })
   }
   const old = runtimes.get(id)
   if (old) {
+    old.active?.abort()
     await stop(old)
     if (next) {
       next.transferQueue = old.transferQueue
@@ -229,6 +211,7 @@ async function watch(r: Runtime) {
   }
   const { state } = r
   const { localRoot, deleteRemoteOnLocalDelete } = state.profile
+  const pulled = (path: string) => Date.now() - (r.pulled.get(path) ?? -Infinity) < 2000
   try {
     const subscription = await subscribe(localRoot, (error, events) => {
       if (error) {
@@ -246,7 +229,7 @@ async function watch(r: Runtime) {
         } catch {
           continue
         }
-        if (!path || r.ignored(path) || Date.now() - (r.pulled.get(path) ?? -Infinity) < 2000) {
+        if (!path || r.ignored(path) || pulled(path)) {
           continue
         }
         clearTimeout(r.timers.get(path))
@@ -255,21 +238,15 @@ async function watch(r: Runtime) {
         if (deleted && !deleteRemoteOnLocalDelete) {
           continue
         }
-        r.timers.set(
-          path,
-          setTimeout(() => {
-            r.timers.delete(path)
-            void r.transferQueue(async () => {
-              if (
-                r.subscription === subscription &&
-                !state.paused &&
-                Date.now() - (r.pulled.get(path) ?? -Infinity) >= 2000
-              ) {
-                await runAgentSshSyncTransfer(r, 'up', publish, path, deleted)
-              }
-            })
-          }, 250)
-        )
+        const timer = setTimeout(() => {
+          r.timers.delete(path)
+          void r.transferQueue(async () => {
+            if (r.subscription === subscription && !state.paused && !pulled(path)) {
+              await runAgentSshSyncTransfer(r, 'up', publish, path, deleted)
+            }
+          })
+        }, 250)
+        r.timers.set(path, timer)
       }
     })
     r.subscription = subscription
@@ -279,19 +256,43 @@ async function watch(r: Runtime) {
     state.lastError = message(error)
   }
 }
-async function transfer(id: string, direction: 'up' | 'down') {
+export function previewAgentSshSync(id: string, direction: AgentSshSyncDirection) {
+  return load().then(() => previewAgentSshSyncTransfer(required(id), direction))
+}
+export function cancelAgentSshSync(id: string): Promise<void> {
+  return load().then(() => {
+    required(id).active?.abort()
+  })
+}
+async function transfer(
+  id: string,
+  direction: AgentSshSyncDirection,
+  options?: AgentSshSyncRunOptions
+) {
   await load()
   const r = required(id)
   return r.transferQueue(async () => {
     if (runtimes.get(id) !== r) {
       throw new Error('SSH sync profile changed before transfer')
     }
-    return runAgentSshSyncTransfer(r, direction, publish)
+    const controller = new AbortController()
+    r.active = controller
+    try {
+      return await runAgentSshSyncTransfer(
+        r,
+        direction,
+        publish,
+        undefined,
+        false,
+        options,
+        controller.signal
+      )
+    } finally {
+      delete r.active
+    }
   })
 }
-export function pushAgentSshSync(id: string) {
-  return transfer(id, 'up')
-}
-export function pullAgentSshSync(id: string) {
-  return transfer(id, 'down')
-}
+export const pushAgentSshSync = (id: string, options?: AgentSshSyncRunOptions) =>
+  transfer(id, 'up', options)
+export const pullAgentSshSync = (id: string, options?: AgentSshSyncRunOptions) =>
+  transfer(id, 'down', options)

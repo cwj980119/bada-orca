@@ -23,7 +23,9 @@ import {
   writeAgentSshSftpFile
 } from '../../ssh/agent-ssh/agent-ssh-sftp'
 import {
+  cancelAgentSshSync,
   listAgentSshSyncStates,
+  previewAgentSshSync,
   pullAgentSshSync,
   pushAgentSshSync,
   removeAgentSshSyncProfile,
@@ -166,8 +168,16 @@ export function registerAgentSshSftpHandlers(
   handle('ssh:agentSyncSetPaused', (_, id, paused) =>
     setAgentSshSyncPaused(String(id ?? ''), Boolean(paused))
   )
-  handle('ssh:agentSyncPush', (_, id) => pushAgentSshSync(String(id ?? '')))
-  handle('ssh:agentSyncPull', (_, id) => pullAgentSshSync(String(id ?? '')))
+  handle('ssh:agentSyncPreview', (_, id, direction) =>
+    previewAgentSshSync(String(id ?? ''), direction === 'up' ? 'up' : 'down')
+  )
+  handle('ssh:agentSyncPush', (_, id, options) =>
+    pushAgentSshSync(String(id ?? ''), options && typeof options === 'object' ? options : undefined)
+  )
+  handle('ssh:agentSyncPull', (_, id, options) =>
+    pullAgentSshSync(String(id ?? ''), options && typeof options === 'object' ? options : undefined)
+  )
+  handle('ssh:agentSyncCancel', (_, id) => cancelAgentSshSync(String(id ?? '')))
   handle('ssh:agentSyncPickLocalFolder', async () => {
     const options: Electron.OpenDialogOptions = {
       properties: ['openDirectory', 'createDirectory']

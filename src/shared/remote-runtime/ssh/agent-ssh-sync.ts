@@ -14,6 +14,8 @@ export const DEFAULT_SFTP_SYNC_IGNORES = [
   '__pycache__'
 ]
 
+export const agentSshSyncDirection = z.enum(['up', 'down'])
+
 export const agentSshSyncProfile = z.object({
   id: z.string().min(1),
   serverName: agentSshName,
@@ -37,14 +39,14 @@ export const agentSshSyncProfileInput = agentSshSyncProfile.partial({
 
 export const agentSshSyncEvent = z.object({
   timestamp: z.number(),
-  direction: z.enum(['up', 'down']),
+  direction: agentSshSyncDirection,
   relativePath: z.string(),
   status: z.enum(['ok', 'error']),
   detail: z.string().optional()
 })
 
 export const agentSshSyncProgress = z.object({
-  direction: z.enum(['up', 'down']),
+  direction: agentSshSyncDirection,
   phase: z.enum(['scanning', 'transferring']),
   totalFiles: z.number().int().nonnegative(),
   completedFiles: z.number().int().nonnegative(),
@@ -72,12 +74,39 @@ export const agentSshSyncTransferResult = z.object({
   errors: z.array(z.string())
 })
 
+export const agentSshSyncPreviewItem = z.object({
+  relativePath: z.string(),
+  reason: z.enum(['new', 'newer', 'conflict']),
+  sourceSize: z.number().nonnegative(),
+  targetSize: z.number().nonnegative().optional(),
+  sourceMtimeMs: z.number(),
+  targetMtimeMs: z.number().optional()
+})
+
+export const agentSshSyncPreview = z.object({
+  direction: agentSshSyncDirection,
+  toTransfer: z.number().int().nonnegative(),
+  newCount: z.number().int().nonnegative(),
+  updateCount: z.number().int().nonnegative(),
+  unchangedCount: z.number().int().nonnegative(),
+  conflicts: z.array(agentSshSyncPreviewItem).max(200),
+  totalBytes: z.number().nonnegative()
+})
+
+export const agentSshSyncRunOptions = z.object({
+  conflictStrategy: z.enum(['skip', 'overwrite']).optional()
+})
+
+export type AgentSshSyncDirection = z.infer<typeof agentSshSyncDirection>
 export type AgentSshSyncProfileInput = z.infer<typeof agentSshSyncProfileInput>
 export type AgentSshSyncProfile = z.infer<typeof agentSshSyncProfile>
 export type AgentSshSyncEvent = z.infer<typeof agentSshSyncEvent>
 export type AgentSshSyncProgress = z.infer<typeof agentSshSyncProgress>
 export type AgentSshSyncState = z.infer<typeof agentSshSyncState>
 export type AgentSshSyncTransferResult = z.infer<typeof agentSshSyncTransferResult>
+export type AgentSshSyncPreviewItem = z.infer<typeof agentSshSyncPreviewItem>
+export type AgentSshSyncPreview = z.infer<typeof agentSshSyncPreview>
+export type AgentSshSyncRunOptions = z.infer<typeof agentSshSyncRunOptions>
 
 export type AgentSshSyncApi = {
   list: () => Promise<AgentSshSyncState[]>
@@ -86,8 +115,10 @@ export type AgentSshSyncApi = {
   startWatch: (id: string) => Promise<AgentSshSyncState[]>
   stopWatch: (id: string) => Promise<AgentSshSyncState[]>
   setPaused: (id: string, paused: boolean) => Promise<AgentSshSyncState[]>
-  push: (id: string) => Promise<AgentSshSyncTransferResult>
-  pull: (id: string) => Promise<AgentSshSyncTransferResult>
+  preview: (id: string, direction: AgentSshSyncDirection) => Promise<AgentSshSyncPreview>
+  push: (id: string, options?: AgentSshSyncRunOptions) => Promise<AgentSshSyncTransferResult>
+  pull: (id: string, options?: AgentSshSyncRunOptions) => Promise<AgentSshSyncTransferResult>
+  cancel: (id: string) => Promise<void>
   pickLocalFolder: () => Promise<string | null>
   onStateChanged: (cb: (states: AgentSshSyncState[]) => void) => () => void
 }
