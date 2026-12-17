@@ -15,6 +15,26 @@ export const DEFAULT_SFTP_SYNC_IGNORES = [
 ]
 
 export const agentSshSyncDirection = z.enum(['up', 'down'])
+export const agentSshSyncMode = z.enum(['manual', 'upload-only', 'pull-only', 'bidirectional'])
+export type AgentSshSyncMode = z.infer<typeof agentSshSyncMode>
+
+export function syncModeFromFlags(autoUpload: boolean, autoPull: boolean): AgentSshSyncMode {
+  return autoUpload
+    ? autoPull
+      ? 'bidirectional'
+      : 'upload-only'
+    : autoPull
+      ? 'pull-only'
+      : 'manual'
+}
+
+export function syncModeFlags(syncMode: AgentSshSyncMode) {
+  return {
+    syncMode,
+    autoUpload: syncMode === 'upload-only' || syncMode === 'bidirectional',
+    autoPull: syncMode === 'pull-only' || syncMode === 'bidirectional'
+  }
+}
 
 export const agentSshSyncProfile = z.object({
   id: z.string().min(1),
@@ -26,6 +46,7 @@ export const agentSshSyncProfile = z.object({
     .refine((value) => !value.includes('\0'), 'Local paths cannot contain NUL bytes.'),
   remoteRoot: agentSshSftpPath,
   ignorePatterns: z.array(z.string()),
+  syncMode: agentSshSyncMode,
   autoUpload: z.boolean(),
   autoPull: z.boolean(),
   deleteRemoteOnLocalDelete: z.boolean()
@@ -34,6 +55,7 @@ export const agentSshSyncProfile = z.object({
 export const agentSshSyncProfileInput = agentSshSyncProfile.partial({
   id: true,
   ignorePatterns: true,
+  syncMode: true,
   autoUpload: true,
   autoPull: true,
   deleteRemoteOnLocalDelete: true
@@ -117,6 +139,7 @@ export type AgentSshSyncApi = {
   startWatch: (id: string) => Promise<AgentSshSyncState[]>
   stopWatch: (id: string) => Promise<AgentSshSyncState[]>
   setPaused: (id: string, paused: boolean) => Promise<AgentSshSyncState[]>
+  setSyncMode: (id: string, mode: AgentSshSyncMode) => Promise<AgentSshSyncState[]>
   setAutoPull: (id: string, autoPull: boolean) => Promise<AgentSshSyncState[]>
   preview: (id: string, direction: AgentSshSyncDirection) => Promise<AgentSshSyncPreview>
   push: (id: string, options?: AgentSshSyncRunOptions) => Promise<AgentSshSyncTransferResult>

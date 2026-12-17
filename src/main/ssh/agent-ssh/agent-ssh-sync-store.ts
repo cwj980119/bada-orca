@@ -1,73 +1,170 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
-import { dirname } from 'node:path'
-import { subscribe } from '@parcel/watcher'
+import { watch } from 'node:fs'
+import { lstat, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
+import { dirname, join } from 'node:path'
 import {
   DEFAULT_SFTP_SYNC_IGNORES,
   agentSshSyncProfileInput,
-  type AgentSshSyncProfile
+  syncModeFlags,
+  syncModeFromFlags,
+  type AgentSshSyncProfile,
+  type AgentSshSyncState
 } from '../../../shared/remote-runtime/ssh/agent-ssh-sync'
-import { toPosixRelativePath } from './agent-ssh-sync-compare'
+import {
+  createSerialQueue,
+  createSyncIgnoreMatcher,
+  toPosixRelativePath
+} from './agent-ssh-sync-compare'
+
+export function createSyncRuntimeBase(input: unknown) {
+  const profile = normalizeSyncProfileInput(input)
+  const state: AgentSshSyncState = {
+    profile,
+    watching: false,
+    paused: false,
+    syncing: false,
+    recentEvents: []
+  }
+  return {
+    state,
+    ignored: createSyncIgnoreMatcher(profile.ignorePatterns),
+    timers: new Map<string, ReturnType<typeof setTimeout>>(),
+    pulled: new Map<string, number>(),
+    locallyDeleted: new Map<string, number>(),
+    baseline: new Map<
+      string,
+      { localSize: number; localMtimeMs: number; remoteSize: number; remoteMtimeMs: number }
+    >(),
+    transferQueue: createSerialQueue()
+  }
+}
 
 export type LocalWatchHandler = (path: string, deleted: boolean) => void
 
-export function subscribeSyncLocalRoot(
-  localRoot: string,
-  options: {
-    isActive: () => boolean
-    isIgnored: (path: string) => boolean
-    isRecentlyPulled: (path: string) => boolean
-    deleteRemoteOnLocalDelete: boolean
-    timers: Map<string, ReturnType<typeof setTimeout>>
-    onError: (message: string) => void
-    onChange: LocalWatchHandler
+type WatchOptions = {
+  isActive: () => boolean
+  isIgnored: (path: string) => boolean
+  isRecentlyPulled: (path: string) => boolean
+  deleteRemoteOnLocalDelete: boolean
+  timers: Map<string, ReturnType<typeof setTimeout>>
+  onError: (message: string) => void
+  onChange: LocalWatchHandler
+}
+
+export async function subscribeSyncLocalRoot(localRoot: string, options: WatchOptions) {
+  let closed = false
+  function report(error: unknown) {
+    if (!closed) {
+      options.onError(error instanceof Error ? error.message : String(error))
+    }
   }
-) {
-  return subscribe(localRoot, (error, events) => {
-    if (error) {
-      options.onError(error.message)
+  function enqueue(fullPath: string, deleted?: boolean) {
+    if (closed || !options.isActive()) {
       return
     }
-    if (!options.isActive()) {
+    let path: string
+    try {
+      path = toPosixRelativePath(localRoot, fullPath)
+    } catch {
       return
     }
-    for (const event of events) {
-      let path: string
+    if (!path || options.isIgnored(path)) {
+      return
+    }
+    if (deleted === false && options.isRecentlyPulled(path)) {
+      return
+    }
+    clearTimeout(options.timers.get(path))
+    const timer = setTimeout(() => {
+      void dispatch().catch(report)
+    }, 250)
+    options.timers.set(path, timer)
+    async function dispatch() {
       try {
-        path = toPosixRelativePath(localRoot, event.path)
-      } catch {
-        continue
-      }
-      if (!path || options.isIgnored(path) || options.isRecentlyPulled(path)) {
-        continue
-      }
-      clearTimeout(options.timers.get(path))
-      options.timers.delete(path)
-      const deleted = event.type === 'delete'
-      if (deleted && !options.deleteRemoteOnLocalDelete) {
-        continue
-      }
-      options.timers.set(
-        path,
-        setTimeout(() => {
+        let missing = deleted
+        // Node reports both creation and removal as rename events.
+        if (missing === undefined) {
+          const info = await lstat(fullPath).catch((error: NodeJS.ErrnoException) => {
+            if (error.code !== 'ENOENT') {
+              throw error
+            }
+            return undefined
+          })
+          if (info && !info.isFile()) {
+            return
+          }
+          missing = !info
+        }
+        if (closed || !options.isActive() || options.timers.get(path) !== timer) {
+          return
+        }
+        if (missing || !options.isRecentlyPulled(path)) {
+          options.onChange(path, missing)
+        }
+      } finally {
+        if (options.timers.get(path) === timer) {
           options.timers.delete(path)
-          options.onChange(path, deleted)
-        }, 250)
-      )
+        }
+      }
     }
-  })
+  }
+  try {
+    // The native binding can fail during module initialization in Electron.
+    const { subscribe } = await import('@parcel/watcher')
+    const subscription = await subscribe(localRoot, (error, events) => {
+      if (error) {
+        report(error)
+        return
+      }
+      for (const event of events) {
+        enqueue(event.path, event.type === 'delete')
+      }
+    })
+    return {
+      unsubscribe: async () => {
+        closed = true
+        await subscription.unsubscribe()
+      }
+    }
+  } catch {
+    const watcher = watch(localRoot, { recursive: true }, (_event, filename) => {
+      if (filename) {
+        enqueue(join(localRoot, filename))
+      }
+    })
+    watcher.on('error', report)
+    return {
+      unsubscribe: async () => {
+        closed = true
+        watcher.close()
+      }
+    }
+  }
 }
 
 export function normalizeSyncProfileInput(input: unknown): AgentSshSyncProfile {
   const data = agentSshSyncProfileInput.parse(input)
+  const mode = data.syncMode ?? syncModeFromFlags(data.autoUpload ?? false, data.autoPull ?? false)
   return {
     ...data,
     id: data.id ?? randomUUID(),
     ignorePatterns: data.ignorePatterns ?? [...DEFAULT_SFTP_SYNC_IGNORES],
-    autoUpload: data.autoUpload ?? false,
-    autoPull: data.autoPull ?? false,
+    ...syncModeFlags(mode),
     deleteRemoteOnLocalDelete: data.deleteRemoteOnLocalDelete ?? false
   }
+}
+
+export async function stopLocalSyncWatch(r: {
+  timers: Map<string, ReturnType<typeof setTimeout>>
+  subscription?: { unsubscribe(): Promise<void> }
+}): Promise<void> {
+  for (const timer of r.timers.values()) {
+    clearTimeout(timer)
+  }
+  r.timers.clear()
+  const subscription = r.subscription
+  delete r.subscription
+  await subscription?.unsubscribe()
 }
 
 export async function readSyncProfilesFile(path: string): Promise<AgentSshSyncProfile[]> {

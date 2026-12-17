@@ -11,10 +11,14 @@ import {
   type createSerialQueue,
   type SyncFileMeta
 } from './agent-ssh-sync-compare'
-import type { SyncTransferRuntime } from './agent-ssh-sync-transfer'
+import type { SyncTransferRuntime as BaseRuntime } from './agent-ssh-sync-transfer'
 
 export const AUTO_PULL_INTERVAL_MS = 5000
 const CONFLICT = 'Conflict: both local and remote changed; resolve via Pull/Push preview.'
+
+export type SyncTransferRuntime = BaseRuntime & {
+  locallyDeleted?: Map<string, number>
+}
 
 type PollRuntime = SyncTransferRuntime & {
   transferQueue: ReturnType<typeof createSerialQueue>
@@ -29,31 +33,34 @@ export function stopAutoPull(r: PollRuntime): void {
   delete r.pollController
 }
 
-export function scheduleAutoPull(r: PollRuntime, publish: () => void): void {
+export function scheduleAutoPull(r: PollRuntime, publish: () => void, immediate = false): void {
   const enabled = () => r.state.watching && !r.state.paused && r.state.profile.autoPull
   if (!enabled() || r.pollTimer !== undefined || r.pollController) {
     return
   }
-  r.pollTimer = setTimeout(() => {
-    delete r.pollTimer
-    if (!enabled()) {
-      return
-    }
-    const controller = new AbortController()
-    r.pollController = controller
-    void r
-      .transferQueue(async () => {
-        if (enabled() && !controller.signal.aborted) {
-          await runAgentSshAutoPullPoll(r, publish, controller.signal)
-        }
-      })
-      .finally(() => {
-        if (r.pollController === controller) {
-          delete r.pollController
-          scheduleAutoPull(r, publish)
-        }
-      })
-  }, AUTO_PULL_INTERVAL_MS)
+  r.pollTimer = setTimeout(
+    () => {
+      delete r.pollTimer
+      if (!enabled()) {
+        return
+      }
+      const controller = new AbortController()
+      r.pollController = controller
+      void r
+        .transferQueue(async () => {
+          if (enabled() && !controller.signal.aborted) {
+            await runAgentSshAutoPullPoll(r, publish, controller.signal)
+          }
+        })
+        .finally(() => {
+          if (r.pollController === controller) {
+            delete r.pollController
+            scheduleAutoPull(r, publish)
+          }
+        })
+    },
+    immediate ? 150 : AUTO_PULL_INTERVAL_MS
+  )
   r.pollTimer.unref?.()
 }
 
@@ -125,6 +132,15 @@ export async function downloadSyncFile(
     throw new Error(CONFLICT)
   }
   signal?.throwIfAborted()
+  if (expected && !current) {
+    const deletedMtime = r.locallyDeleted?.get(path)
+    if (
+      r.timers.has(path) ||
+      (deletedMtime !== undefined && mtimeMs <= deletedMtime + MTIME_TOLERANCE_MS)
+    ) {
+      return false
+    }
+  }
   clearTimeout(r.timers.get(path))
   r.timers.delete(path)
   r.pulled.set(path, Infinity)
@@ -144,6 +160,7 @@ export async function downloadSyncFile(
     const info = await lstat(local)
     if (info.isFile()) {
       updateSyncBaseline(r, path, info, file)
+      r.locallyDeleted?.delete(path)
     }
     return true
   } finally {
@@ -208,12 +225,22 @@ export async function runAgentSshAutoPullPoll(
       for (const [path, remote] of remoteFiles) {
         const local = localFiles.get(path)
         const base = baseline.get(path)
-        // Seed matching files on the first scan and refresh them on subsequent scans.
         if (local && matches(local, remote.size, remote.mtimeMs)) {
           updateSyncBaseline(r, path, local, remote)
           continue
         }
         const remoteChanged = !base || !matches(remote, base.remoteSize, base.remoteMtimeMs)
+        if (!local) {
+          const deletedMtime = r.locallyDeleted?.get(path)
+          const isNew = !base && deletedMtime === undefined
+          if (
+            !isNew &&
+            (!remoteChanged ||
+              (deletedMtime !== undefined && remote.mtimeMs <= deletedMtime + MTIME_TOLERANCE_MS))
+          ) {
+            continue
+          }
+        }
         const localChanged = Boolean(
           local &&
           (base
@@ -222,7 +249,7 @@ export async function runAgentSshAutoPullPoll(
         )
         if (remoteChanged && localChanged) {
           record(path, CONFLICT)
-        } else if ((!local || remoteChanged) && (await safeLocalTarget(localRoot, path))) {
+        } else if (remoteChanged && (await safeLocalTarget(localRoot, path))) {
           downloads.push(remote)
         }
       }

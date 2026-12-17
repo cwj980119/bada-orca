@@ -1,7 +1,7 @@
 import { useId } from 'react'
-import { FolderOpen } from 'lucide-react'
+import { ArrowDown, ArrowLeftRight, ArrowUp, FolderOpen, Hand } from 'lucide-react'
+import type { AgentSshSyncMode } from '../../../../shared/remote-runtime/ssh/agent-ssh-sync'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/i18n/use-translate'
 import { compactPathTail } from './AgentSshSyncProgressView'
@@ -11,9 +11,91 @@ export type AgentSshSyncDraft = {
   localRoot: string
   remoteRoot: string
   ignores: string
-  autoUpload: boolean
-  autoPull: boolean
+  syncMode: AgentSshSyncMode
   deleteRemoteOnLocalDelete: boolean
+}
+
+export function AgentSshSyncModePicker({
+  value,
+  disabled,
+  compact = false,
+  onChange
+}: {
+  value: AgentSshSyncMode
+  disabled: boolean
+  compact?: boolean
+  onChange: (mode: AgentSshSyncMode) => void
+}): React.JSX.Element {
+  const t = useTranslate()
+  const options: {
+    id: AgentSshSyncMode
+    label: string
+    help: string
+    icon: React.ReactNode
+  }[] = [
+    {
+      id: 'manual',
+      label: t('agentSsh.sync.mode.manual', 'Manual'),
+      help: t('agentSsh.sync.mode.manualHelp', 'Only sync when you click Push or Pull.'),
+      icon: <Hand className="size-3" />
+    },
+    {
+      id: 'upload-only',
+      label: t('agentSsh.sync.mode.uploadOnly', 'Local → Remote'),
+      help: t(
+        'agentSsh.sync.mode.uploadOnlyHelp',
+        'One-way: automatically uploads local edits to the server.'
+      ),
+      icon: <ArrowUp className="size-3" />
+    },
+    {
+      id: 'pull-only',
+      label: t('agentSsh.sync.mode.pullOnly', 'Remote → Local'),
+      help: t(
+        'agentSsh.sync.mode.pullOnlyHelp',
+        'One-way: automatically downloads server changes to local.'
+      ),
+      icon: <ArrowDown className="size-3" />
+    },
+    {
+      id: 'bidirectional',
+      label: t('agentSsh.sync.mode.bidirectional', 'Bidirectional'),
+      help: t(
+        'agentSsh.sync.mode.bidirectionalHelp',
+        'Two-way: syncs both sides automatically and protects conflicts without overwriting.'
+      ),
+      icon: <ArrowLeftRight className="size-3" />
+    }
+  ]
+  const activeOption = options.find((item) => item.id === value) ?? options[0]
+  return (
+    <div className="space-y-1.5">
+      <div
+        className="grid grid-cols-2 gap-1"
+        role="radiogroup"
+        aria-label={t('agentSsh.sync.modeLabel', 'Sync mode')}
+      >
+        {options.map((option) => (
+          <Button
+            key={option.id}
+            type="button"
+            size="xs"
+            role="radio"
+            aria-checked={value === option.id}
+            variant={value === option.id ? 'secondary' : 'outline'}
+            disabled={disabled}
+            onClick={() => onChange(option.id)}
+          >
+            {option.icon}
+            <span className="truncate">{option.label}</span>
+          </Button>
+        ))}
+      </div>
+      {!compact && (
+        <p className="text-[11px] leading-snug text-muted-foreground">{activeOption.help}</p>
+      )}
+    </div>
+  )
 }
 
 export function AgentSshSyncProfileForm({
@@ -117,33 +199,13 @@ export function AgentSshSyncProfileForm({
           onChange={(event) => onChange({ ...draft, ignores: event.target.value })}
         />
       </div>
-      <div className="flex items-center gap-2">
-        <Checkbox
-          id={`${id}-auto`}
-          disabled={busy}
-          checked={draft.autoUpload}
-          onCheckedChange={(checked) => onChange({ ...draft, autoUpload: checked === true })}
-        />
-        <label htmlFor={`${id}-auto`}>{t('agentSsh.sync.autoUpload', 'Auto-upload on save')}</label>
-      </div>
       <div className="space-y-1">
-        <div className="flex items-center gap-2">
-          <Checkbox
-            id={`${id}-auto-pull`}
-            disabled={busy}
-            checked={draft.autoPull}
-            onCheckedChange={(checked) => onChange({ ...draft, autoPull: checked === true })}
-          />
-          <label htmlFor={`${id}-auto-pull`}>
-            {t('agentSsh.sync.autoPull', 'Auto-pull server changes (every 5s)')}
-          </label>
-        </div>
-        <p className="pl-6 text-[11px] leading-snug text-muted-foreground">
-          {t(
-            'agentSsh.sync.autoPullHelp',
-            'Downloads server-only edits automatically. Files modified on both sides are flagged as conflicts without overwriting.'
-          )}
-        </p>
+        <span className="block font-medium">{t('agentSsh.sync.modeLabel', 'Sync mode')}</span>
+        <AgentSshSyncModePicker
+          value={draft.syncMode}
+          disabled={busy}
+          onChange={(syncMode) => onChange({ ...draft, syncMode })}
+        />
       </div>
       <div className="flex justify-end gap-1">
         <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onCancel}>

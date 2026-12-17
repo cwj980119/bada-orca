@@ -173,7 +173,18 @@
       "autoPull": "Auto-pull server changes (every 5s)",
       "autoPullHelp": "Downloads server-only edits automatically. Files modified on both sides are flagged as conflicts without overwriting.",
       "autoPullOn": "Auto-pull: ON",
-      "autoPullOff": "Auto-pull: OFF"
+      "autoPullOff": "Auto-pull: OFF",
+      "modeLabel": "Sync mode",
+      "mode": {
+        "manual": "Manual",
+        "manualHelp": "Only sync when you click Push or Pull.",
+        "uploadOnly": "Local → Remote",
+        "uploadOnlyHelp": "One-way: automatically uploads local edits to the server.",
+        "pullOnly": "Remote → Local",
+        "pullOnlyHelp": "One-way: automatically downloads server changes to local.",
+        "bidirectional": "Bidirectional",
+        "bidirectionalHelp": "Two-way: syncs both sides automatically and protects conflicts without overwriting."
+      }
     }
   },
   "intranet": {

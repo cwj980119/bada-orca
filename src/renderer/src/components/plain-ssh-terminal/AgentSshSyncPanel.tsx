@@ -1,18 +1,23 @@
 import { useEffect, useState } from 'react'
-import { Download, Pause, Pencil, Play, Plus, RefreshCw, Trash2, Upload } from 'lucide-react'
+import { Download, Pause, Pencil, Play, Plus, Trash2, Upload } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import {
   DEFAULT_SFTP_SYNC_IGNORES,
   type AgentSshSyncApi,
+  type AgentSshSyncMode,
   type AgentSshSyncPreview,
   type AgentSshSyncProfile,
   type AgentSshSyncRunOptions,
   type AgentSshSyncState
 } from '../../../../shared/remote-runtime/ssh/agent-ssh-sync'
 import { AgentSshSyncPreviewCard } from './AgentSshSyncPreviewCard'
-import { AgentSshSyncProfileForm, type AgentSshSyncDraft as Draft } from './AgentSshSyncProfileForm'
+import {
+  AgentSshSyncModePicker,
+  AgentSshSyncProfileForm,
+  type AgentSshSyncDraft as Draft
+} from './AgentSshSyncProfileForm'
 import {
   AgentSshSyncLog as SyncLog,
   AgentSshSyncProgressCard,
@@ -25,13 +30,23 @@ type Props = {
 }
 
 function createDraft(remoteDir: string, profile?: AgentSshSyncProfile): Draft {
+  const syncMode: AgentSshSyncMode =
+    profile?.syncMode ??
+    (profile
+      ? profile.autoUpload && profile.autoPull
+        ? 'bidirectional'
+        : profile.autoUpload
+          ? 'upload-only'
+          : profile.autoPull
+            ? 'pull-only'
+            : 'manual'
+      : 'upload-only')
   return {
     id: profile?.id,
     localRoot: profile?.localRoot ?? '',
     remoteRoot: profile?.remoteRoot ?? remoteDir,
     ignores: (profile?.ignorePatterns ?? DEFAULT_SFTP_SYNC_IGNORES).join(', '),
-    autoUpload: profile?.autoUpload ?? true,
-    autoPull: profile?.autoPull ?? false,
+    syncMode,
     deleteRemoteOnLocalDelete: profile?.deleteRemoteOnLocalDelete ?? false
   }
 }
@@ -62,6 +77,7 @@ function ProfileCard({
   onConfirmChange,
   onEdit,
   onAction,
+  onSyncModeChange,
   onRunPreview,
   onCancelPreview,
   onCancelSync
@@ -72,7 +88,8 @@ function ProfileCard({
   preview: AgentSshSyncPreview | null
   onConfirmChange: (value: boolean) => void
   onEdit: () => void
-  onAction: (action: 'push' | 'pull' | 'watch' | 'autoPull' | 'remove') => void
+  onAction: (action: 'push' | 'pull' | 'watch' | 'remove') => void
+  onSyncModeChange: (mode: AgentSshSyncMode) => void
   onRunPreview: (options: AgentSshSyncRunOptions) => void
   onCancelPreview: () => void
   onCancelSync: () => void
@@ -115,6 +132,12 @@ function ProfileCard({
           onCancel={onCancelPreview}
         />
       )}
+      <AgentSshSyncModePicker
+        value={profile.syncMode}
+        disabled={disabled}
+        compact
+        onChange={onSyncModeChange}
+      />
       <div className="flex flex-wrap items-center gap-1">
         <Button size="sm" variant="outline" disabled={disabled} onClick={() => onAction('push')}>
           <Upload />
@@ -124,26 +147,16 @@ function ProfileCard({
           <Download />
           {t('agentSsh.sync.pullLabel', 'Pull (Remote → Local)')}
         </Button>
-        <Button size="sm" variant="outline" disabled={disabled} onClick={() => onAction('watch')}>
-          {active ? <Pause /> : <Play />}
-          {active
-            ? t('agentSsh.sync.pause', 'Pause')
-            : paused
-              ? t('agentSsh.sync.resume', 'Resume')
-              : t('agentSsh.sync.startWatch', 'Start watch')}
-        </Button>
-        <Button
-          size="sm"
-          variant={profile.autoPull ? 'secondary' : 'outline'}
-          aria-pressed={profile.autoPull}
-          disabled={disabled}
-          onClick={() => onAction('autoPull')}
-        >
-          <RefreshCw />
-          {profile.autoPull
-            ? t('agentSsh.sync.autoPullOn', 'Auto-pull: ON')
-            : t('agentSsh.sync.autoPullOff', 'Auto-pull: OFF')}
-        </Button>
+        {profile.syncMode !== 'manual' && (
+          <Button size="sm" variant="outline" disabled={disabled} onClick={() => onAction('watch')}>
+            {active ? <Pause /> : <Play />}
+            {active
+              ? t('agentSsh.sync.pause', 'Pause')
+              : paused
+                ? t('agentSsh.sync.resume', 'Resume')
+                : t('agentSsh.sync.startWatch', 'Start watch')}
+          </Button>
+        )}
         <Button size="sm" variant="ghost" disabled={disabled} onClick={onEdit}>
           <Pencil />
           {t('agentSsh.sync.edit', 'Edit')}
@@ -291,8 +304,7 @@ function SyncPanelContent({ api, serverName, currentRemoteDir }: Props & { api: 
                   .split(',')
                   .map((item) => item.trim())
                   .filter(Boolean),
-                autoUpload: draft.autoUpload,
-                autoPull: draft.autoPull,
+                syncMode: draft.syncMode,
                 deleteRemoteOnLocalDelete: draft.deleteRemoteOnLocalDelete
               })
               setStates(next)
@@ -342,6 +354,11 @@ function SyncPanelContent({ api, serverName, currentRemoteDir }: Props & { api: 
                 }
               })
             }}
+            onSyncModeChange={(mode) =>
+              run(async () => {
+                setStates(await api.setSyncMode(id, mode))
+              })
+            }
             onAction={(action) =>
               run(async () => {
                 if (action === 'remove') {
@@ -354,8 +371,6 @@ function SyncPanelContent({ api, serverName, currentRemoteDir }: Props & { api: 
                       ? await api.setPaused(id, !state.paused)
                       : await api.startWatch(id)
                   )
-                } else if (action === 'autoPull') {
-                  setStates(await api.setAutoPull(id, !state.profile.autoPull))
                 } else {
                   const direction = action === 'push' ? 'up' : 'down'
                   const preview = await api.preview(id, direction)

@@ -10,6 +10,7 @@ import {
   agentSshSftpPath,
   agentSshSftpRemoveKind
 } from '../../../shared/remote-runtime/ssh/agent-ssh-sftp'
+import { agentSshSyncMode } from '../../../shared/remote-runtime/ssh/agent-ssh-sync'
 import type { Store } from '../../persistence/loading-store/store'
 import { lookupAgentSsh } from '../../ssh/agent-ssh/agent-ssh-registry'
 import {
@@ -31,6 +32,7 @@ import {
   removeAgentSshSyncProfile,
   saveAgentSshSyncProfile,
   setAgentSshSyncAutoPull,
+  setAgentSshSyncMode,
   setAgentSshSyncPaused,
   startAgentSshSyncWatch,
   stopAgentSshSyncWatch,
@@ -171,6 +173,9 @@ export function registerAgentSshSftpHandlers(
   )
   handle('ssh:agentSyncSetAutoPull', (_, id, autoPull) =>
     setAgentSshSyncAutoPull(String(id ?? ''), Boolean(autoPull))
+  )
+  handle('ssh:agentSyncSetMode', (_, id, mode) =>
+    setAgentSshSyncMode(String(id ?? ''), agentSshSyncMode.parse(mode))
   )
   handle('ssh:agentSyncPreview', (_, id, direction) =>
     previewAgentSshSync(String(id ?? ''), direction === 'up' ? 'up' : 'down')

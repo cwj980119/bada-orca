@@ -173,7 +173,18 @@
       "autoPull": "서버 변경 자동 가져오기 (5초 주기)",
       "autoPullHelp": "서버에서만 수정된 파일을 자동으로 로컬에 내려받습니다. 양쪽 모두 수정된 파일은 덮어쓰지 않고 충돌로 표시합니다.",
       "autoPullOn": "자동 가져오기: 켜짐",
-      "autoPullOff": "자동 가져오기: 꺼짐"
+      "autoPullOff": "자동 가져오기: 꺼짐",
+      "modeLabel": "동기화 모드",
+      "mode": {
+        "manual": "수동",
+        "manualHelp": "업로드(Push) / 다운로드(Pull) 버튼을 눌렀을 때만 동기화합니다.",
+        "uploadOnly": "단방향 (로컬 → 서버)",
+        "uploadOnlyHelp": "단방향: 로컬에서 수정·생성한 파일을 자동으로 서버에 업로드합니다.",
+        "pullOnly": "단방향 (서버 → 로컬)",
+        "pullOnlyHelp": "단방향: 서버에서 수정·생성된 파일을 자동으로 로컬에 내려받습니다.",
+        "bidirectional": "양방향 (로컬 ↔ 서버)",
+        "bidirectionalHelp": "양방향: 양쪽 변경을 자동으로 동기화하며 동시 수정 충돌은 덮어쓰지 않고 보호합니다."
+      }
     }
   },
   "intranet": {

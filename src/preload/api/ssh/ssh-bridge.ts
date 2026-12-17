@@ -62,6 +62,7 @@ export const sshApi = {
     stopWatch: (id) => ipcRenderer.invoke('ssh:agentSyncStopWatch', id),
     setPaused: (id, paused) => ipcRenderer.invoke('ssh:agentSyncSetPaused', id, paused),
     setAutoPull: (id, autoPull) => ipcRenderer.invoke('ssh:agentSyncSetAutoPull', id, autoPull),
+    setSyncMode: (id, mode) => ipcRenderer.invoke('ssh:agentSyncSetMode', id, mode),
     preview: (id, direction) => ipcRenderer.invoke('ssh:agentSyncPreview', id, direction),
     push: (id, options) => ipcRenderer.invoke('ssh:agentSyncPush', id, options),
     pull: (id, options) => ipcRenderer.invoke('ssh:agentSyncPull', id, options),
