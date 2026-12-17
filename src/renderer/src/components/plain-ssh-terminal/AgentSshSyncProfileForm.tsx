@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { useTranslate } from '@/i18n/use-translate'
+import { compactPathTail } from './AgentSshSyncProgressView'
 
 export type AgentSshSyncDraft = {
   id?: string
@@ -50,34 +51,36 @@ export function AgentSshSyncProfileForm({
           : t('agentSsh.sync.addProfile', 'Add profile')}
       </h3>
       <div className="space-y-1">
-        <label htmlFor={`${id}-local`}>{t('agentSsh.sync.localFolder', 'Local folder')}</label>
-        <div className="flex items-center gap-1">
-          <Input
-            id={`${id}-local`}
-            required
-            disabled={busy}
-            value={draft.localRoot}
-            onChange={(event) => onChange({ ...draft, localRoot: event.target.value })}
-          />
-          <Button type="button" size="sm" variant="outline" disabled={busy} onClick={onBrowse}>
-            <FolderOpen className="size-3.5" />
+        <div className="flex items-center justify-between gap-2">
+          <label htmlFor={`${id}-local`}>{t('agentSsh.sync.localFolder', 'Local folder')}</label>
+          <Button type="button" size="xs" variant="outline" disabled={busy} onClick={onBrowse}>
+            <FolderOpen className="size-3" />
             {t('agentSsh.sync.browse', 'Browse')}
           </Button>
         </div>
+        <Input
+          id={`${id}-local`}
+          required
+          disabled={busy}
+          title={draft.localRoot}
+          value={draft.localRoot}
+          onChange={(event) => onChange({ ...draft, localRoot: event.target.value })}
+        />
+        {draft.localRoot.trim() && (
+          <p
+            className="truncate font-mono text-[11px] text-muted-foreground"
+            title={draft.localRoot}
+          >
+            {compactPathTail(draft.localRoot, 3)}
+          </p>
+        )}
       </div>
       <div className="space-y-1">
-        <label htmlFor={`${id}-remote`}>{t('agentSsh.sync.remoteFolder', 'Remote folder')}</label>
-        <div className="flex items-center gap-1">
-          <Input
-            id={`${id}-remote`}
-            required
-            disabled={busy}
-            value={draft.remoteRoot}
-            onChange={(event) => onChange({ ...draft, remoteRoot: event.target.value })}
-          />
+        <div className="flex items-center justify-between gap-2">
+          <label htmlFor={`${id}-remote`}>{t('agentSsh.sync.remoteFolder', 'Remote folder')}</label>
           <Button
             type="button"
-            size="sm"
+            size="xs"
             variant="outline"
             disabled={busy || !currentRemoteDir.trim()}
             onClick={() => onChange({ ...draft, remoteRoot: currentRemoteDir })}
@@ -85,6 +88,22 @@ export function AgentSshSyncProfileForm({
             {t('agentSsh.sync.useCurrent', 'Use current')}
           </Button>
         </div>
+        <Input
+          id={`${id}-remote`}
+          required
+          disabled={busy}
+          title={draft.remoteRoot}
+          value={draft.remoteRoot}
+          onChange={(event) => onChange({ ...draft, remoteRoot: event.target.value })}
+        />
+        {draft.remoteRoot.trim() && (
+          <p
+            className="truncate font-mono text-[11px] text-muted-foreground"
+            title={draft.remoteRoot}
+          >
+            {compactPathTail(draft.remoteRoot, 3)}
+          </p>
+        )}
       </div>
       <div className="space-y-1">
         <label htmlFor={`${id}-ignore`}>

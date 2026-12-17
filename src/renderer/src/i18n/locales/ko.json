@@ -146,7 +146,14 @@
       "upload": "업로드",
       "download": "다운로드",
       "ok": "완료",
-      "error": "오류"
+      "error": "오류",
+      "scanning": "파일 스캔 중… ({{count}}개 발견)",
+      "uploadingProgress": "업로드 중 {{completed}} / {{total}} ({{percent}}%)",
+      "downloadingProgress": "다운로드 중 {{completed}} / {{total}} ({{percent}}%)",
+      "etaAlmostDone": "1초 미만 남음",
+      "etaSeconds": "약 {{seconds}}초 남음",
+      "etaMinutes": "약 {{minutes}}분 {{seconds}}초 남음",
+      "etaHours": "약 {{hours}}시간 {{minutes}}분 남음"
     }
   },
   "intranet": {

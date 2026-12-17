@@ -9,7 +9,7 @@ import {
   type AgentSshSyncProfile,
   type AgentSshSyncState
 } from '../../../shared/remote-runtime/ssh/agent-ssh-sync'
-import { runAgentSshSyncTransfer } from './agent-ssh-sync-transfer'
+import { runAgentSshSyncTransfer, type SyncTransferRuntime } from './agent-ssh-sync-transfer'
 
 export function toPosixRelativePath(localRoot: string, fullPath: string): string {
   const windows = /^[a-z]:[\\/]|^\\\\/i.test(localRoot) || localRoot.includes('\\')
@@ -31,26 +31,27 @@ export function createSyncIgnoreMatcher(patterns: readonly string[]) {
   return (path: string): boolean => !!path && matcher.ignores(path.replaceAll('\\', '/'))
 }
 
-type Runtime = {
-  state: AgentSshSyncState
-  ignored: ReturnType<typeof createSyncIgnoreMatcher>
+function createQueue() {
+  let tail = Promise.resolve()
+  return function enqueue<T>(action: () => Promise<T>): Promise<T> {
+    const result = tail.then(action)
+    tail = result.then(
+      () => undefined,
+      () => undefined
+    )
+    return result
+  }
+}
+type Runtime = SyncTransferRuntime & {
   subscription?: Awaited<ReturnType<typeof subscribe>>
-  timers: Map<string, ReturnType<typeof setTimeout>>
-  pulled: Map<string, number>
+  transferQueue: ReturnType<typeof createQueue>
 }
 const runtimes = new Map<string, Runtime>()
 const listeners = new Set<(states: AgentSshSyncState[]) => void>()
+const mutationQueue = createQueue()
 let directory: (() => string) | undefined
 let loadedPath = ''
-let queue = Promise.resolve()
-function serial<T>(action: () => Promise<T>): Promise<T> {
-  const result = queue.then(action)
-  queue = result.then(
-    () => undefined,
-    () => undefined
-  )
-  return result
-}
+let loadPromise: Promise<void> | undefined
 function snapshots(): AgentSshSyncState[] {
   return structuredClone(Array.from(runtimes.values(), ({ state }) => state))
 }
@@ -83,7 +84,8 @@ function runtime(input: unknown): Runtime {
     state: { profile, watching: false, paused: false, syncing: false, recentEvents: [] },
     ignored: createSyncIgnoreMatcher(profile.ignorePatterns),
     timers: new Map(),
-    pulled: new Map()
+    pulled: new Map(),
+    transferQueue: createQueue()
   }
 }
 async function stop(r: Runtime) {
@@ -96,17 +98,20 @@ async function stop(r: Runtime) {
   delete r.subscription
   await subscription?.unsubscribe()
 }
-async function load() {
+function profilePath() {
   if (!directory) {
     throw new Error('SSH sync profile is not bound')
   }
-  const path = join(directory(), 'agent-ssh-sync.json')
+  return join(directory(), 'agent-ssh-sync.json')
+}
+async function readProfiles() {
+  const path = profilePath()
   if (loadedPath === path) {
     return
   }
+  loadedPath = ''
   await Promise.all(Array.from(runtimes.values(), stop))
   runtimes.clear()
-  loadedPath = ''
   const raw = await readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => {
     if (error.code !== 'ENOENT') {
       throw error
@@ -117,11 +122,19 @@ async function load() {
   for (const r of profiles) {
     runtimes.set(r.state.profile.id, r)
   }
-  loadedPath = path
   for (const r of runtimes.values()) {
     if (r.state.profile.autoUpload) {
       await watch(r)
     }
+  }
+  loadedPath = path
+}
+async function load() {
+  while (loadedPath !== profilePath()) {
+    loadPromise ??= mutationQueue(readProfiles).finally(() => {
+      loadPromise = undefined
+    })
+    await loadPromise
   }
 }
 function required(id: string) {
@@ -131,11 +144,11 @@ function required(id: string) {
   }
   return r
 }
-export function listAgentSshSyncStates() {
-  return serial(async () => {
+export async function listAgentSshSyncStates() {
+  if (loadedPath !== profilePath()) {
     await load()
-    return snapshots()
-  })
+  }
+  return snapshots()
 }
 async function replace(id: string, next?: Runtime) {
   const entries = new Map(runtimes)
@@ -157,6 +170,9 @@ async function replace(id: string, next?: Runtime) {
   const old = runtimes.get(id)
   if (old) {
     await stop(old)
+    if (next) {
+      next.transferQueue = old.transferQueue
+    }
   }
   runtimes.delete(id)
   if (next) {
@@ -168,21 +184,21 @@ async function replace(id: string, next?: Runtime) {
   return publish()
 }
 export function saveAgentSshSyncProfile(input: unknown) {
-  return serial(async () => {
-    await load()
+  return mutationQueue(async () => {
+    await readProfiles()
     const next = runtime(input)
     return replace(next.state.profile.id, next)
   })
 }
 export function removeAgentSshSyncProfile(id: string) {
-  return serial(async () => {
-    await load()
+  return mutationQueue(async () => {
+    await readProfiles()
     return replace(id)
   })
 }
 function change(id: string, action: (r: Runtime) => void | Promise<void>) {
-  return serial(async () => {
-    await load()
+  return mutationQueue(async () => {
+    await readProfiles()
     await action(required(id))
     return publish()
   })
@@ -199,7 +215,7 @@ export function setAgentSshSyncPaused(id: string, paused: boolean) {
   })
 }
 export function disposeAllAgentSshSyncWatchers() {
-  return serial(async () => {
+  return mutationQueue(async () => {
     await Promise.all(Array.from(runtimes.values(), stop))
     publish()
   })
@@ -243,7 +259,7 @@ async function watch(r: Runtime) {
           path,
           setTimeout(() => {
             r.timers.delete(path)
-            void serial(async () => {
+            void r.transferQueue(async () => {
               if (
                 r.subscription === subscription &&
                 !state.paused &&
@@ -263,15 +279,19 @@ async function watch(r: Runtime) {
     state.lastError = message(error)
   }
 }
-export function pushAgentSshSync(id: string) {
-  return serial(async () => {
-    await load()
-    return runAgentSshSyncTransfer(required(id), 'up', publish)
+async function transfer(id: string, direction: 'up' | 'down') {
+  await load()
+  const r = required(id)
+  return r.transferQueue(async () => {
+    if (runtimes.get(id) !== r) {
+      throw new Error('SSH sync profile changed before transfer')
+    }
+    return runAgentSshSyncTransfer(r, direction, publish)
   })
 }
+export function pushAgentSshSync(id: string) {
+  return transfer(id, 'up')
+}
 export function pullAgentSshSync(id: string) {
-  return serial(async () => {
-    await load()
-    return runAgentSshSyncTransfer(required(id), 'down', publish)
-  })
+  return transfer(id, 'down')
 }

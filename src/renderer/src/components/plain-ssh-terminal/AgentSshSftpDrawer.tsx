@@ -315,7 +315,7 @@ function ServerFiles({ serverName, onClose }: DrawerProps): React.JSX.Element {
     setCreation(creation?.kind === kind ? null : { kind, name: '' })
   }
   return (
-    <aside className="flex h-full min-h-0 w-80 max-w-full shrink-0 flex-col overflow-hidden border-l border-border bg-background">
+    <aside className="flex h-full min-h-0 w-96 max-w-full shrink-0 flex-col overflow-hidden border-l border-border bg-background">
       <AgentSshSftpHeader
         mode={mode}
         hasOpenFile={Boolean(file)}

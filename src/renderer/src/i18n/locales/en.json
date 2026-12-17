@@ -146,7 +146,14 @@
       "upload": "Upload",
       "download": "Download",
       "ok": "OK",
-      "error": "Error"
+      "error": "Error",
+      "scanning": "Scanning files… ({{count}} found)",
+      "uploadingProgress": "Uploading {{completed}} / {{total}} ({{percent}}%)",
+      "downloadingProgress": "Downloading {{completed}} / {{total}} ({{percent}}%)",
+      "etaAlmostDone": "< 1s left",
+      "etaSeconds": "~{{seconds}}s left",
+      "etaMinutes": "~{{minutes}}m {{seconds}}s left",
+      "etaHours": "~{{hours}}h {{minutes}}m left"
     }
   },
   "intranet": {

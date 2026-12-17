@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentSshRegistration } from '../../../shared/remote-runtime/ssh/agent-ssh'
+import type { AgentSshSyncState } from '../../../shared/remote-runtime/ssh/agent-ssh-sync'
 import { ensureAgentSshRemoteDir } from './agent-ssh-sftp'
 import { evictAgentSshSftpPool, withPooledAgentSshSftp } from './agent-ssh-sftp-pool'
 import {
@@ -19,6 +20,7 @@ import {
   setAgentSshSyncPaused,
   startAgentSshSyncWatch,
   stopAgentSshSyncWatch,
+  subscribeAgentSshSyncState,
   toPosixRelativePath
 } from './agent-ssh-sync-service'
 
@@ -53,8 +55,9 @@ let notify: WatchCallback
 let directory: string
 let root: string
 let sftp: ReturnType<typeof makeSftp>
-function attrs(kind: 'file' | 'directory' | 'link') {
+function attrs(kind: 'file' | 'directory' | 'link', size = 10) {
   return {
+    size,
     isDirectory: () => kind === 'directory',
     isFile: () => kind === 'file',
     isSymbolicLink: () => kind === 'link'
@@ -97,14 +100,14 @@ class FakeClient extends EventEmitter {
   }
 }
 async function profile(autoUpload = false, deleteRemoteOnLocalDelete = false) {
-  await saveAgentSshSyncProfile({
+  const states = await saveAgentSshSyncProfile({
     serverName: entry.name,
     localRoot: root,
     remoteRoot: '/work',
     autoUpload,
     deleteRemoteOnLocalDelete
   })
-  const state = (await listAgentSshSyncStates()).at(0)
+  const state = states.at(0)
   if (!state) {
     throw new Error('Missing sync profile')
   }
@@ -112,7 +115,9 @@ async function profile(autoUpload = false, deleteRemoteOnLocalDelete = false) {
 }
 async function flush() {
   await vi.advanceTimersByTimeAsync(250)
-  await listAgentSshSyncStates()
+  await vi.waitFor(async () => {
+    expect((await listAgentSshSyncStates()).at(0)?.syncing).toBe(false)
+  })
 }
 beforeEach(async () => {
   vi.clearAllMocks()
@@ -198,6 +203,74 @@ describe('SSH SFTP pool', () => {
 })
 
 describe('SSH sync transfers', () => {
+  it('lists live progress immediately while fastGet is blocked', async () => {
+    const id = await profile()
+    const entered = new Promise<Done>((resolve) => {
+      sftp.fastGet.mockImplementationOnce((_remote, _local, done) => resolve(done))
+    })
+    const pull = pullAgentSshSync(id)
+    const release = await entered
+    try {
+      const states = await Promise.race([
+        listAgentSshSyncStates(),
+        new Promise<null>((resolve) => setImmediate(() => resolve(null)))
+      ])
+      expect(states?.at(0)).toMatchObject({
+        syncing: true,
+        progress: {
+          direction: 'down',
+          phase: 'transferring',
+          currentFile: 'src/index.ts',
+          totalFiles: 1,
+          completedFiles: 0,
+          totalBytes: 10,
+          completedBytes: 0
+        }
+      })
+    } finally {
+      release(null)
+      await pull
+    }
+  })
+  it.each([
+    [10, 30, 600],
+    [0, 0, 200]
+  ])('reports phases and ETA for %i and %i bytes', async (a, b, eta) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(1000)
+    const id = await profile()
+    sftp.readdir.mockImplementationOnce((_path, cb) =>
+      cb(null, [
+        { filename: 'a', attrs: attrs('file', a) },
+        { filename: 'b', attrs: attrs('file', b) }
+      ])
+    )
+    sftp.fastGet.mockImplementationOnce((_remote, _local, done) => {
+      vi.setSystemTime(1200)
+      done(null)
+    })
+    const history: AgentSshSyncState[] = []
+    const off = subscribeAgentSshSyncState((states) => history.push(...states))
+    try {
+      expect(await pullAgentSshSync(id)).toMatchObject({ downloaded: 2, errors: [] })
+    } finally {
+      off()
+    }
+    expect(history.at(0)?.progress).toMatchObject({ phase: 'scanning', totalFiles: 0 })
+    expect(history.at(1)?.progress).toMatchObject({
+      phase: 'transferring',
+      totalFiles: 2,
+      totalBytes: a + b
+    })
+    expect(history.find((state) => state.progress?.currentFile === 'b')?.progress).toMatchObject({
+      completedFiles: 1,
+      completedBytes: a,
+      estimatedRemainingMs: eta
+    })
+    expect(history.at(-2)?.progress).toMatchObject({ completedFiles: 2, estimatedRemainingMs: 0 })
+    expect(history.at(-1)?.syncing).toBe(false)
+    expect(history.at(-1)?.progress).toBeUndefined()
+  })
   it('persists profiles and pushes nested files while skipping ignored paths', async () => {
     const id = await profile()
     await mkdir(join(root, 'src'))

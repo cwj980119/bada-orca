@@ -20,6 +20,7 @@ import {
   type AgentSshSyncState
 } from '../../../../shared/remote-runtime/ssh/agent-ssh-sync'
 import { AgentSshSyncProfileForm, type AgentSshSyncDraft as Draft } from './AgentSshSyncProfileForm'
+import { AgentSshSyncProgressCard, CompactSyncPath } from './AgentSshSyncProgressView'
 
 type Props = {
   serverName: string
@@ -126,21 +127,20 @@ function ProfileCard({
   return (
     <article className="min-w-0 space-y-2 rounded-md border bg-card p-3 text-xs">
       <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="break-all font-mono" title={profile.localRoot}>
-            <span className="sr-only">{t('agentSsh.sync.localFolder', 'Local folder')}</span>
-            {profile.localRoot}
-          </div>
-          <div className="flex items-start gap-1 text-muted-foreground">
-            <ArrowDown className="size-3 shrink-0" aria-hidden="true" />
-            <span className="sr-only">{t('agentSsh.sync.remoteFolder', 'Remote folder')}</span>
-            <span className="break-all font-mono" title={profile.remoteRoot}>
-              {profile.remoteRoot}
-            </span>
-          </div>
+        <div className="min-w-0 flex-1 space-y-1.5">
+          <CompactSyncPath
+            label={t('agentSsh.sync.localFolder', 'Local folder')}
+            path={profile.localRoot}
+          />
+          <CompactSyncPath
+            label={t('agentSsh.sync.remoteFolder', 'Remote folder')}
+            path={profile.remoteRoot}
+            muted
+          />
         </div>
         <Badge variant={syncing || active ? 'secondary' : 'outline'}>{status}</Badge>
       </div>
+      {state.progress && <AgentSshSyncProgressCard progress={state.progress} />}
       <div className="flex flex-wrap items-center gap-1">
         <Button size="sm" variant="outline" disabled={disabled} onClick={() => onAction('push')}>
           <Upload />

@@ -43,11 +43,24 @@ export const agentSshSyncEvent = z.object({
   detail: z.string().optional()
 })
 
+export const agentSshSyncProgress = z.object({
+  direction: z.enum(['up', 'down']),
+  phase: z.enum(['scanning', 'transferring']),
+  totalFiles: z.number().int().nonnegative(),
+  completedFiles: z.number().int().nonnegative(),
+  totalBytes: z.number().nonnegative(),
+  completedBytes: z.number().nonnegative(),
+  currentFile: z.string().optional(),
+  startedAt: z.number(),
+  estimatedRemainingMs: z.number().nonnegative().optional()
+})
+
 export const agentSshSyncState = z.object({
   profile: agentSshSyncProfile,
   watching: z.boolean(),
   paused: z.boolean(),
   syncing: z.boolean(),
+  progress: agentSshSyncProgress.optional(),
   lastError: z.string().optional(),
   recentEvents: z.array(agentSshSyncEvent)
 })
@@ -62,6 +75,7 @@ export const agentSshSyncTransferResult = z.object({
 export type AgentSshSyncProfileInput = z.infer<typeof agentSshSyncProfileInput>
 export type AgentSshSyncProfile = z.infer<typeof agentSshSyncProfile>
 export type AgentSshSyncEvent = z.infer<typeof agentSshSyncEvent>
+export type AgentSshSyncProgress = z.infer<typeof agentSshSyncProgress>
 export type AgentSshSyncState = z.infer<typeof agentSshSyncState>
 export type AgentSshSyncTransferResult = z.infer<typeof agentSshSyncTransferResult>
 
