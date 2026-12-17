@@ -88,6 +88,7 @@ export const agentSshSyncState = z.object({
   syncing: z.boolean(),
   progress: agentSshSyncProgress.optional(),
   lastError: z.string().optional(),
+  conflicts: z.array(z.string()).optional(),
   recentEvents: z.array(agentSshSyncEvent)
 })
 
@@ -121,6 +122,20 @@ export const agentSshSyncRunOptions = z.object({
   conflictStrategy: z.enum(['skip', 'overwrite']).optional()
 })
 
+export const agentSshSyncConflictResolution = z.enum(['local', 'remote', 'keep-both'])
+
+export const agentSshSyncConflictDiff = z.object({
+  relativePath: z.string(),
+  localContent: z.string(),
+  remoteContent: z.string(),
+  localSize: z.number().nonnegative(),
+  remoteSize: z.number().nonnegative(),
+  localMtimeMs: z.number(),
+  remoteMtimeMs: z.number(),
+  binary: z.boolean(),
+  truncated: z.boolean()
+})
+
 export type AgentSshSyncDirection = z.infer<typeof agentSshSyncDirection>
 export type AgentSshSyncProfileInput = z.infer<typeof agentSshSyncProfileInput>
 export type AgentSshSyncProfile = z.infer<typeof agentSshSyncProfile>
@@ -131,6 +146,8 @@ export type AgentSshSyncTransferResult = z.infer<typeof agentSshSyncTransferResu
 export type AgentSshSyncPreviewItem = z.infer<typeof agentSshSyncPreviewItem>
 export type AgentSshSyncPreview = z.infer<typeof agentSshSyncPreview>
 export type AgentSshSyncRunOptions = z.infer<typeof agentSshSyncRunOptions>
+export type AgentSshSyncConflictResolution = z.infer<typeof agentSshSyncConflictResolution>
+export type AgentSshSyncConflictDiff = z.infer<typeof agentSshSyncConflictDiff>
 
 export type AgentSshSyncApi = {
   list: () => Promise<AgentSshSyncState[]>
@@ -144,6 +161,12 @@ export type AgentSshSyncApi = {
   preview: (id: string, direction: AgentSshSyncDirection) => Promise<AgentSshSyncPreview>
   push: (id: string, options?: AgentSshSyncRunOptions) => Promise<AgentSshSyncTransferResult>
   pull: (id: string, options?: AgentSshSyncRunOptions) => Promise<AgentSshSyncTransferResult>
+  readConflictDiff: (id: string, relativePath: string) => Promise<AgentSshSyncConflictDiff>
+  resolveConflict: (
+    id: string,
+    relativePath: string,
+    resolution: AgentSshSyncConflictResolution
+  ) => Promise<AgentSshSyncState[]>
   cancel: (id: string) => Promise<void>
   pickLocalFolder: () => Promise<string | null>
   onStateChanged: (cb: (states: AgentSshSyncState[]) => void) => () => void

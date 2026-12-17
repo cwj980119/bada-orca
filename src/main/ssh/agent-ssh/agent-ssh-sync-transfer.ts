@@ -16,6 +16,7 @@ import {
   type SyncBaselineEntry,
   type SyncFileMeta
 } from './agent-ssh-sync-compare'
+import { clearSyncConflict } from './agent-ssh-sync-conflicts'
 import { scanRemoteWithFastPath } from './agent-ssh-sync-fast-scan'
 import {
   completeSyncFileProgress as completeFile,
@@ -210,6 +211,7 @@ export async function runAgentSshSyncTransfer(
           result.skipped++
           return
         }
+        clearSyncConflict(r, path)
         record(path)
       }
       const pending = files.values()

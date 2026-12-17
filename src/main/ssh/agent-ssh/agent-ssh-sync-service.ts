@@ -2,6 +2,7 @@ import { join } from 'node:path'
 import {
   syncModeFlags,
   syncModeFromFlags,
+  type AgentSshSyncConflictResolution,
   type AgentSshSyncDirection,
   type AgentSshSyncMode,
   type AgentSshSyncRunOptions,
@@ -10,12 +11,18 @@ import {
 import { pinAgentSshSftpPool } from './agent-ssh-sftp-pool'
 import { scheduleAutoPull, stopAutoPull, type SyncTransferRuntime } from './agent-ssh-sync-autopull'
 import {
+  readAgentSshSyncConflictDiff,
+  resolveAgentSshSyncConflict
+} from './agent-ssh-sync-conflicts'
+import {
   createSerialQueue as createQueue,
   createSyncIgnoreMatcher,
   toPosixRelativePath
 } from './agent-ssh-sync-compare'
 import {
+  carryOverSyncRuntimeState,
   createSyncRuntimeBase as runtime,
+  createWatchBatchQueue,
   normalizeSyncProfileInput,
   readSyncProfilesFile,
   stopLocalSyncWatch as stopLocal,
@@ -54,14 +61,14 @@ export function subscribeAgentSshSyncState(listener: (states: AgentSshSyncState[
 export const bindAgentSshSyncProfile = (dir: () => string): void => {
   directory = dir
 }
-async function stop(r: Runtime) {
+const stop = async (r: Runtime) => {
   r.state.watching = false
   r.poolPin?.()
   delete r.poolPin
   stopAutoPull(r)
   await stopLocal(r)
 }
-function profilePath() {
+const profilePath = () => {
   if (!directory) {
     throw new Error('SSH sync profile is not bound')
   }
@@ -118,18 +125,7 @@ async function replace(id: string, next?: Runtime) {
     old.active?.abort()
     await stop(old)
     if (next) {
-      next.transferQueue = old.transferQueue
-      const before = old.state.profile
-      const after = next.state.profile
-      if (
-        before.serverName === after.serverName &&
-        before.localRoot === after.localRoot &&
-        before.remoteRoot === after.remoteRoot
-      ) {
-        next.baseline = old.baseline ?? new Map()
-        next.locallyDeleted = old.locallyDeleted
-        next.pulled = old.pulled
-      }
+      carryOverSyncRuntimeState(old, next)
     }
   }
   runtimes.delete(id)
@@ -204,28 +200,12 @@ async function watch(r: Runtime) {
     return
   }
   const pulled = (path: string) => Date.now() - (r.pulled.get(path) ?? -Infinity) < 2000
-  const pendingChanges = new Map<string, boolean>()
-  let flushScheduled = false
-  const flushBatch = () => {
-    if (flushScheduled) {
-      return
-    }
-    flushScheduled = true
-    queueMicrotask(
-      () =>
-        void r.transferQueue(async () => {
-          flushScheduled = false
-          const batch = Array.from(pendingChanges, ([p, d]) => ({ path: p, deleted: d })).filter(
-            ({ path: p, deleted: d }) => d || !pulled(p)
-          )
-          pendingChanges.clear()
-          if (r.subscription === subscription && !state.paused && batch.length > 0) {
-            await runAgentSshSyncTransfer(r, 'up', publish, batch)
-          }
-        })
-    )
-  }
   let subscription: Awaited<ReturnType<typeof subscribeSyncLocalRoot>> | undefined
+  const enqueueChange = createWatchBatchQueue(pulled, r.transferQueue, async (batch) => {
+    if (r.subscription === subscription && !state.paused) {
+      await runAgentSshSyncTransfer(r, 'up', publish, batch)
+    }
+  })
   try {
     subscription = await subscribeSyncLocalRoot(localRoot, {
       isActive: () => state.watching && !state.paused && state.profile.autoUpload,
@@ -250,8 +230,7 @@ async function watch(r: Runtime) {
         } else {
           r.locallyDeleted.delete(path)
         }
-        pendingChanges.set(path, deleted)
-        flushBatch()
+        enqueueChange(path, deleted)
       }
     })
     r.subscription = subscription
@@ -268,34 +247,44 @@ export const cancelAgentSshSync = async (id: string): Promise<void> => {
   await load()
   ;(required(id).active ?? required(id).pollController)?.abort()
 }
-async function transfer(
-  id: string,
-  direction: AgentSshSyncDirection,
-  options?: AgentSshSyncRunOptions
-) {
-  await load()
-  const r = required(id)
-  return r.transferQueue(async () => {
-    if (runtimes.get(id) !== r) {
-      throw new Error('SSH sync profile changed before transfer')
-    }
-    const controller = new AbortController()
-    r.active = controller
-    try {
-      return await runAgentSshSyncTransfer(
-        r,
-        direction,
-        publish,
-        undefined,
-        options,
-        controller.signal
-      )
-    } finally {
-      delete r.active
-    }
+const transfer = (id: string, direction: AgentSshSyncDirection, options?: AgentSshSyncRunOptions) =>
+  load().then(() => {
+    const r = required(id)
+    return r.transferQueue(async () => {
+      if (runtimes.get(id) !== r) {
+        throw new Error('SSH sync profile changed before transfer')
+      }
+      const controller = new AbortController()
+      r.active = controller
+      try {
+        return await runAgentSshSyncTransfer(
+          r,
+          direction,
+          publish,
+          undefined,
+          options,
+          controller.signal
+        )
+      } finally {
+        delete r.active
+      }
+    })
   })
-}
 export const pushAgentSshSync = (id: string, options?: AgentSshSyncRunOptions) =>
   transfer(id, 'up', options)
 export const pullAgentSshSync = (id: string, options?: AgentSshSyncRunOptions) =>
   transfer(id, 'down', options)
+export const readAgentSshSyncConflict = (id: string, relativePath: string) =>
+  load().then(() => readAgentSshSyncConflictDiff(required(id), relativePath))
+export const resolveAgentSshSyncConflictById = (
+  id: string,
+  relativePath: string,
+  resolution: AgentSshSyncConflictResolution
+) =>
+  load().then(() => {
+    const r = required(id)
+    return r.transferQueue(async () => {
+      await resolveAgentSshSyncConflict(r, relativePath, resolution, publish)
+      return snapshots()
+    })
+  })

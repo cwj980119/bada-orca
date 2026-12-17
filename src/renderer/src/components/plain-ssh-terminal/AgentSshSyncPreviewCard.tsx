@@ -1,4 +1,4 @@
-import { AlertTriangle, CheckCircle2 } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, GitCompareArrows } from 'lucide-react'
 import type {
   AgentSshSyncPreview,
   AgentSshSyncRunOptions
@@ -11,12 +11,14 @@ export function AgentSshSyncPreviewCard({
   preview,
   busy,
   onRun,
-  onCancel
+  onCancel,
+  onInspectConflict
 }: {
   preview: AgentSshSyncPreview
   busy: boolean
   onRun: (options: AgentSshSyncRunOptions) => void
   onCancel: () => void
+  onInspectConflict: (relativePath: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
   const isUp = preview.direction === 'up'
@@ -71,10 +73,26 @@ export function AgentSshSyncPreviewCard({
                       { count: conflictCount }
                     )}
               </p>
-              <ul className="scrollbar-sleek max-h-24 space-y-0.5 overflow-y-auto font-mono text-[11px] text-muted-foreground">
+              <ul className="scrollbar-sleek max-h-28 space-y-1 overflow-y-auto font-mono text-[11px] text-muted-foreground">
                 {preview.conflicts.map((item) => (
-                  <li key={item.relativePath} className="truncate" title={item.relativePath}>
-                    {compactPathTail(item.relativePath, 3)}
+                  <li
+                    key={item.relativePath}
+                    className="flex items-center justify-between gap-1.5"
+                    title={item.relativePath}
+                  >
+                    <span className="min-w-0 truncate">
+                      {compactPathTail(item.relativePath, 3)}
+                    </span>
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => onInspectConflict(item.relativePath)}
+                    >
+                      <GitCompareArrows className="size-3" />
+                      {t('agentSsh.sync.compareResolve', 'Diff')}
+                    </Button>
                   </li>
                 ))}
               </ul>

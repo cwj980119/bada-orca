@@ -10,7 +10,10 @@ import {
   agentSshSftpPath,
   agentSshSftpRemoveKind
 } from '../../../shared/remote-runtime/ssh/agent-ssh-sftp'
-import { agentSshSyncMode } from '../../../shared/remote-runtime/ssh/agent-ssh-sync'
+import {
+  agentSshSyncConflictResolution,
+  agentSshSyncMode
+} from '../../../shared/remote-runtime/ssh/agent-ssh-sync'
 import type { Store } from '../../persistence/loading-store/store'
 import { lookupAgentSsh } from '../../ssh/agent-ssh/agent-ssh-registry'
 import {
@@ -29,7 +32,9 @@ import {
   previewAgentSshSync,
   pullAgentSshSync,
   pushAgentSshSync,
+  readAgentSshSyncConflict,
   removeAgentSshSyncProfile,
+  resolveAgentSshSyncConflictById,
   saveAgentSshSyncProfile,
   setAgentSshSyncAutoPull,
   setAgentSshSyncMode,
@@ -185,6 +190,16 @@ export function registerAgentSshSftpHandlers(
   )
   handle('ssh:agentSyncPull', (_, id, options) =>
     pullAgentSshSync(String(id ?? ''), options && typeof options === 'object' ? options : undefined)
+  )
+  handle('ssh:agentSyncReadConflictDiff', (_, id, relativePath) =>
+    readAgentSshSyncConflict(String(id ?? ''), String(relativePath ?? ''))
+  )
+  handle('ssh:agentSyncResolveConflict', (_, id, relativePath, resolution) =>
+    resolveAgentSshSyncConflictById(
+      String(id ?? ''),
+      String(relativePath ?? ''),
+      agentSshSyncConflictResolution.parse(resolution)
+    )
   )
   handle('ssh:agentSyncCancel', (_, id) => cancelAgentSshSync(String(id ?? '')))
   handle('ssh:agentSyncPickLocalFolder', async () => {

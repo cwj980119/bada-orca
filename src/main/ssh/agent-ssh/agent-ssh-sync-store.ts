@@ -154,6 +154,71 @@ export function normalizeSyncProfileInput(input: unknown): AgentSshSyncProfile {
   }
 }
 
+export function carryOverSyncRuntimeState(
+  oldRuntime: {
+    state: { profile: AgentSshSyncProfile }
+    transferQueue: ReturnType<typeof createSerialQueue>
+    baseline?: Map<
+      string,
+      { localSize: number; localMtimeMs: number; remoteSize: number; remoteMtimeMs: number }
+    >
+    locallyDeleted: Map<string, number>
+    pulled: Map<string, number>
+  },
+  nextRuntime: {
+    state: { profile: AgentSshSyncProfile }
+    transferQueue: ReturnType<typeof createSerialQueue>
+    baseline?: Map<
+      string,
+      { localSize: number; localMtimeMs: number; remoteSize: number; remoteMtimeMs: number }
+    >
+    locallyDeleted: Map<string, number>
+    pulled: Map<string, number>
+  }
+): void {
+  nextRuntime.transferQueue = oldRuntime.transferQueue
+  const before = oldRuntime.state.profile
+  const after = nextRuntime.state.profile
+  if (
+    before.serverName === after.serverName &&
+    before.localRoot === after.localRoot &&
+    before.remoteRoot === after.remoteRoot
+  ) {
+    nextRuntime.baseline = oldRuntime.baseline ?? new Map()
+    nextRuntime.locallyDeleted = oldRuntime.locallyDeleted
+    nextRuntime.pulled = oldRuntime.pulled
+  }
+}
+
+export function createWatchBatchQueue(
+  pulled: (path: string) => boolean,
+  enqueue: (action: () => Promise<void>) => Promise<void>,
+  runBatch: (batch: { path: string; deleted: boolean }[]) => Promise<void>
+): (path: string, deleted: boolean) => void {
+  const pending = new Map<string, boolean>()
+  let scheduled = false
+  return (path: string, deleted: boolean) => {
+    pending.set(path, deleted)
+    if (scheduled) {
+      return
+    }
+    scheduled = true
+    queueMicrotask(
+      () =>
+        void enqueue(async () => {
+          scheduled = false
+          const batch = Array.from(pending, ([p, d]) => ({ path: p, deleted: d })).filter(
+            ({ path: p, deleted: d }) => d || !pulled(p)
+          )
+          pending.clear()
+          if (batch.length > 0) {
+            await runBatch(batch)
+          }
+        })
+    )
+  }
+}
+
 export async function stopLocalSyncWatch(r: {
   timers: Map<string, ReturnType<typeof setTimeout>>
   subscription?: { unsubscribe(): Promise<void> }

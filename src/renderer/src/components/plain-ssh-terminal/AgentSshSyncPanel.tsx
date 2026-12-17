@@ -1,32 +1,33 @@
 import { useEffect, useState } from 'react'
-import { Download, Pause, Pencil, Play, Plus, Trash2, Upload } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
+import { Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
 import {
   DEFAULT_SFTP_SYNC_IGNORES,
   type AgentSshSyncApi,
+  type AgentSshSyncConflictDiff,
+  type AgentSshSyncConflictResolution,
   type AgentSshSyncMode,
   type AgentSshSyncPreview,
   type AgentSshSyncProfile,
-  type AgentSshSyncRunOptions,
   type AgentSshSyncState
 } from '../../../../shared/remote-runtime/ssh/agent-ssh-sync'
-import { AgentSshSyncPreviewCard } from './AgentSshSyncPreviewCard'
-import {
-  AgentSshSyncModePicker,
-  AgentSshSyncProfileForm,
-  type AgentSshSyncDraft as Draft
-} from './AgentSshSyncProfileForm'
-import {
-  AgentSshSyncLog as SyncLog,
-  AgentSshSyncProgressCard,
-  CompactSyncPath
-} from './AgentSshSyncProgressView'
+import { AgentSshSyncConflictDialog } from './AgentSshSyncConflictDialog'
+import { AgentSshSyncProfileCard } from './AgentSshSyncProfileCard'
+import { AgentSshSyncProfileForm, type AgentSshSyncDraft as Draft } from './AgentSshSyncProfileForm'
 
 type Props = {
   serverName: string
   currentRemoteDir: string
+}
+
+type ConflictDialogState = {
+  profileId: string
+  relativePath: string
+  diff: AgentSshSyncConflictDiff | null
+  loading: boolean
+  resolving: boolean
+  error: string | null
 }
 
 function createDraft(remoteDir: string, profile?: AgentSshSyncProfile): Draft {
@@ -69,136 +70,6 @@ async function runAsync(
   }
 }
 
-function ProfileCard({
-  state,
-  busy,
-  confirming,
-  preview,
-  onConfirmChange,
-  onEdit,
-  onAction,
-  onSyncModeChange,
-  onRunPreview,
-  onCancelPreview,
-  onCancelSync
-}: {
-  state: AgentSshSyncState
-  busy: boolean
-  confirming: boolean
-  preview: AgentSshSyncPreview | null
-  onConfirmChange: (value: boolean) => void
-  onEdit: () => void
-  onAction: (action: 'push' | 'pull' | 'watch' | 'remove') => void
-  onSyncModeChange: (mode: AgentSshSyncMode) => void
-  onRunPreview: (options: AgentSshSyncRunOptions) => void
-  onCancelPreview: () => void
-  onCancelSync: () => void
-}) {
-  const t = useTranslate()
-  const { profile, syncing, watching, paused, lastError, recentEvents } = state
-  const active = watching && !paused
-  const status = syncing
-    ? t('agentSsh.sync.syncing', 'Syncing')
-    : paused
-      ? t('agentSsh.sync.paused', 'Paused')
-      : watching
-        ? t('agentSsh.sync.watching', 'Watching')
-        : t('agentSsh.sync.idle', 'Idle')
-  const disabled = busy || syncing
-  return (
-    <article className="min-w-0 space-y-2 rounded-md border bg-card p-3 text-xs">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <CompactSyncPath
-            label={t('agentSsh.sync.localFolder', 'Local folder')}
-            path={profile.localRoot}
-          />
-          <CompactSyncPath
-            label={t('agentSsh.sync.remoteFolder', 'Remote folder')}
-            path={profile.remoteRoot}
-            muted
-          />
-        </div>
-        <Badge variant={syncing || active ? 'secondary' : 'outline'}>{status}</Badge>
-      </div>
-      {state.progress && (
-        <AgentSshSyncProgressCard progress={state.progress} onCancel={onCancelSync} />
-      )}
-      {preview && !syncing && (
-        <AgentSshSyncPreviewCard
-          preview={preview}
-          busy={busy}
-          onRun={onRunPreview}
-          onCancel={onCancelPreview}
-        />
-      )}
-      <AgentSshSyncModePicker
-        value={profile.syncMode}
-        disabled={disabled}
-        compact
-        onChange={onSyncModeChange}
-      />
-      <div className="flex flex-wrap items-center gap-1">
-        <Button size="sm" variant="outline" disabled={disabled} onClick={() => onAction('push')}>
-          <Upload />
-          {t('agentSsh.sync.pushLabel', 'Push (Local → Remote)')}
-        </Button>
-        <Button size="sm" variant="outline" disabled={disabled} onClick={() => onAction('pull')}>
-          <Download />
-          {t('agentSsh.sync.pullLabel', 'Pull (Remote → Local)')}
-        </Button>
-        {profile.syncMode !== 'manual' && (
-          <Button size="sm" variant="outline" disabled={disabled} onClick={() => onAction('watch')}>
-            {active ? <Pause /> : <Play />}
-            {active
-              ? t('agentSsh.sync.pause', 'Pause')
-              : paused
-                ? t('agentSsh.sync.resume', 'Resume')
-                : t('agentSsh.sync.startWatch', 'Start watch')}
-          </Button>
-        )}
-        <Button size="sm" variant="ghost" disabled={disabled} onClick={onEdit}>
-          <Pencil />
-          {t('agentSsh.sync.edit', 'Edit')}
-        </Button>
-        {!confirming && (
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={disabled}
-            onClick={() => onConfirmChange(true)}
-          >
-            <Trash2 />
-            {t('agentSsh.sync.remove', 'Remove')}
-          </Button>
-        )}
-      </div>
-      {confirming && (
-        <div className="flex flex-wrap items-center gap-1">
-          <span>{t('agentSsh.sync.confirmRemove', 'Remove this sync profile?')}</span>
-          <Button
-            size="sm"
-            variant="destructive"
-            disabled={disabled}
-            onClick={() => onAction('remove')}
-          >
-            {t('agentSsh.sync.confirm', 'Confirm')}
-          </Button>
-          <Button size="sm" variant="ghost" disabled={busy} onClick={() => onConfirmChange(false)}>
-            {t('agentSsh.sync.cancel', 'Cancel')}
-          </Button>
-        </div>
-      )}
-      {lastError && (
-        <p role="alert" className="break-words text-destructive">
-          {lastError}
-        </p>
-      )}
-      <SyncLog events={recentEvents} />
-    </article>
-  )
-}
-
 function SyncPanelContent({ api, serverName, currentRemoteDir }: Props & { api: AgentSshSyncApi }) {
   const t = useTranslate()
   const [states, setStates] = useState<AgentSshSyncState[] | null>(null)
@@ -208,6 +79,7 @@ function SyncPanelContent({ api, serverName, currentRemoteDir }: Props & { api: 
     id: string
     preview: AgentSshSyncPreview
   } | null>(null)
+  const [conflictDialog, setConflictDialog] = useState<ConflictDialogState | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -246,6 +118,59 @@ function SyncPanelContent({ api, serverName, currentRemoteDir }: Props & { api: 
     setBusy(true)
     setError(null)
     void runAsync(action, setError, () => setBusy(false))
+  }
+
+  function openConflict(profileId: string, relativePath: string) {
+    setConflictDialog({
+      profileId,
+      relativePath,
+      diff: null,
+      loading: true,
+      resolving: false,
+      error: null
+    })
+    void api
+      .readConflictDiff(profileId, relativePath)
+      .then((diff) => {
+        setConflictDialog((prev) =>
+          prev?.profileId === profileId && prev.relativePath === relativePath
+            ? { ...prev, diff, loading: false }
+            : prev
+        )
+      })
+      .catch((reason: unknown) => {
+        setConflictDialog((prev) =>
+          prev?.profileId === profileId && prev.relativePath === relativePath
+            ? { ...prev, loading: false, error: errorMessage(reason) }
+            : prev
+        )
+      })
+  }
+
+  function handleResolveConflict(resolution: AgentSshSyncConflictResolution) {
+    if (!conflictDialog || conflictDialog.resolving) {
+      return
+    }
+    const { profileId, relativePath } = conflictDialog
+    setConflictDialog((prev) => (prev ? { ...prev, resolving: true, error: null } : null))
+    void api
+      .resolveConflict(profileId, relativePath, resolution)
+      .then((next) => {
+        setStates(next)
+        setConflictDialog(null)
+        setPreviewState((prev) => {
+          if (!prev || prev.id !== profileId) {
+            return prev
+          }
+          const remaining = prev.preview.conflicts.filter((c) => c.relativePath !== relativePath)
+          return { ...prev, preview: { ...prev.preview, conflicts: remaining } }
+        })
+      })
+      .catch((reason: unknown) => {
+        setConflictDialog((prev) =>
+          prev ? { ...prev, resolving: false, error: errorMessage(reason) } : null
+        )
+      })
   }
 
   const profiles = states?.filter(({ profile }) => profile.serverName === serverName)
@@ -326,7 +251,7 @@ function SyncPanelContent({ api, serverName, currentRemoteDir }: Props & { api: 
       {profiles?.map((state) => {
         const { id } = state.profile
         return (
-          <ProfileCard
+          <AgentSshSyncProfileCard
             key={id}
             state={state}
             busy={busy || Boolean(draft)}
@@ -340,6 +265,7 @@ function SyncPanelContent({ api, serverName, currentRemoteDir }: Props & { api: 
             }}
             onCancelPreview={() => setPreviewState(null)}
             onCancelSync={() => void api.cancel(id)}
+            onInspectConflict={(relativePath) => openConflict(id, relativePath)}
             onRunPreview={(options) => {
               const direction = previewState?.preview.direction
               if (!direction) {
@@ -381,6 +307,18 @@ function SyncPanelContent({ api, serverName, currentRemoteDir }: Props & { api: 
           />
         )
       })}
+      {conflictDialog && (
+        <AgentSshSyncConflictDialog
+          open
+          relativePath={conflictDialog.relativePath}
+          diff={conflictDialog.diff}
+          loading={conflictDialog.loading}
+          resolving={conflictDialog.resolving}
+          error={conflictDialog.error}
+          onClose={() => setConflictDialog(null)}
+          onResolve={handleResolveConflict}
+        />
+      )}
     </section>
   )
 }

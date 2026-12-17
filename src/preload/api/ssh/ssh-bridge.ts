@@ -66,6 +66,10 @@ export const sshApi = {
     preview: (id, direction) => ipcRenderer.invoke('ssh:agentSyncPreview', id, direction),
     push: (id, options) => ipcRenderer.invoke('ssh:agentSyncPush', id, options),
     pull: (id, options) => ipcRenderer.invoke('ssh:agentSyncPull', id, options),
+    readConflictDiff: (id, relativePath) =>
+      ipcRenderer.invoke('ssh:agentSyncReadConflictDiff', id, relativePath),
+    resolveConflict: (id, relativePath, resolution) =>
+      ipcRenderer.invoke('ssh:agentSyncResolveConflict', id, relativePath, resolution),
     cancel: (id) => ipcRenderer.invoke('ssh:agentSyncCancel', id),
     pickLocalFolder: () => ipcRenderer.invoke('ssh:agentSyncPickLocalFolder'),
     onStateChanged: (callback) => {

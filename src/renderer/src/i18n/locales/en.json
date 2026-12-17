@@ -184,7 +184,24 @@
         "pullOnlyHelp": "One-way: automatically downloads server changes to local.",
         "bidirectional": "Bidirectional",
         "bidirectionalHelp": "Two-way: syncs both sides automatically and protects conflicts without overwriting."
-      }
+      },
+      "syncActions": "Sync",
+      "profileMenu": "Profile options",
+      "advancedOptions": "Advanced options",
+      "deleteRemoteOnLocalDelete": "Delete remote files on local delete",
+      "activeConflicts": "{{count}} file conflict(s) need resolution",
+      "compareResolve": "Diff",
+      "conflictDialogTitle": "Resolve conflict: {{file}}",
+      "conflictDialogDesc": "Both local and remote versions changed. Review the differences and choose which version to keep.",
+      "conflictLocalMeta": "Local (-): {{size}} · {{time}}",
+      "conflictRemoteMeta": "Remote (+): {{size}} · {{time}}",
+      "conflictTruncated": "Preview truncated to 512 KB",
+      "conflictLoading": "Loading file comparison…",
+      "conflictBinary": "Binary file cannot be diffed as text. Choose Local, Remote, or Keep both.",
+      "conflictIdentical": "File contents are identical.",
+      "resolveLocal": "Use Local",
+      "resolveRemote": "Use Remote",
+      "resolveKeepBoth": "Keep both (save copy)"
     }
   },
   "intranet": {

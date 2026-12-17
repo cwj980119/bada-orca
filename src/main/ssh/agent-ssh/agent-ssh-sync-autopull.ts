@@ -7,6 +7,7 @@ import {
   type createSerialQueue,
   type SyncFileMeta
 } from './agent-ssh-sync-compare'
+import { clearSyncConflict, recordSyncConflict } from './agent-ssh-sync-conflicts'
 import { scanRemoteWithFastPath } from './agent-ssh-sync-fast-scan'
 import {
   createLocalDirCache,
@@ -149,6 +150,7 @@ export async function runAgentSshAutoPullPoll(
             : local.size !== remote.size || local.mtimeMs > remote.mtimeMs + MTIME_TOLERANCE_MS)
         )
         if (remoteChanged && localChanged) {
+          recordSyncConflict(r, path)
           record(path, SYNC_CONFLICT_MESSAGE)
         } else if (remoteChanged && (await safeLocalTarget(localRoot, path, localCache))) {
           downloads.push(remote)
@@ -194,6 +196,7 @@ export async function runAgentSshAutoPullPoll(
           try {
             const expected = { local: localFiles.get(file.path) }
             if (await downloadSyncFile(r, sftp, file, touch, signal, expected, localCache)) {
+              clearSyncConflict(r, file.path)
               record(file.path)
               activeProgress.completedBytes += file.size
             }

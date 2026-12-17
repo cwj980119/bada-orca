@@ -1,8 +1,17 @@
-import { useId } from 'react'
-import { ArrowDown, ArrowLeftRight, ArrowUp, FolderOpen, Hand } from 'lucide-react'
+import { useId, useState } from 'react'
+import { ArrowDown, ArrowLeftRight, ArrowUp, ChevronDown, FolderOpen, Hand } from 'lucide-react'
 import type { AgentSshSyncMode } from '../../../../shared/remote-runtime/ssh/agent-ssh-sync'
 import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
 import { useTranslate } from '@/i18n/use-translate'
 import { compactPathTail } from './AgentSshSyncProgressView'
 
@@ -37,7 +46,7 @@ export function AgentSshSyncModePicker({
       id: 'manual',
       label: t('agentSsh.sync.mode.manual', 'Manual'),
       help: t('agentSsh.sync.mode.manualHelp', 'Only sync when you click Push or Pull.'),
-      icon: <Hand className="size-3" />
+      icon: <Hand className="size-3.5" />
     },
     {
       id: 'upload-only',
@@ -46,7 +55,7 @@ export function AgentSshSyncModePicker({
         'agentSsh.sync.mode.uploadOnlyHelp',
         'One-way: automatically uploads local edits to the server.'
       ),
-      icon: <ArrowUp className="size-3" />
+      icon: <ArrowUp className="size-3.5" />
     },
     {
       id: 'pull-only',
@@ -55,7 +64,7 @@ export function AgentSshSyncModePicker({
         'agentSsh.sync.mode.pullOnlyHelp',
         'One-way: automatically downloads server changes to local.'
       ),
-      icon: <ArrowDown className="size-3" />
+      icon: <ArrowDown className="size-3.5" />
     },
     {
       id: 'bidirectional',
@@ -64,33 +73,41 @@ export function AgentSshSyncModePicker({
         'agentSsh.sync.mode.bidirectionalHelp',
         'Two-way: syncs both sides automatically and protects conflicts without overwriting.'
       ),
-      icon: <ArrowLeftRight className="size-3" />
+      icon: <ArrowLeftRight className="size-3.5" />
     }
   ]
   const activeOption = options.find((item) => item.id === value) ?? options[0]
   return (
-    <div className="space-y-1.5">
-      <div
-        className="grid grid-cols-2 gap-1"
-        role="radiogroup"
-        aria-label={t('agentSsh.sync.modeLabel', 'Sync mode')}
+    <div className="min-w-0 space-y-1">
+      <Select
+        value={value}
+        disabled={disabled}
+        onValueChange={(next) => {
+          const match = options.find((item) => item.id === next)
+          if (match) {
+            onChange(match.id)
+          }
+        }}
       >
-        {options.map((option) => (
-          <Button
-            key={option.id}
-            type="button"
-            size="xs"
-            role="radio"
-            aria-checked={value === option.id}
-            variant={value === option.id ? 'secondary' : 'outline'}
-            disabled={disabled}
-            onClick={() => onChange(option.id)}
-          >
-            {option.icon}
-            <span className="truncate">{option.label}</span>
-          </Button>
-        ))}
-      </div>
+        <SelectTrigger
+          size="sm"
+          density="compact"
+          className="w-full"
+          aria-label={t('agentSsh.sync.modeLabel', 'Sync mode')}
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent position="popper">
+          {options.map((option) => (
+            <SelectItem key={option.id} value={option.id}>
+              <span className="flex items-center gap-1.5">
+                {option.icon}
+                <span>{option.label}</span>
+              </span>
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
       {!compact && (
         <p className="text-[11px] leading-snug text-muted-foreground">{activeOption.help}</p>
       )}
@@ -117,6 +134,7 @@ export function AgentSshSyncProfileForm({
 }): React.JSX.Element {
   const t = useTranslate()
   const id = useId()
+  const [advancedOpen, setAdvancedOpen] = useState(false)
   const valid = Boolean(draft.localRoot.trim() && draft.remoteRoot.trim())
   return (
     <form
@@ -189,23 +207,59 @@ export function AgentSshSyncProfileForm({
         )}
       </div>
       <div className="space-y-1">
-        <label htmlFor={`${id}-ignore`}>
-          {t('agentSsh.sync.ignorePatterns', 'Ignore patterns (comma-separated)')}
-        </label>
-        <Input
-          id={`${id}-ignore`}
-          disabled={busy}
-          value={draft.ignores}
-          onChange={(event) => onChange({ ...draft, ignores: event.target.value })}
-        />
-      </div>
-      <div className="space-y-1">
         <span className="block font-medium">{t('agentSsh.sync.modeLabel', 'Sync mode')}</span>
         <AgentSshSyncModePicker
           value={draft.syncMode}
           disabled={busy}
           onChange={(syncMode) => onChange({ ...draft, syncMode })}
         />
+      </div>
+      <div className="rounded-lg border border-border/60">
+        <Collapsible open={advancedOpen} onOpenChange={setAdvancedOpen}>
+          <CollapsibleTrigger type="button" variant="summary">
+            <span className="text-xs">
+              {t('agentSsh.sync.advancedOptions', 'Advanced options')}
+            </span>
+            <ChevronDown
+              className={`size-3.5 transition-transform ${advancedOpen ? 'rotate-180' : ''}`}
+            />
+          </CollapsibleTrigger>
+          <CollapsibleContent>
+            <div className="space-y-2.5 px-2.5 pb-2.5 pt-1">
+              <div className="space-y-1">
+                <label htmlFor={`${id}-ignore`}>
+                  {t('agentSsh.sync.ignorePatterns', 'Ignore patterns (comma-separated)')}
+                </label>
+                <Input
+                  id={`${id}-ignore`}
+                  disabled={busy}
+                  value={draft.ignores}
+                  onChange={(event) => onChange({ ...draft, ignores: event.target.value })}
+                />
+              </div>
+              <label
+                htmlFor={`${id}-delete`}
+                className="flex items-center justify-between gap-2 text-xs text-muted-foreground"
+              >
+                <span>
+                  {t(
+                    'agentSsh.sync.deleteRemoteOnLocalDelete',
+                    'Delete remote files on local delete'
+                  )}
+                </span>
+                <Switch
+                  id={`${id}-delete`}
+                  size="compact"
+                  disabled={busy}
+                  checked={draft.deleteRemoteOnLocalDelete}
+                  onCheckedChange={(checked) =>
+                    onChange({ ...draft, deleteRemoteOnLocalDelete: checked })
+                  }
+                />
+              </label>
+            </div>
+          </CollapsibleContent>
+        </Collapsible>
       </div>
       <div className="flex justify-end gap-1">
         <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onCancel}>

@@ -21,7 +21,9 @@ import {
   previewAgentSshSync,
   pullAgentSshSync,
   pushAgentSshSync,
+  readAgentSshSyncConflict,
   removeAgentSshSyncProfile,
+  resolveAgentSshSyncConflictById,
   saveAgentSshSyncProfile,
   setAgentSshSyncAutoPull,
   setAgentSshSyncMode,
@@ -721,5 +723,45 @@ describe('SSH sync transfers', () => {
     await stopAgentSshSyncWatch(id)
     await vi.advanceTimersByTimeAsync(61_000)
     expect(close).toHaveBeenCalled()
+  })
+  it('reads conflict diff and resolves conflicts via keep-both and local', async () => {
+    fakeTimers()
+    const id = await profile(false, false, true)
+    await flush()
+    await writeFile(path, 'local line')
+    await utimes(path, 1010, 1010)
+    remoteContent = 'remote line'
+    remoteMtime = 1020
+    await flush(5000)
+    await vi.waitFor(async () => expect((await current())?.conflicts).toEqual(['src/index.ts']))
+    const remoteBuf = Buffer.from(remoteContent, 'utf8')
+    Object.assign(sftp, {
+      stat: vi.fn((_p: string, cb: Reply<ReturnType<typeof attrs>>) =>
+        cb(null, attrs('file', remoteBuf.length, remoteMtime))
+      ),
+      open: vi.fn((_p: string, _f: string, cb: Reply<Buffer>) => cb(null, Buffer.from('h'))),
+      read: vi.fn(
+        (_h: Buffer, buf: Buffer, offset: number, len: number, pos: number, cb: Reply<number>) => {
+          const slice = remoteBuf.subarray(pos, pos + len)
+          slice.copy(buf, offset)
+          cb(null, slice.length)
+        }
+      ),
+      close: vi.fn((_h: Buffer, cb: Done) => cb(null))
+    })
+    const diff = await readAgentSshSyncConflict(id, 'src/index.ts')
+    expect(diff).toMatchObject({
+      relativePath: 'src/index.ts',
+      localContent: 'local line',
+      remoteContent: 'remote line',
+      binary: false,
+      truncated: false
+    })
+    const afterKeepBoth = await resolveAgentSshSyncConflictById(id, 'src/index.ts', 'keep-both')
+    expect(afterKeepBoth.at(0)?.conflicts).toBeUndefined()
+    expect(await readFile(path, 'utf8')).toBe('local line')
+    const afterLocal = await resolveAgentSshSyncConflictById(id, 'src/index.ts', 'local')
+    expect(afterLocal.at(0)?.conflicts).toBeUndefined()
+    expect(sftp.fastPut).toHaveBeenCalled()
   })
 })
