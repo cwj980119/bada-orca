@@ -1,8 +1,11 @@
 import { useId, useState } from 'react'
 import { ArrowDown, ArrowLeftRight, ArrowUp, ChevronDown, FolderOpen, Hand } from 'lucide-react'
 import {
+  DEFAULT_SFTP_CONCURRENCY,
+  DEFAULT_SFTP_POLL_INTERVAL_MS,
   DEFAULT_SFTP_SYNC_IGNORES,
   syncModeFromFlags,
+  type AgentSshSyncConflictPolicy,
   type AgentSshSyncMode,
   type AgentSshSyncProfile
 } from '../../../../shared/remote-runtime/ssh/agent-ssh-sync'
@@ -24,9 +27,15 @@ export type AgentSshSyncDraft = {
   id?: string
   localRoot: string
   remoteRoot: string
+  includes: string
   ignores: string
   syncMode: AgentSshSyncMode
+  deleteLocalOnRemoteDelete: boolean
   deleteRemoteOnLocalDelete: boolean
+  pollIntervalMs: number
+  conflictPolicy: AgentSshSyncConflictPolicy
+  preserveTimestamps: boolean
+  concurrency: number
 }
 
 export function createSyncDraft(
@@ -37,11 +46,17 @@ export function createSyncDraft(
     id: profile?.id,
     localRoot: profile?.localRoot ?? '',
     remoteRoot: profile?.remoteRoot ?? remoteDir,
+    includes: (profile?.includePatterns ?? []).join(', '),
     ignores: (profile?.ignorePatterns ?? DEFAULT_SFTP_SYNC_IGNORES).join(', '),
     syncMode: profile
       ? (profile.syncMode ?? syncModeFromFlags(profile.autoUpload, profile.autoPull))
       : 'upload-only',
-    deleteRemoteOnLocalDelete: profile?.deleteRemoteOnLocalDelete ?? false
+    deleteLocalOnRemoteDelete: profile?.deleteLocalOnRemoteDelete ?? false,
+    deleteRemoteOnLocalDelete: profile?.deleteRemoteOnLocalDelete ?? false,
+    pollIntervalMs: profile?.pollIntervalMs ?? DEFAULT_SFTP_POLL_INTERVAL_MS,
+    conflictPolicy: profile?.conflictPolicy ?? 'ask',
+    preserveTimestamps: profile?.preserveTimestamps ?? true,
+    concurrency: profile?.concurrency ?? DEFAULT_SFTP_CONCURRENCY
   }
 }
 
@@ -136,6 +151,56 @@ export function AgentSshSyncModePicker({
   )
 }
 
+function SyncOptionSelect<T extends string | number>({
+  label,
+  value,
+  options,
+  disabled,
+  onChange
+}: {
+  label: string
+  value: T
+  options: { value: T; label: string }[]
+  disabled: boolean
+  onChange: (value: T) => void
+}): React.JSX.Element {
+  const id = useId()
+  return (
+    <div className="min-w-0 space-y-1">
+      <label htmlFor={id}>{label}</label>
+      <Select
+        value={String(value)}
+        disabled={disabled}
+        onValueChange={(next) => {
+          const match = options.find((option) => String(option.value) === next)
+          if (match) {
+            onChange(match.value)
+          }
+        }}
+      >
+        <SelectTrigger id={id} size="sm" density="compact" className="w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent position="popper">
+          {options.map((option) => (
+            <SelectItem key={option.value} value={String(option.value)}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
+
+function SyncPathHint({ value }: { value: string }) {
+  return value.trim() ? (
+    <p className="truncate font-mono text-[11px] text-muted-foreground" title={value}>
+      {compactPathTail(value, 3)}
+    </p>
+  ) : null
+}
+
 export function AgentSshSyncProfileForm({
   draft,
   currentRemoteDir,
@@ -157,6 +222,17 @@ export function AgentSshSyncProfileForm({
   const id = useId()
   const [advancedOpen, setAdvancedOpen] = useState(false)
   const valid = Boolean(draft.localRoot.trim() && draft.remoteRoot.trim())
+  const switches = [
+    [
+      'deleteLocalOnRemoteDelete',
+      t('agentSsh.sync.deleteLocalOnRemoteDelete', 'Delete local on remote delete (Move to Trash)')
+    ],
+    [
+      'deleteRemoteOnLocalDelete',
+      t('agentSsh.sync.deleteRemoteOnLocalDelete', 'Delete remote files on local delete')
+    ],
+    ['preserveTimestamps', t('agentSsh.sync.preserveTimestamps', 'Preserve modified timestamps')]
+  ] as const
   return (
     <form
       className="space-y-3 rounded-md border bg-card p-3 text-xs"
@@ -188,14 +264,7 @@ export function AgentSshSyncProfileForm({
           value={draft.localRoot}
           onChange={(event) => onChange({ ...draft, localRoot: event.target.value })}
         />
-        {draft.localRoot.trim() && (
-          <p
-            className="truncate font-mono text-[11px] text-muted-foreground"
-            title={draft.localRoot}
-          >
-            {compactPathTail(draft.localRoot, 3)}
-          </p>
-        )}
+        <SyncPathHint value={draft.localRoot} />
       </div>
       <div className="space-y-1">
         <div className="flex items-center justify-between gap-2">
@@ -218,14 +287,7 @@ export function AgentSshSyncProfileForm({
           value={draft.remoteRoot}
           onChange={(event) => onChange({ ...draft, remoteRoot: event.target.value })}
         />
-        {draft.remoteRoot.trim() && (
-          <p
-            className="truncate font-mono text-[11px] text-muted-foreground"
-            title={draft.remoteRoot}
-          >
-            {compactPathTail(draft.remoteRoot, 3)}
-          </p>
-        )}
+        <SyncPathHint value={draft.remoteRoot} />
       </div>
       <div className="space-y-1">
         <span className="block font-medium">{t('agentSsh.sync.modeLabel', 'Sync mode')}</span>
@@ -247,6 +309,59 @@ export function AgentSshSyncProfileForm({
           </CollapsibleTrigger>
           <CollapsibleContent>
             <div className="space-y-2.5 px-2.5 pb-2.5 pt-1">
+              <SyncOptionSelect
+                label={t('agentSsh.sync.pollInterval', 'Auto-pull interval')}
+                value={draft.pollIntervalMs}
+                disabled={busy}
+                options={[2000, 5000, 10000, 30000, 60000].map((v) => ({
+                  value: v,
+                  label: `${v / 1000} s`
+                }))}
+                onChange={(pollIntervalMs) => onChange({ ...draft, pollIntervalMs })}
+              />
+              <SyncOptionSelect<AgentSshSyncConflictPolicy>
+                label={t('agentSsh.sync.conflictPolicyLabel', 'Conflict policy')}
+                value={draft.conflictPolicy}
+                disabled={busy}
+                options={[
+                  { value: 'ask', label: t('agentSsh.sync.conflictPolicy.ask', 'Ask') },
+                  {
+                    value: 'prefer-local',
+                    label: t('agentSsh.sync.conflictPolicy.preferLocal', 'Prefer local')
+                  },
+                  {
+                    value: 'prefer-remote',
+                    label: t('agentSsh.sync.conflictPolicy.preferRemote', 'Prefer remote')
+                  },
+                  {
+                    value: 'keep-both',
+                    label: t('agentSsh.sync.conflictPolicy.keepBoth', 'Keep both')
+                  }
+                ]}
+                onChange={(conflictPolicy) => onChange({ ...draft, conflictPolicy })}
+              />
+              <SyncOptionSelect
+                label={t('agentSsh.sync.concurrency', 'Transfer concurrency')}
+                value={draft.concurrency}
+                disabled={busy}
+                options={[4, 8, 12, 16].map((value) => ({ value, label: String(value) }))}
+                onChange={(concurrency) => onChange({ ...draft, concurrency })}
+              />
+              <div className="space-y-1">
+                <label htmlFor={`${id}-include`}>
+                  {t(
+                    'agentSsh.sync.includePatterns',
+                    'Include patterns (comma-separated, optional)'
+                  )}
+                </label>
+                <Input
+                  id={`${id}-include`}
+                  disabled={busy}
+                  placeholder="src/**, *.ts"
+                  value={draft.includes}
+                  onChange={(event) => onChange({ ...draft, includes: event.target.value })}
+                />
+              </div>
               <div className="space-y-1">
                 <label htmlFor={`${id}-ignore`}>
                   {t('agentSsh.sync.ignorePatterns', 'Ignore patterns (comma-separated)')}
@@ -258,26 +373,18 @@ export function AgentSshSyncProfileForm({
                   onChange={(event) => onChange({ ...draft, ignores: event.target.value })}
                 />
               </div>
-              <label
-                htmlFor={`${id}-delete`}
-                className="flex items-center justify-between gap-2 text-xs text-muted-foreground"
-              >
-                <span>
-                  {t(
-                    'agentSsh.sync.deleteRemoteOnLocalDelete',
-                    'Delete remote files on local delete'
-                  )}
-                </span>
-                <Switch
-                  id={`${id}-delete`}
-                  size="compact"
-                  disabled={busy}
-                  checked={draft.deleteRemoteOnLocalDelete}
-                  onCheckedChange={(checked) =>
-                    onChange({ ...draft, deleteRemoteOnLocalDelete: checked })
-                  }
-                />
-              </label>
+              {switches.map(([field, label]) => (
+                <div key={field} className="flex items-center justify-between gap-2">
+                  <label htmlFor={`${id}-${field}`}>{label}</label>
+                  <Switch
+                    id={`${id}-${field}`}
+                    size="compact"
+                    disabled={busy}
+                    checked={draft[field]}
+                    onCheckedChange={(checked) => onChange({ ...draft, [field]: checked })}
+                  />
+                </div>
+              ))}
             </div>
           </CollapsibleContent>
         </Collapsible>

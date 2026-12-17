@@ -211,7 +211,19 @@
       "openLocalFolder": "Open local folder",
       "copyRemotePath": "Copy remote path",
       "activityFilterAll": "All",
-      "activityFilterErrors": "Errors"
+      "activityFilterErrors": "Errors",
+      "pollInterval": "Auto-pull interval",
+      "conflictPolicyLabel": "Conflict policy",
+      "conflictPolicy": {
+        "ask": "Ask (Diff)",
+        "preferLocal": "Prefer local",
+        "preferRemote": "Prefer remote",
+        "keepBoth": "Keep both"
+      },
+      "concurrency": "Transfer concurrency",
+      "includePatterns": "Include patterns (comma-separated)",
+      "deleteLocalOnRemoteDelete": "Delete local on remote delete (Move to Trash)",
+      "preserveTimestamps": "Preserve modified timestamps"
     }
   },
   "intranet": {

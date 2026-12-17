@@ -1,4 +1,4 @@
-import { lstat, mkdir, utimes } from 'node:fs/promises'
+import { lstat, mkdir, rm, utimes } from 'node:fs/promises'
 import { dirname, join, posix } from 'node:path'
 import type { SFTPWrapper } from 'ssh2'
 import type { AgentSshSyncProgress } from '../../../shared/remote-runtime/ssh/agent-ssh-sync'
@@ -34,12 +34,9 @@ const UTIMES_RETRY_DELAYS_MS = [25, 75, 150]
 export const SYNC_CONFLICT_MESSAGE =
   'Conflict: both local and remote changed; resolve via Pull/Push preview.'
 
-export type SyncWatchChange = {
-  path: string
-  deleted: boolean
-}
-
+export type SyncWatchChange = { path: string; deleted: boolean }
 export type TransferItem = SyncFileMeta & { remove?: boolean }
+type FileInfo = Pick<SyncFileMeta, 'size' | 'mtimeMs'>
 
 export async function resolveWatchBatchItems(
   r: SyncTransferRuntime,
@@ -79,25 +76,31 @@ export async function resolveWatchBatchItems(
   return { items, skipped, errors }
 }
 
-export type SyncTransferRuntime = BaseRuntime & {
-  locallyDeleted?: Map<string, number>
-}
+export type SyncTransferRuntime = BaseRuntime & { locallyDeleted?: Map<string, number> }
+export type LocalDirCache = { safeDirs: Set<string>; createdDirs: Set<string> }
 
-export type LocalDirCache = {
-  safeDirs: Set<string>
-  createdDirs: Set<string>
-}
+export const createLocalDirCache = (): LocalDirCache => ({
+  safeDirs: new Set(),
+  createdDirs: new Set()
+})
 
-export function createLocalDirCache(): LocalDirCache {
-  return { safeDirs: new Set(), createdDirs: new Set() }
-}
+export const fastXferOptions = (size: number, step: () => void) => ({
+  step,
+  concurrency: size <= SMALL_FILE_BYTES ? 4 : 32,
+  ...(size > 0 ? { fileSize: size } : {})
+})
 
-export function fastXferOptions(size: number, step: () => void) {
-  return {
-    step,
-    concurrency: size <= SMALL_FILE_BYTES ? 4 : 32,
-    ...(size > 0 ? { fileSize: size } : {})
+export async function trashLocalSyncFile(localPath: string): Promise<void> {
+  try {
+    const mod = await import('electron')
+    if (typeof mod.shell?.trashItem === 'function') {
+      await mod.shell.trashItem(localPath)
+      return
+    }
+  } catch {
+    // Fall back to removal when the system trash is unavailable.
   }
+  await rm(localPath, { force: true })
 }
 
 export async function preserveLocalMtime(localPath: string, mtimeMs: number): Promise<void> {
@@ -171,8 +174,8 @@ export async function safeLocalTarget(
 export function updateSyncBaseline(
   r: SyncTransferRuntime,
   path: string,
-  local: Pick<SyncFileMeta, 'size' | 'mtimeMs'>,
-  remote: Pick<SyncFileMeta, 'size' | 'mtimeMs'>
+  local: FileInfo,
+  remote: FileInfo
 ): void {
   r.baseline ??= new Map()
   r.baseline.set(path, {
@@ -231,13 +234,15 @@ export async function uploadSyncFile(
   }
   touch()
   const time = Math.floor(info.mtimeMs / 1000)
-  const preserved = await sftpAction((done) => sftp.utimes(remote, time, time, done)).then(
-    () => true,
-    () => false
-  )
+  const preserved =
+    r.state.profile.preserveTimestamps !== false &&
+    (await sftpAction((done) => sftp.utimes(remote, time, time, done)).then(
+      () => true,
+      () => false
+    ))
   const remoteInfo = preserved
     ? { size: info.size, mtimeMs: time * 1000 }
-    : await new Promise<Pick<SyncFileMeta, 'size' | 'mtimeMs'> | undefined>((resolve) => {
+    : await new Promise<FileInfo | undefined>((resolve) => {
         sftp.lstat(remote, (error, attrs) =>
           resolve(error ? undefined : { size: attrs.size, mtimeMs: attrs.mtime * 1000 })
         )
@@ -295,13 +300,11 @@ export async function downloadSyncFile(
   r.timers.delete(path)
   r.pulled.set(path, Infinity)
   try {
-    await new Promise<void>((resolve, reject) => {
-      sftp.fastGet(remote, local, fastXferOptions(file.size, touch), (error) =>
-        error ? reject(error) : resolve()
-      )
-    })
+    await sftpAction((done) => sftp.fastGet(remote, local, fastXferOptions(file.size, touch), done))
     touch()
-    await preserveLocalMtime(local, mtimeMs)
+    if (r.state.profile.preserveTimestamps !== false) {
+      await preserveLocalMtime(local, mtimeMs)
+    }
     const info = await lstat(local)
     if (info.isFile()) {
       updateSyncBaseline(r, path, info, file)

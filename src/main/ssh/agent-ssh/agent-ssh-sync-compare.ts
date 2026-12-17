@@ -40,16 +40,26 @@ export function createSyncIgnoreMatcher(patterns: readonly string[]) {
   return (path: string): boolean => !!path && matcher.ignores(path.replaceAll('\\', '/'))
 }
 
+type SyncPathFilter = (path: string, isDirectory?: boolean) => boolean
+
+export function createSyncPathFilter(
+  ignorePatterns: readonly string[],
+  includePatterns?: readonly string[]
+): SyncPathFilter {
+  const ignored = createSyncIgnoreMatcher(ignorePatterns)
+  if (!includePatterns?.length) {
+    return ignored
+  }
+  const included = createSyncIgnoreMatcher(includePatterns)
+  return (path, isDirectory) => ignored(path) || (!isDirectory && !included(path))
+}
+
 export const MTIME_TOLERANCE_MS = 2000
 const MAX_PREVIEW_CONFLICTS = 200
 const LOCAL_SCAN_CONCURRENCY = 16
 const REMOTE_SCAN_CONCURRENCY = 8
 
-export type SyncFileMeta = {
-  path: string
-  size: number
-  mtimeMs: number
-}
+export type SyncFileMeta = { path: string; size: number; mtimeMs: number }
 
 export type SyncBaselineEntry = {
   localSize: number
@@ -76,10 +86,7 @@ export type ScanResult = {
   directories?: Set<string>
 }
 
-type RemoteEntry = {
-  filename: string
-  attrs: Stats
-}
+type RemoteEntry = { filename: string; attrs: Stats }
 
 const safeName = (name: string): boolean =>
   name.length > 0 &&
@@ -135,7 +142,7 @@ function runScanQueue<T>(
 
 export async function scanLocalFiles(
   localRoot: string,
-  ignored: (path: string) => boolean,
+  ignored: SyncPathFilter,
   onFound?: (count: number) => void
 ): Promise<ScanResult> {
   const files = new Map<string, SyncFileMeta>()
@@ -161,7 +168,7 @@ export async function scanLocalFiles(
         const directory = child.isDirectory()
         if (
           !safeName(child.name) ||
-          ignored(path) ||
+          ignored(path, directory) ||
           child.isSymbolicLink() ||
           (!directory && !child.isFile())
         ) {
@@ -193,7 +200,7 @@ function isMissingRemoteRoot(error: unknown): boolean {
 export async function scanRemoteFiles(
   sftp: SFTPWrapper,
   remoteRoot: string,
-  ignored: (path: string) => boolean,
+  ignored: SyncPathFilter,
   touch: () => void,
   onFound?: (count: number) => void
 ): Promise<ScanResult> {
@@ -219,21 +226,18 @@ export async function scanRemoteFiles(
         continue
       }
       const path = posix.join(directory, filename)
-      if (!safeName(filename) || ignored(path) || attrs.isSymbolicLink()) {
+      const isDirectory = attrs.isDirectory()
+      if (!safeName(filename) || ignored(path, isDirectory) || attrs.isSymbolicLink()) {
         skipped += 1
-        continue
-      }
-      if (attrs.isDirectory()) {
+      } else if (isDirectory) {
         enqueue(path)
-        continue
-      }
-      if (!attrs.isFile()) {
+      } else if (attrs.isFile()) {
+        files.set(path, { path, size: attrs.size, mtimeMs: attrs.mtime * 1000 })
+        touch()
+        onFound?.(files.size)
+      } else {
         skipped += 1
-        continue
       }
-      files.set(path, { path, size: attrs.size, mtimeMs: attrs.mtime * 1000 })
-      touch()
-      onFound?.(files.size)
     }
   })
   return directories.size > 0 ? { files, skipped, directories } : { files, skipped }

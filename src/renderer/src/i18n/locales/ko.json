@@ -211,7 +211,19 @@
       "openLocalFolder": "로컬 폴더 열기",
       "copyRemotePath": "원격 경로 복사",
       "activityFilterAll": "전체",
-      "activityFilterErrors": "오류"
+      "activityFilterErrors": "오류",
+      "pollInterval": "자동 가져오기 주기",
+      "conflictPolicyLabel": "충돌 자동 처리",
+      "conflictPolicy": {
+        "ask": "직접 선택 (Diff)",
+        "preferLocal": "로컬 우선",
+        "preferRemote": "서버 우선",
+        "keepBoth": "둘 다 보관"
+      },
+      "concurrency": "동시 전송 수",
+      "includePatterns": "포함 패턴 (쉼표 구분, 선택)",
+      "deleteLocalOnRemoteDelete": "원격 삭제 시 로컬 파일 삭제 (휴지통 이동)",
+      "preserveTimestamps": "수정한 날짜(mtime) 보존"
     }
   },
   "intranet": {

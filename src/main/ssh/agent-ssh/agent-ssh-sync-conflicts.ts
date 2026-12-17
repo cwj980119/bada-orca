@@ -14,10 +14,60 @@ import {
   localInfo,
   preserveLocalMtime,
   safeLocalTarget,
+  trashLocalSyncFile,
   updateSyncBaseline,
   uploadSyncFile,
+  type LocalDirCache,
   type SyncTransferRuntime
 } from './agent-ssh-sync-file-ops'
+import { MTIME_TOLERANCE_MS, type SyncFileMeta } from './agent-ssh-sync-compare'
+
+export async function pruneLocallyDeletedRemoteFiles(
+  r: SyncTransferRuntime,
+  localFiles: ReadonlyMap<string, SyncFileMeta>,
+  remoteFiles: ReadonlyMap<string, SyncFileMeta>,
+  localCache: LocalDirCache,
+  heartbeat: () => void,
+  onDeleted: (path: string) => void,
+  onError: (path: string, error: unknown) => void
+): Promise<void> {
+  const { state, baseline } = r
+  if (!state.profile.deleteLocalOnRemoteDelete || !baseline) {
+    return
+  }
+  const { localRoot } = state.profile
+  for (const [path, base] of baseline) {
+    const local = localFiles.get(path)
+    if (
+      remoteFiles.has(path) ||
+      !local ||
+      local.size !== base.localSize ||
+      Math.abs(local.mtimeMs - base.localMtimeMs) > MTIME_TOLERANCE_MS
+    ) {
+      continue
+    }
+    heartbeat()
+    try {
+      if (!(await safeLocalTarget(localRoot, path, localCache))) {
+        continue
+      }
+      const current = await localInfo(join(localRoot, path))
+      if (!current || current.size !== local.size || current.mtimeMs !== local.mtimeMs) {
+        continue
+      }
+      heartbeat()
+      r.pulled.set(path, Date.now())
+      await trashLocalSyncFile(join(localRoot, path))
+      baseline.delete(path)
+      clearSyncConflict(r, path)
+      state.lastSyncedAt = Date.now()
+      onDeleted(path)
+    } catch (error) {
+      r.pulled.delete(path)
+      onError(path, error)
+    }
+  }
+}
 
 const MAX_DIFF_BYTES = 512 * 1024
 

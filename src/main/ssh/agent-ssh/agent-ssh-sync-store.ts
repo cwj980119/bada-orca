@@ -3,6 +3,8 @@ import { watch } from 'node:fs'
 import { lstat, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import {
+  DEFAULT_SFTP_CONCURRENCY,
+  DEFAULT_SFTP_POLL_INTERVAL_MS,
   DEFAULT_SFTP_SYNC_IGNORES,
   agentSshSyncProfileInput,
   syncModeFlags,
@@ -12,7 +14,7 @@ import {
 } from '../../../shared/remote-runtime/ssh/agent-ssh-sync'
 import {
   createSerialQueue,
-  createSyncIgnoreMatcher,
+  createSyncPathFilter,
   toPosixRelativePath
 } from './agent-ssh-sync-compare'
 
@@ -27,7 +29,7 @@ export function createSyncRuntimeBase(input: unknown) {
   }
   return {
     state,
-    ignored: createSyncIgnoreMatcher(profile.ignorePatterns),
+    ignored: createSyncPathFilter(profile.ignorePatterns, profile.includePatterns),
     timers: new Map<string, ReturnType<typeof setTimeout>>(),
     pulled: new Map<string, number>(),
     locallyDeleted: new Map<string, number>(),
@@ -150,8 +152,14 @@ export function normalizeSyncProfileInput(input: unknown): AgentSshSyncProfile {
     ...data,
     id: data.id ?? randomUUID(),
     ignorePatterns: data.ignorePatterns ?? [...DEFAULT_SFTP_SYNC_IGNORES],
+    includePatterns: data.includePatterns ?? [],
     ...syncModeFlags(mode),
-    deleteRemoteOnLocalDelete: data.deleteRemoteOnLocalDelete ?? false
+    deleteRemoteOnLocalDelete: data.deleteRemoteOnLocalDelete ?? false,
+    deleteLocalOnRemoteDelete: data.deleteLocalOnRemoteDelete ?? false,
+    pollIntervalMs: data.pollIntervalMs ?? DEFAULT_SFTP_POLL_INTERVAL_MS,
+    conflictPolicy: data.conflictPolicy ?? 'ask',
+    preserveTimestamps: data.preserveTimestamps ?? true,
+    concurrency: data.concurrency ?? DEFAULT_SFTP_CONCURRENCY
   }
 }
 

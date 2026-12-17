@@ -35,7 +35,7 @@ export type { SyncWatchChange }
 
 export type SyncTransferRuntime = {
   state: AgentSshSyncState
-  ignored: (path: string) => boolean
+  ignored: (path: string, isDirectory?: boolean) => boolean
   timers: Map<string, ReturnType<typeof setTimeout>>
   pulled: Map<string, number>
   baseline?: Map<string, SyncBaselineEntry>
@@ -103,6 +103,7 @@ export async function runAgentSshSyncTransfer(
 ): Promise<AgentSshSyncTransferResult> {
   const { state } = r
   const { remoteRoot, serverName } = state.profile
+  const concurrency = Math.max(1, Math.min(32, state.profile.concurrency || TRANSFER_CONCURRENCY))
   const result: AgentSshSyncTransferResult = { uploaded: 0, downloaded: 0, skipped: 0, errors: [] }
   const up = direction === 'up'
   const full = batch === undefined
@@ -240,9 +241,7 @@ export async function runAgentSshSyncTransfer(
           }
         }
       }
-      await Promise.all(
-        Array.from({ length: Math.min(TRANSFER_CONCURRENCY, files.length) }, worker)
-      )
+      await Promise.all(Array.from({ length: Math.min(concurrency, files.length) }, worker))
     })
   } catch (error) {
     if (!signal?.aborted) {

@@ -40,6 +40,12 @@ type ConflictDialogState = {
 const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error)
 
+const parsePatterns = (value: string): string[] =>
+  value
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean)
+
 function SyncPanelContent({ api, serverName, currentRemoteDir }: Props & { api: AgentSshSyncApi }) {
   const t = useTranslate()
   const [states, setStates] = useState<AgentSshSyncState[] | null>(null)
@@ -80,10 +86,8 @@ function SyncPanelContent({ api, serverName, currentRemoteDir }: Props & { api: 
 
   const profiles = states?.filter(({ profile }) => profile.serverName === serverName)
   const firstProfile = profiles?.[0]
-  const activeCount = profiles?.filter((state) => state.watching && !state.paused).length ?? 0
-  const refreshing = Boolean(
-    pendingAction || profiles?.some((state) => state.checking || state.syncing)
-  )
+  const activeCount = profiles?.filter((s) => s.watching && !s.paused).length ?? 0
+  const refreshing = Boolean(pendingAction || profiles?.some((s) => s.checking || s.syncing))
   const blocked = busy || Boolean(draft) || Boolean(conflictDialog)
   const canCheck = firstProfile && !blocked && !firstProfile.checking && !firstProfile.syncing
   const checkLabel = t('agentSsh.sync.checkNow', 'Check now')
@@ -283,17 +287,14 @@ function SyncPanelContent({ api, serverName, currentRemoteDir }: Props & { api: 
             }
             onSave={() =>
               run(async () => {
+                const { ignores, includes, ...rest } = draft
                 const next = await api.save({
-                  id: draft.id,
+                  ...rest,
                   serverName,
-                  localRoot: draft.localRoot.trim(),
-                  remoteRoot: draft.remoteRoot.trim(),
-                  ignorePatterns: draft.ignores
-                    .split(',')
-                    .map((item) => item.trim())
-                    .filter(Boolean),
-                  syncMode: draft.syncMode,
-                  deleteRemoteOnLocalDelete: draft.deleteRemoteOnLocalDelete
+                  localRoot: rest.localRoot.trim(),
+                  remoteRoot: rest.remoteRoot.trim(),
+                  ignorePatterns: parsePatterns(ignores),
+                  includePatterns: parsePatterns(includes)
                 })
                 setStates(next)
                 setDraft(null)
@@ -404,12 +405,11 @@ function SyncPanelContent({ api, serverName, currentRemoteDir }: Props & { api: 
 export function AgentSshSyncPanel(props: Props) {
   const t = useTranslate()
   const api: AgentSshSyncApi | undefined = window.api?.ssh?.agentSync
-  if (!api) {
-    return (
-      <p className="p-3 text-xs text-muted-foreground">
-        {t('agentSsh.sync.unavailable', 'SFTP sync is unavailable.')}
-      </p>
-    )
-  }
-  return <SyncPanelContent key={props.serverName} {...props} api={api} />
+  return api ? (
+    <SyncPanelContent key={props.serverName} {...props} api={api} />
+  ) : (
+    <p className="p-3 text-xs text-muted-foreground">
+      {t('agentSsh.sync.unavailable', 'SFTP sync is unavailable.')}
+    </p>
+  )
 }

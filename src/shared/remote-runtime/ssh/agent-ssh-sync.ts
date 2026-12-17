@@ -2,6 +2,9 @@ import { z } from 'zod'
 import { agentSshName } from './agent-ssh'
 import { agentSshSftpPath } from './agent-ssh-sftp'
 
+export const DEFAULT_SFTP_POLL_INTERVAL_MS = 5000
+export const DEFAULT_SFTP_CONCURRENCY = 12
+
 export const DEFAULT_SFTP_SYNC_IGNORES = [
   '.git',
   'node_modules',
@@ -17,6 +20,14 @@ export const DEFAULT_SFTP_SYNC_IGNORES = [
 export const agentSshSyncDirection = z.enum(['up', 'down'])
 export const agentSshSyncMode = z.enum(['manual', 'upload-only', 'pull-only', 'bidirectional'])
 export type AgentSshSyncMode = z.infer<typeof agentSshSyncMode>
+
+export const agentSshSyncConflictPolicy = z.enum([
+  'ask',
+  'prefer-local',
+  'prefer-remote',
+  'keep-both'
+])
+export type AgentSshSyncConflictPolicy = z.infer<typeof agentSshSyncConflictPolicy>
 
 export function syncModeFromFlags(autoUpload: boolean, autoPull: boolean): AgentSshSyncMode {
   return autoUpload
@@ -46,19 +57,31 @@ export const agentSshSyncProfile = z.object({
     .refine((value) => !value.includes('\0'), 'Local paths cannot contain NUL bytes.'),
   remoteRoot: agentSshSftpPath,
   ignorePatterns: z.array(z.string()),
+  includePatterns: z.array(z.string()),
   syncMode: agentSshSyncMode,
   autoUpload: z.boolean(),
   autoPull: z.boolean(),
-  deleteRemoteOnLocalDelete: z.boolean()
+  deleteRemoteOnLocalDelete: z.boolean(),
+  deleteLocalOnRemoteDelete: z.boolean(),
+  pollIntervalMs: z.number().int().min(1000).max(300_000),
+  conflictPolicy: agentSshSyncConflictPolicy,
+  preserveTimestamps: z.boolean(),
+  concurrency: z.number().int().min(1).max(32)
 })
 
 export const agentSshSyncProfileInput = agentSshSyncProfile.partial({
   id: true,
   ignorePatterns: true,
+  includePatterns: true,
   syncMode: true,
   autoUpload: true,
   autoPull: true,
-  deleteRemoteOnLocalDelete: true
+  deleteRemoteOnLocalDelete: true,
+  deleteLocalOnRemoteDelete: true,
+  pollIntervalMs: true,
+  conflictPolicy: true,
+  preserveTimestamps: true,
+  concurrency: true
 })
 
 export const agentSshSyncEvent = z.object({

@@ -7,7 +7,12 @@ import {
   type createSerialQueue,
   type SyncFileMeta
 } from './agent-ssh-sync-compare'
-import { clearSyncConflict, recordSyncConflict } from './agent-ssh-sync-conflicts'
+import {
+  clearSyncConflict,
+  pruneLocallyDeletedRemoteFiles,
+  recordSyncConflict,
+  resolveAgentSshSyncConflict
+} from './agent-ssh-sync-conflicts'
 import { scanRemoteWithFastPath } from './agent-ssh-sync-fast-scan'
 import {
   createLocalDirCache,
@@ -17,6 +22,7 @@ import {
   SYNC_CONFLICT_MESSAGE,
   TRANSFER_CONCURRENCY,
   updateSyncBaseline,
+  uploadSyncFile,
   type SyncTransferRuntime
 } from './agent-ssh-sync-file-ops'
 
@@ -62,7 +68,7 @@ export function scheduleAutoPull(r: PollRuntime, publish: () => void, immediate 
           }
         })
     },
-    immediate ? 150 : AUTO_PULL_INTERVAL_MS
+    immediate ? 150 : r.state.profile.pollIntervalMs || AUTO_PULL_INTERVAL_MS
   )
   r.pollTimer.unref?.()
 }
@@ -100,24 +106,27 @@ export async function runAgentSshAutoPullPoll(
 ): Promise<void> {
   const { state } = r
   const { serverName, localRoot, remoteRoot } = state.profile
+  const concurrency = Math.max(1, Math.min(32, state.profile.concurrency || TRANSFER_CONCURRENCY))
+  const conflictPolicy = state.profile.conflictPolicy ?? 'ask'
+  const keepBothPaths: string[] = []
   const baseline = (r.baseline ??= new Map())
   let progress: AgentSshSyncProgress | undefined
-  function record(relativePath: string, detail?: string) {
+  function record(relativePath: string, detail?: string, direction: 'up' | 'down' = 'down') {
     if (detail !== undefined) {
       state.lastError = detail
     }
     state.recentEvents.unshift({
       timestamp: Date.now(),
-      direction: 'down',
+      direction,
       relativePath,
       status: detail === undefined ? 'ok' : 'error',
       detail
     })
     state.recentEvents.splice(100)
   }
-  function failure(path: string, error: unknown) {
+  function failure(path: string, error: unknown, direction: 'up' | 'down' = 'down') {
     if (!signal?.aborted) {
-      record(path, error instanceof Error ? error.message : String(error))
+      record(path, error instanceof Error ? error.message : String(error), direction)
     }
   }
   try {
@@ -146,6 +155,7 @@ export async function runAgentSshAutoPullPoll(
       const localCache = createLocalDirCache()
       heartbeat()
       const downloads: SyncFileMeta[] = []
+      const overwrite = new Set<string>()
       for (const [path, remote] of remoteFiles) {
         const local = localFiles.get(path)
         const base = baseline.get(path)
@@ -172,12 +182,43 @@ export async function runAgentSshAutoPullPoll(
             : local.size !== remote.size || local.mtimeMs > remote.mtimeMs + MTIME_TOLERANCE_MS)
         )
         if (remoteChanged && localChanged) {
-          recordSyncConflict(r, path)
-          record(path, SYNC_CONFLICT_MESSAGE)
-        } else if (remoteChanged && (await safeLocalTarget(localRoot, path, localCache))) {
+          if (conflictPolicy === 'ask') {
+            recordSyncConflict(r, path)
+            record(path, SYNC_CONFLICT_MESSAGE)
+            continue
+          }
+          if (conflictPolicy === 'keep-both') {
+            keepBothPaths.push(path)
+            continue
+          }
+          if (conflictPolicy === 'prefer-local') {
+            heartbeat()
+            try {
+              if (await uploadSyncFile(r, sftp, path, true, context.dirCache, heartbeat, signal)) {
+                clearSyncConflict(r, path)
+                state.lastSyncedAt = Date.now()
+                record(path, undefined, 'up')
+              }
+            } catch (error) {
+              failure(path, error, 'up')
+            }
+            continue
+          }
+          overwrite.add(path)
+        }
+        if (remoteChanged && (await safeLocalTarget(localRoot, path, localCache))) {
           downloads.push(remote)
         }
       }
+      await pruneLocallyDeletedRemoteFiles(
+        r,
+        localFiles,
+        remoteFiles,
+        localCache,
+        heartbeat,
+        (path) => record(path),
+        (path, error) => failure(path, error)
+      )
       heartbeat()
       if (downloads.length === 0) {
         return
@@ -216,7 +257,9 @@ export async function runAgentSshAutoPullPoll(
           activeProgress.currentFile = file.path
           report()
           try {
-            const expected = { local: localFiles.get(file.path) }
+            const expected = overwrite.has(file.path)
+              ? undefined
+              : { local: localFiles.get(file.path) }
             if (await downloadSyncFile(r, sftp, file, touch, signal, expected, localCache)) {
               clearSyncConflict(r, file.path)
               state.lastSyncedAt = Date.now()
@@ -231,10 +274,17 @@ export async function runAgentSshAutoPullPoll(
           }
         }
       }
-      await Promise.all(
-        Array.from({ length: Math.min(TRANSFER_CONCURRENCY, downloads.length) }, worker)
-      )
+      await Promise.all(Array.from({ length: Math.min(concurrency, downloads.length) }, worker))
     })
+    for (const path of keepBothPaths) {
+      signal?.throwIfAborted()
+      try {
+        await resolveAgentSshSyncConflict(r, path, 'keep-both', publish)
+        state.lastSyncedAt = Date.now()
+      } catch (error) {
+        failure(path, error)
+      }
+    }
   } catch (error) {
     failure('.', error)
   } finally {

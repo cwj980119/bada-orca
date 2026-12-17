@@ -86,7 +86,7 @@ export function seedRemoteDirCache(cache: PooledRemoteDirCache, dirs?: Iterable<
 export async function scanRemoteWithFastPath(
   sftp: SFTPWrapper,
   remoteRoot: string,
-  ignored: (path: string) => boolean,
+  ignored: (path: string, isDirectory?: boolean) => boolean,
   touch: () => void,
   context: PooledSftpContext,
   onFound?: (count: number) => void
@@ -109,10 +109,13 @@ export function shellQuotePosix(value: string): string {
   return `'${value.replaceAll("'", "'\\''")}'`
 }
 
-function buildScanCommand(remoteRoot: string, ignored: (path: string) => boolean): string {
+function buildScanCommand(
+  remoteRoot: string,
+  ignored: (path: string, isDirectory?: boolean) => boolean
+): string {
   const root = /^[-!(]/.test(remoteRoot) ? `./${remoteRoot}` : remoteRoot
   const pruneNames = ['.git', 'node_modules']
-    .filter((name) => ignored(name))
+    .filter((name) => ignored(name, true))
     .map((name) => `-name ${shellQuotePosix(name)}`)
   const prune = pruneNames.length ? `-type d \\( ${pruneNames.join(' -o ')} \\) -prune -o ` : ''
   return (
@@ -134,7 +137,7 @@ function safeSegment(name: string): boolean {
 export async function tryFastRemoteScan(
   exec: FastScanExec,
   remoteRoot: string,
-  ignored: (path: string) => boolean,
+  ignored: (path: string, isDirectory?: boolean) => boolean,
   touch: () => void,
   onFound?: (count: number) => void
 ): Promise<ScanResult | null> {
@@ -190,7 +193,7 @@ export async function tryFastRemoteScan(
       continue
     }
     const path = posix.normalize(relativePath)
-    if (ignored(path)) {
+    if (ignored(path, kind === 'D')) {
       skipped += 1
       continue
     }
