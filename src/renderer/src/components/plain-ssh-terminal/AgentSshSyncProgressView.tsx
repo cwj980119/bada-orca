@@ -205,29 +205,38 @@ export function AgentSshSyncLog({
       <h4 className="text-xs font-medium text-muted-foreground">
         {t('agentSsh.sync.recentEvents', 'Recent activity')}
       </h4>
-      <ul className="scrollbar-sleek max-h-32 space-y-1 overflow-y-auto text-xs">
+      <ul className="scrollbar-sleek max-h-36 space-y-1 overflow-y-auto pr-2 text-xs">
         {events.map((event) => {
           const up = event.direction === 'up'
           const failed = event.status === 'error'
           const Icon = up ? ArrowUp : ArrowDown
           return (
-            <li key={`${event.timestamp}-${event.direction}-${event.relativePath}-${event.status}`}>
-              <div className="flex min-w-0 items-center gap-1.5">
-                <Icon className="size-3 shrink-0" aria-hidden="true" />
+            <li
+              key={`${event.timestamp}-${event.direction}-${event.relativePath}-${event.status}`}
+              className="py-0.5"
+            >
+              <div className="flex min-w-0 items-center gap-1.5 leading-snug">
+                <Icon className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <span className="sr-only">
                   {up
                     ? t('agentSsh.sync.upload', 'Upload')
                     : t('agentSsh.sync.download', 'Download')}
                 </span>
                 <span className="min-w-0 flex-1 truncate font-mono" title={event.relativePath}>
-                  {event.relativePath}
+                  {compactPathTail(event.relativePath, 3)}
                 </span>
-                <span className={failed ? 'text-destructive' : 'text-muted-foreground'}>
+                <span
+                  className={`shrink-0 whitespace-nowrap ${
+                    failed ? 'text-destructive' : 'text-muted-foreground'
+                  }`}
+                >
                   {failed ? t('agentSsh.sync.error', 'Error') : t('agentSsh.sync.ok', 'OK')}
                 </span>
               </div>
               {failed && event.detail && (
-                <p className="break-words pl-4 text-destructive">{event.detail}</p>
+                <p className="mt-0.5 pl-4 leading-snug text-destructive [overflow-wrap:anywhere]">
+                  {event.detail}
+                </p>
               )}
             </li>
           )

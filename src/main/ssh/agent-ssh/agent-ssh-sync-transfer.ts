@@ -1,5 +1,5 @@
-import { lstat, mkdir, utimes } from 'node:fs/promises'
-import { dirname, join, posix } from 'node:path'
+import { lstat } from 'node:fs/promises'
+import { join, posix } from 'node:path'
 import type { SFTPWrapper } from 'ssh2'
 import type {
   AgentSshSyncDirection,
@@ -12,6 +12,7 @@ import type {
 import { lookupAgentSsh } from './agent-ssh-registry'
 import { ensureAgentSshRemoteDir } from './agent-ssh-sftp'
 import { withPooledAgentSshSftp } from './agent-ssh-sftp-pool'
+import { downloadSyncFile, localInfo, updateSyncBaseline } from './agent-ssh-sync-autopull'
 import {
   buildSyncComparisonPlan,
   scanLocalFiles,
@@ -19,11 +20,22 @@ import {
   type SyncFileMeta
 } from './agent-ssh-sync-compare'
 
+export { runAgentSshAutoPullPoll } from './agent-ssh-sync-autopull'
+
 export type SyncTransferRuntime = {
   state: AgentSshSyncState
   ignored: (path: string) => boolean
   timers: Map<string, ReturnType<typeof setTimeout>>
   pulled: Map<string, number>
+  baseline?: Map<
+    string,
+    {
+      localSize: number
+      localMtimeMs: number
+      remoteSize: number
+      remoteMtimeMs: number
+    }
+  >
 }
 
 const TRANSFER_CONCURRENCY = 4
@@ -34,15 +46,6 @@ function errorText(error: unknown): string {
 
 function operation(run: (done: (error?: Error | null) => void) => void): Promise<void> {
   return new Promise<void>((resolve, reject) => run((error) => (error ? reject(error) : resolve())))
-}
-
-async function localInfo(path: string) {
-  return lstat(path).catch((error: NodeJS.ErrnoException) => {
-    if (error.code !== 'ENOENT') {
-      throw error
-    }
-    return undefined
-  })
 }
 
 async function compare(
@@ -114,20 +117,6 @@ function completeFile(progress: AgentSshSyncProgress, size: number) {
   } else {
     delete progress.estimatedRemainingMs
   }
-}
-
-async function safeLocalTarget(root: string, path: string): Promise<boolean> {
-  let current = root
-  for (const part of path.split('/')) {
-    if (!part || part === '.' || part === '..' || /[\\:\0]/.test(part)) {
-      return false
-    }
-    current = join(current, part)
-    if ((await localInfo(current))?.isSymbolicLink()) {
-      return false
-    }
-  }
-  return true
 }
 
 export async function runAgentSshSyncTransfer(
@@ -219,11 +208,13 @@ export async function runAgentSshSyncTransfer(
       progress.totalFiles = files.length
       progress.totalBytes = files.reduce((sum, file) => sum + file.size, 0)
       report(true)
-      async function transfer({ path, mtimeMs }: SyncFileMeta) {
+      async function transfer(file: SyncFileMeta) {
+        const { path } = file
         const local = join(localRoot, path)
         const remote = posix.join(remoteRoot, path)
         if (remove) {
           await operation((done) => sftp.unlink(remote, done))
+          r.baseline?.delete(path)
         } else if (up) {
           await ensureAgentSshRemoteDir(sftp, posix.dirname(remote))
           const info = await lstat(local)
@@ -235,27 +226,28 @@ export async function runAgentSshSyncTransfer(
           await operation((done) => sftp.fastPut(local, remote, { step: touch }, done))
           touch()
           const time = Math.floor(info.mtimeMs / 1000)
-          await operation((done) => sftp.utimes(remote, time, time, done)).catch(() => undefined)
+          const preserved = await operation((done) => sftp.utimes(remote, time, time, done)).then(
+            () => true,
+            () => false
+          )
+          const remoteInfo = preserved
+            ? { size: info.size, mtimeMs: time * 1000 }
+            : await new Promise<Pick<SyncFileMeta, 'size' | 'mtimeMs'> | undefined>((resolve) => {
+                sftp.lstat(remote, (error, attrs) => {
+                  resolve(error ? undefined : { size: attrs.size, mtimeMs: attrs.mtime * 1000 })
+                })
+              })
+          if (remoteInfo) {
+            updateSyncBaseline(r, path, info, remoteInfo)
+          } else {
+            r.baseline?.delete(path)
+          }
           result.uploaded++
-        } else {
-          if (!(await safeLocalTarget(localRoot, path))) {
-            result.skipped++
-            return
-          }
-          await mkdir(dirname(local), { recursive: true })
-          signal?.throwIfAborted()
-          clearTimeout(r.timers.get(path))
-          r.timers.delete(path)
-          r.pulled.set(path, Infinity)
-          try {
-            await operation((done) => sftp.fastGet(remote, local, { step: touch }, done))
-            touch()
-            const time = new Date(mtimeMs)
-            await utimes(local, time, time).catch(() => undefined)
-          } finally {
-            r.pulled.set(path, Date.now())
-          }
+        } else if (await downloadSyncFile(r, sftp, file, touch, signal)) {
           result.downloaded++
+        } else {
+          result.skipped++
+          return
         }
         record(path)
       }

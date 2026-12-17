@@ -27,6 +27,7 @@ export const agentSshSyncProfile = z.object({
   remoteRoot: agentSshSftpPath,
   ignorePatterns: z.array(z.string()),
   autoUpload: z.boolean(),
+  autoPull: z.boolean(),
   deleteRemoteOnLocalDelete: z.boolean()
 })
 
@@ -34,6 +35,7 @@ export const agentSshSyncProfileInput = agentSshSyncProfile.partial({
   id: true,
   ignorePatterns: true,
   autoUpload: true,
+  autoPull: true,
   deleteRemoteOnLocalDelete: true
 })
 
@@ -115,6 +117,7 @@ export type AgentSshSyncApi = {
   startWatch: (id: string) => Promise<AgentSshSyncState[]>
   stopWatch: (id: string) => Promise<AgentSshSyncState[]>
   setPaused: (id: string, paused: boolean) => Promise<AgentSshSyncState[]>
+  setAutoPull: (id: string, autoPull: boolean) => Promise<AgentSshSyncState[]>
   preview: (id: string, direction: AgentSshSyncDirection) => Promise<AgentSshSyncPreview>
   push: (id: string, options?: AgentSshSyncRunOptions) => Promise<AgentSshSyncTransferResult>
   pull: (id: string, options?: AgentSshSyncRunOptions) => Promise<AgentSshSyncTransferResult>

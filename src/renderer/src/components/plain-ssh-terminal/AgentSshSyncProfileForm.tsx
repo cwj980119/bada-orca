@@ -12,6 +12,7 @@ export type AgentSshSyncDraft = {
   remoteRoot: string
   ignores: string
   autoUpload: boolean
+  autoPull: boolean
   deleteRemoteOnLocalDelete: boolean
 }
 
@@ -124,6 +125,25 @@ export function AgentSshSyncProfileForm({
           onCheckedChange={(checked) => onChange({ ...draft, autoUpload: checked === true })}
         />
         <label htmlFor={`${id}-auto`}>{t('agentSsh.sync.autoUpload', 'Auto-upload on save')}</label>
+      </div>
+      <div className="space-y-1">
+        <div className="flex items-center gap-2">
+          <Checkbox
+            id={`${id}-auto-pull`}
+            disabled={busy}
+            checked={draft.autoPull}
+            onCheckedChange={(checked) => onChange({ ...draft, autoPull: checked === true })}
+          />
+          <label htmlFor={`${id}-auto-pull`}>
+            {t('agentSsh.sync.autoPull', 'Auto-pull server changes (every 5s)')}
+          </label>
+        </div>
+        <p className="pl-6 text-[11px] leading-snug text-muted-foreground">
+          {t(
+            'agentSsh.sync.autoPullHelp',
+            'Downloads server-only edits automatically. Files modified on both sides are flagged as conflicts without overwriting.'
+          )}
+        </p>
       </div>
       <div className="flex justify-end gap-1">
         <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={onCancel}>

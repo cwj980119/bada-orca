@@ -169,7 +169,11 @@
       "overwriteAll": "Overwrite all ({{count}})",
       "startTransfer": "Start sync ({{count}})",
       "stop": "Stop",
-      "stopSync": "Stop sync"
+      "stopSync": "Stop sync",
+      "autoPull": "Auto-pull server changes (every 5s)",
+      "autoPullHelp": "Downloads server-only edits automatically. Files modified on both sides are flagged as conflicts without overwriting.",
+      "autoPullOn": "Auto-pull: ON",
+      "autoPullOff": "Auto-pull: OFF"
     }
   },
   "intranet": {

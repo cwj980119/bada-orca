@@ -30,6 +30,7 @@ import {
   pushAgentSshSync,
   removeAgentSshSyncProfile,
   saveAgentSshSyncProfile,
+  setAgentSshSyncAutoPull,
   setAgentSshSyncPaused,
   startAgentSshSyncWatch,
   stopAgentSshSyncWatch,
@@ -167,6 +168,9 @@ export function registerAgentSshSftpHandlers(
   handle('ssh:agentSyncStopWatch', (_, id) => stopAgentSshSyncWatch(String(id ?? '')))
   handle('ssh:agentSyncSetPaused', (_, id, paused) =>
     setAgentSshSyncPaused(String(id ?? ''), Boolean(paused))
+  )
+  handle('ssh:agentSyncSetAutoPull', (_, id, autoPull) =>
+    setAgentSshSyncAutoPull(String(id ?? ''), Boolean(autoPull))
   )
   handle('ssh:agentSyncPreview', (_, id, direction) =>
     previewAgentSshSync(String(id ?? ''), direction === 'up' ? 'up' : 'down')

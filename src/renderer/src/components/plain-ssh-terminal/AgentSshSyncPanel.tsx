@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Download, Pause, Pencil, Play, Plus, Trash2, Upload } from 'lucide-react'
+import { Download, Pause, Pencil, Play, Plus, RefreshCw, Trash2, Upload } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/i18n/use-translate'
@@ -31,6 +31,7 @@ function createDraft(remoteDir: string, profile?: AgentSshSyncProfile): Draft {
     remoteRoot: profile?.remoteRoot ?? remoteDir,
     ignores: (profile?.ignorePatterns ?? DEFAULT_SFTP_SYNC_IGNORES).join(', '),
     autoUpload: profile?.autoUpload ?? true,
+    autoPull: profile?.autoPull ?? false,
     deleteRemoteOnLocalDelete: profile?.deleteRemoteOnLocalDelete ?? false
   }
 }
@@ -71,7 +72,7 @@ function ProfileCard({
   preview: AgentSshSyncPreview | null
   onConfirmChange: (value: boolean) => void
   onEdit: () => void
-  onAction: (action: 'push' | 'pull' | 'watch' | 'remove') => void
+  onAction: (action: 'push' | 'pull' | 'watch' | 'autoPull' | 'remove') => void
   onRunPreview: (options: AgentSshSyncRunOptions) => void
   onCancelPreview: () => void
   onCancelSync: () => void
@@ -130,6 +131,18 @@ function ProfileCard({
             : paused
               ? t('agentSsh.sync.resume', 'Resume')
               : t('agentSsh.sync.startWatch', 'Start watch')}
+        </Button>
+        <Button
+          size="sm"
+          variant={profile.autoPull ? 'secondary' : 'outline'}
+          aria-pressed={profile.autoPull}
+          disabled={disabled}
+          onClick={() => onAction('autoPull')}
+        >
+          <RefreshCw />
+          {profile.autoPull
+            ? t('agentSsh.sync.autoPullOn', 'Auto-pull: ON')
+            : t('agentSsh.sync.autoPullOff', 'Auto-pull: OFF')}
         </Button>
         <Button size="sm" variant="ghost" disabled={disabled} onClick={onEdit}>
           <Pencil />
@@ -279,6 +292,7 @@ function SyncPanelContent({ api, serverName, currentRemoteDir }: Props & { api: 
                   .map((item) => item.trim())
                   .filter(Boolean),
                 autoUpload: draft.autoUpload,
+                autoPull: draft.autoPull,
                 deleteRemoteOnLocalDelete: draft.deleteRemoteOnLocalDelete
               })
               setStates(next)
@@ -340,6 +354,8 @@ function SyncPanelContent({ api, serverName, currentRemoteDir }: Props & { api: 
                       ? await api.setPaused(id, !state.paused)
                       : await api.startWatch(id)
                   )
+                } else if (action === 'autoPull') {
+                  setStates(await api.setAutoPull(id, !state.profile.autoPull))
                 } else {
                   const direction = action === 'push' ? 'up' : 'down'
                   const preview = await api.preview(id, direction)

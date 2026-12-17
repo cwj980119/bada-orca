@@ -169,7 +169,11 @@
       "overwriteAll": "기준 쪽으로 전체 덮어쓰기 ({{count}})",
       "startTransfer": "동기화 시작 ({{count}})",
       "stop": "중지",
-      "stopSync": "동기화 중지"
+      "stopSync": "동기화 중지",
+      "autoPull": "서버 변경 자동 가져오기 (5초 주기)",
+      "autoPullHelp": "서버에서만 수정된 파일을 자동으로 로컬에 내려받습니다. 양쪽 모두 수정된 파일은 덮어쓰지 않고 충돌로 표시합니다.",
+      "autoPullOn": "자동 가져오기: 켜짐",
+      "autoPullOff": "자동 가져오기: 꺼짐"
     }
   },
   "intranet": {
