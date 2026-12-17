@@ -212,6 +212,7 @@ export async function runAgentSshSyncTransfer(
           return
         }
         clearSyncConflict(r, path)
+        state.lastSyncedAt = Date.now()
         record(path)
       }
       const pending = files.values()

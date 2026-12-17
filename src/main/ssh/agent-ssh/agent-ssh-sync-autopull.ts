@@ -67,6 +67,28 @@ export function scheduleAutoPull(r: PollRuntime, publish: () => void, immediate 
   r.pollTimer.unref?.()
 }
 
+export async function triggerAgentSshAutoPullNow(
+  r: PollRuntime,
+  publish: () => void
+): Promise<void> {
+  clearTimeout(r.pollTimer)
+  delete r.pollTimer
+  const controller = new AbortController()
+  r.pollController = controller
+  try {
+    await r.transferQueue(async () => {
+      if (!controller.signal.aborted) {
+        await runAgentSshAutoPullPoll(r, publish, controller.signal)
+      }
+    })
+  } finally {
+    if (r.pollController === controller) {
+      delete r.pollController
+      scheduleAutoPull(r, publish)
+    }
+  }
+}
+
 function matches(file: SyncFileMeta, size: number, mtimeMs: number): boolean {
   return file.size === size && Math.abs(file.mtimeMs - mtimeMs) <= MTIME_TOLERANCE_MS
 }
@@ -79,7 +101,6 @@ export async function runAgentSshAutoPullPoll(
   const { state } = r
   const { serverName, localRoot, remoteRoot } = state.profile
   const baseline = (r.baseline ??= new Map())
-  let changed = false
   let progress: AgentSshSyncProgress | undefined
   function record(relativePath: string, detail?: string) {
     if (detail !== undefined) {
@@ -93,7 +114,6 @@ export async function runAgentSshAutoPullPoll(
       detail
     })
     state.recentEvents.splice(100)
-    changed = true
   }
   function failure(path: string, error: unknown) {
     if (!signal?.aborted) {
@@ -102,6 +122,8 @@ export async function runAgentSshAutoPullPoll(
   }
   try {
     signal?.throwIfAborted()
+    state.checking = true
+    publish()
     await withPooledAgentSshSftp(lookupAgentSsh(serverName), async (sftp, touch, context) => {
       function heartbeat() {
         signal?.throwIfAborted()
@@ -197,6 +219,7 @@ export async function runAgentSshAutoPullPoll(
             const expected = { local: localFiles.get(file.path) }
             if (await downloadSyncFile(r, sftp, file, touch, signal, expected, localCache)) {
               clearSyncConflict(r, file.path)
+              state.lastSyncedAt = Date.now()
               record(file.path)
               activeProgress.completedBytes += file.size
             }
@@ -215,18 +238,19 @@ export async function runAgentSshAutoPullPoll(
   } catch (error) {
     failure('.', error)
   } finally {
+    state.checking = false
+    if (!signal?.aborted) {
+      state.lastCheckedAt = Date.now()
+    }
     if (progress && state.progress === progress) {
       state.syncing = false
       delete state.progress
-      changed = true
     }
     for (const [path, time] of r.pulled) {
       if (Date.now() - time >= 2000) {
         r.pulled.delete(path)
       }
     }
-    if (changed) {
-      publish()
-    }
+    publish()
   }
 }

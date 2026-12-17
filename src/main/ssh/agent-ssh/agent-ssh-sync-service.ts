@@ -9,7 +9,12 @@ import {
   type AgentSshSyncState
 } from '../../../shared/remote-runtime/ssh/agent-ssh-sync'
 import { pinAgentSshSftpPool } from './agent-ssh-sftp-pool'
-import { scheduleAutoPull, stopAutoPull, type SyncTransferRuntime } from './agent-ssh-sync-autopull'
+import {
+  scheduleAutoPull,
+  stopAutoPull,
+  triggerAgentSshAutoPullNow,
+  type SyncTransferRuntime
+} from './agent-ssh-sync-autopull'
 import {
   readAgentSshSyncConflictDiff,
   resolveAgentSshSyncConflict
@@ -274,6 +279,11 @@ export const pushAgentSshSync = (id: string, options?: AgentSshSyncRunOptions) =
   transfer(id, 'up', options)
 export const pullAgentSshSync = (id: string, options?: AgentSshSyncRunOptions) =>
   transfer(id, 'down', options)
+export const syncNowAgentSshSync = (id: string) =>
+  load().then(async () => {
+    await triggerAgentSshAutoPullNow(required(id), publish)
+    return snapshots()
+  })
 export const readAgentSshSyncConflict = (id: string, relativePath: string) =>
   load().then(() => readAgentSshSyncConflictDiff(required(id), relativePath))
 export const resolveAgentSshSyncConflictById = (

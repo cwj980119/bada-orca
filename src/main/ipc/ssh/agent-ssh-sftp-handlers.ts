@@ -1,5 +1,5 @@
 import { posix } from 'node:path'
-import { dialog, type BrowserWindow, type IpcMainInvokeEvent } from 'electron'
+import { dialog, shell, type BrowserWindow, type IpcMainInvokeEvent } from 'electron'
 import { isIntranetHostEntry } from '../../../shared/intranet/intranet-host-entry'
 import { isIntranetHost } from '../../../shared/intranet/intranet-network-policy'
 import {
@@ -41,7 +41,8 @@ import {
   setAgentSshSyncPaused,
   startAgentSshSyncWatch,
   stopAgentSshSyncWatch,
-  subscribeAgentSshSyncState
+  subscribeAgentSshSyncState,
+  syncNowAgentSshSync
 } from '../../ssh/agent-ssh/agent-ssh-sync-service'
 
 type SshIpcHandle = (
@@ -191,6 +192,17 @@ export function registerAgentSshSftpHandlers(
   handle('ssh:agentSyncPull', (_, id, options) =>
     pullAgentSshSync(String(id ?? ''), options && typeof options === 'object' ? options : undefined)
   )
+  handle('ssh:agentSyncNow', (_, id) => syncNowAgentSshSync(String(id ?? '')))
+  handle('ssh:agentSyncOpenLocalFolder', async (_, localRoot) => {
+    const target = String(localRoot ?? '').trim()
+    if (!target || target.includes('\0')) {
+      throw new Error('Invalid local folder path.')
+    }
+    const err = await shell.openPath(target)
+    if (err) {
+      throw new Error(err)
+    }
+  })
   handle('ssh:agentSyncReadConflictDiff', (_, id, relativePath) =>
     readAgentSshSyncConflict(String(id ?? ''), String(relativePath ?? ''))
   )

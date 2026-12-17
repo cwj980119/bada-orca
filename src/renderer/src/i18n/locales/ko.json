@@ -201,7 +201,17 @@
       "conflictIdentical": "두 파일의 내용이 동일합니다.",
       "resolveLocal": "로컬 유지 (업로드)",
       "resolveRemote": "서버 유지 (다운로드)",
-      "resolveKeepBoth": "둘 다 보관 (사본 저장)"
+      "resolveKeepBoth": "둘 다 보관 (사본 저장)",
+      "checkNow": "지금 확인",
+      "checkedAgo": "{{elapsed}} 전 확인",
+      "elapsedSeconds": "{{count}}초",
+      "elapsedMinutes": "{{count}}분",
+      "elapsedHours": "{{count}}시간",
+      "elapsedDays": "{{count}}일",
+      "openLocalFolder": "로컬 폴더 열기",
+      "copyRemotePath": "원격 경로 복사",
+      "activityFilterAll": "전체",
+      "activityFilterErrors": "오류"
     }
   },
   "intranet": {

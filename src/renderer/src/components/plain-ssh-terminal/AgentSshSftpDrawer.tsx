@@ -24,13 +24,17 @@ import {
 } from './AgentSshSftpToolbar'
 import { AgentSshSyncPanel } from './AgentSshSyncPanel'
 
-type DrawerProps = { serverName: string; onClose: () => void }
-
-export function AgentSshSftpDrawer({ serverName, onClose }: DrawerProps): React.JSX.Element {
-  return <ServerFiles key={serverName} serverName={serverName} onClose={onClose} />
+type DrawerProps = {
+  serverName: string
+  onClose: () => void
+  onOpenRemoteFile?: (remotePath: string) => void
 }
 
-function ServerFiles({ serverName, onClose }: DrawerProps): React.JSX.Element {
+export function AgentSshSftpDrawer(props: DrawerProps): React.JSX.Element {
+  return <ServerFiles key={props.serverName} {...props} />
+}
+
+function ServerFiles({ serverName, onClose, onOpenRemoteFile }: DrawerProps): React.JSX.Element {
   const t = useTranslate()
   const api: AgentSshSftpApi | undefined = window.api?.ssh?.agentSftp
   const generation = useRef(0)
@@ -61,14 +65,13 @@ function ServerFiles({ serverName, onClose }: DrawerProps): React.JSX.Element {
     setRemoving(null)
     setRenamingPath(null)
   }, [])
-
   const run = useCallback(
     <T,>(
       kind: Operation,
       action: (client: AgentSshSftpApi) => Promise<T>,
-      success: (result: T) => void
-    ): void => {
-      const request = ++generation.current
+      ok: (res: T) => void
+    ) => {
+      const req = ++generation.current
       if (!api) {
         setNotice({ kind: 'error', text: unavailable })
         setOperation(null)
@@ -78,21 +81,11 @@ function ServerFiles({ serverName, onClose }: DrawerProps): React.JSX.Element {
       setNotice(null)
       void runAsync(
         () => action(api),
-        (result) => {
-          if (generation.current === request) {
-            success(result)
-          }
-        },
-        (error) => {
-          if (generation.current === request) {
-            setNotice({ kind: 'error', text: formatSshErrorOrFallback(error, failed) })
-          }
-        },
-        () => {
-          if (generation.current === request) {
-            setOperation(null)
-          }
-        }
+        (res) => generation.current === req && ok(res),
+        (err) =>
+          generation.current === req &&
+          setNotice({ kind: 'error', text: formatSshErrorOrFallback(err, failed) }),
+        () => generation.current === req && setOperation(null)
       )
     },
     [api, failed, unavailable]
@@ -105,24 +98,22 @@ function ServerFiles({ serverName, onClose }: DrawerProps): React.JSX.Element {
       }
       const version = treeVersion.current
       pending.current.add(remotePath)
-      setLoadingPaths((previous) => new Set(previous).add(remotePath))
+      setLoadingPaths((prev) => new Set(prev).add(remotePath))
       void runAsync(
         () => api.list(serverName, remotePath),
-        (result) => {
+        (res) =>
+          version === treeVersion.current &&
+          setChildrenByPath((prev) => ({ ...prev, [remotePath]: sorted(res.entries) })),
+        (err) => {
           if (version === treeVersion.current) {
-            setChildrenByPath((previous) => ({ ...previous, [remotePath]: sorted(result.entries) }))
-          }
-        },
-        (error) => {
-          if (version === treeVersion.current) {
-            setExpandedPaths((previous) => without(previous, remotePath))
-            setNotice({ kind: 'error', text: formatSshErrorOrFallback(error, failed) })
+            setExpandedPaths((prev) => without(prev, remotePath))
+            setNotice({ kind: 'error', text: formatSshErrorOrFallback(err, failed) })
           }
         },
         () => {
           if (version === treeVersion.current) {
             pending.current.delete(remotePath)
-            setLoadingPaths((previous) => without(previous, remotePath))
+            setLoadingPaths((prev) => without(prev, remotePath))
           }
         }
       )
@@ -178,26 +169,45 @@ function ServerFiles({ serverName, onClose }: DrawerProps): React.JSX.Element {
     setSelectedDir(entry.path)
     setPath(entry.path)
     if (expandedPaths.has(entry.path)) {
-      setExpandedPaths((previous) => without(previous, entry.path))
+      setExpandedPaths((prev) => without(prev, entry.path))
       return
     }
-    setExpandedPaths((previous) => new Set(previous).add(entry.path))
+    setExpandedPaths((prev) => new Set(prev).add(entry.path))
     if (!childrenByPath[entry.path]) {
       loadFolder(entry.path)
     }
+  }
+  const remove = (entry: AgentSshSftpEntry): void =>
+    run(
+      'remove',
+      (client) =>
+        client.remove(serverName, entry.path, entry.kind === 'directory' ? 'directory' : 'file'),
+      () => {
+        setRemoving(null)
+        navigate(
+          cwd,
+          new Set(
+            [...expandedPaths].filter(
+              (item) => item !== entry.path && !item.startsWith(`${entry.path}/`)
+            )
+          )
+        )
+      }
+    )
+  const startCreate = (kind: Creation['kind']): void => {
+    clearActions()
+    setCreation(creation?.kind === kind ? null : { kind, name: '' })
   }
   const download = (remotePath: string): void => {
     if (!busy) {
       run(
         'download',
         (client) => client.downloadFile(serverName, remotePath),
-        (result) => {
-          if (result) {
-            status(
-              t('agentSsh.sftp.downloaded', 'Downloaded to {{path}}', { path: result.savedPath })
-            )
-          }
-        }
+        (result) =>
+          result &&
+          status(
+            t('agentSsh.sftp.downloaded', 'Downloaded to {{path}}', { path: result.savedPath })
+          )
       )
     }
   }
@@ -205,17 +215,17 @@ function ServerFiles({ serverName, onClose }: DrawerProps): React.JSX.Element {
     run(
       'upload',
       (client) => client.uploadFile(serverName, cwd),
-      (result) => {
-        if (result) {
-          refresh(
-            t('agentSsh.sftp.uploaded', 'Uploaded to {{path}}', { path: result.uploadedPath })
-          )
-        }
-      }
+      (result) =>
+        result &&
+        refresh(t('agentSsh.sftp.uploaded', 'Uploaded to {{path}}', { path: result.uploadedPath }))
     )
   }
   const openFile = (entry: AgentSshSftpEntry): void => {
     clearActions()
+    if (onOpenRemoteFile) {
+      onOpenRemoteFile(entry.path)
+      return
+    }
     run(
       'read',
       (client) => client.readFile(serverName, entry.path),
@@ -280,8 +290,13 @@ function ServerFiles({ serverName, onClose }: DrawerProps): React.JSX.Element {
         }
         clearActions()
         if (!entry && creation?.kind === 'file') {
-          setFile({ path: target, content: '', size: 0, binary: false, truncated: false })
-          setDraft('')
+          if (onOpenRemoteFile) {
+            navigate(cwd, expandedPaths)
+            onOpenRemoteFile(target)
+          } else {
+            setFile({ path: target, content: '', size: 0, binary: false, truncated: false })
+            setDraft('')
+          }
           return
         }
         const next = new Set(
@@ -294,26 +309,6 @@ function ServerFiles({ serverName, onClose }: DrawerProps): React.JSX.Element {
         navigate(cwd, next)
       }
     )
-  }
-  const remove = (entry: AgentSshSftpEntry): void => {
-    run(
-      'remove',
-      (client) =>
-        client.remove(serverName, entry.path, entry.kind === 'directory' ? 'directory' : 'file'),
-      () => {
-        setRemoving(null)
-        const next = new Set(
-          [...expandedPaths].filter(
-            (item) => item !== entry.path && !item.startsWith(`${entry.path}/`)
-          )
-        )
-        navigate(cwd, next)
-      }
-    )
-  }
-  const startCreate = (kind: Creation['kind']): void => {
-    clearActions()
-    setCreation(creation?.kind === kind ? null : { kind, name: '' })
   }
   return (
     <aside className="flex h-full min-h-0 w-96 max-w-full shrink-0 flex-col overflow-hidden border-l border-border bg-background">
@@ -330,78 +325,77 @@ function ServerFiles({ serverName, onClose }: DrawerProps): React.JSX.Element {
         onUpload={upload}
         onClose={onClose}
       />
-      {mode === 'sync' ? (
+      <div className={mode === 'sync' ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}>
         <AgentSshSyncPanel serverName={serverName} currentRemoteDir={selectedDir || cwd} />
-      ) : (
-        <>
-          <AgentSshSftpStatusBanners notice={notice} busy={busy} />
-          {file ? (
-            <AgentSshSftpFileEditor
-              file={file}
-              draft={draft}
-              saving={operation === 'save'}
-              onDraftChange={setDraft}
-              onSave={save}
-              onDownload={() => download(file.path)}
-              onBack={() => {
-                setFile(null)
-                setDraft('')
-                refresh()
-              }}
+      </div>
+      <div className={mode === 'files' ? 'flex min-h-0 flex-1 flex-col' : 'hidden'}>
+        <AgentSshSftpStatusBanners notice={notice} busy={busy} />
+        {file ? (
+          <AgentSshSftpFileEditor
+            file={file}
+            draft={draft}
+            saving={operation === 'save'}
+            onDraftChange={setDraft}
+            onSave={save}
+            onDownload={() => download(file.path)}
+            onBack={() => {
+              setFile(null)
+              setDraft('')
+              refresh()
+            }}
+          />
+        ) : (
+          <>
+            <AgentSshSftpPathControls
+              path={path}
+              creation={creation}
+              busy={busy}
+              onPathChange={setPath}
+              onNavigatePath={navigate}
+              onCreationNameChange={(value) =>
+                setCreation((prev) => (prev ? { ...prev, name: value } : null))
+              }
+              onSubmitCreation={submitName}
+              onCancelCreation={() => setCreation(null)}
             />
-          ) : (
-            <>
-              <AgentSshSftpPathControls
-                path={path}
-                creation={creation}
-                busy={busy}
-                onPathChange={setPath}
-                onNavigatePath={navigate}
-                onCreationNameChange={(value) =>
-                  setCreation((prev) => (prev ? { ...prev, name: value } : null))
-                }
-                onSubmitCreation={submitName}
-                onCancelCreation={() => setCreation(null)}
-              />
-              <AgentSshSftpEntryList
-                cwd={cwd}
-                entries={directory?.entries}
-                expandedPaths={expandedPaths}
-                childrenByPath={childrenByPath}
-                loadingPaths={loadingPaths}
-                busy={busy}
-                removing={removing}
-                renamingPath={renamingPath}
-                renameDraft={renameDraft}
-                onToggleFolder={toggleFolder}
-                onOpenFile={openFile}
-                onDownload={download}
-                onCopyPath={(remotePath) =>
-                  run(
-                    'copy',
-                    () => navigator.clipboard.writeText(remotePath),
-                    () => status(t('agentSsh.sftp.pathCopied', 'Path copied.'))
-                  )
-                }
-                onStartRename={(entry) => {
-                  clearActions()
-                  setRenamingPath(entry.path)
-                  setRenameDraft(entry.name)
-                }}
-                onRenameDraftChange={setRenameDraft}
-                onCommitRename={submitName}
-                onCancelRename={() => setRenamingPath(null)}
-                onStartRemove={(remotePath) => {
-                  clearActions()
-                  setRemoving(remotePath)
-                }}
-                onConfirmRemove={remove}
-                onCancelRemove={() => setRemoving(null)}
-              />
-            </>
-          )}
-        </>
-      )}
+            <AgentSshSftpEntryList
+              cwd={cwd}
+              entries={directory?.entries}
+              expandedPaths={expandedPaths}
+              childrenByPath={childrenByPath}
+              loadingPaths={loadingPaths}
+              busy={busy}
+              removing={removing}
+              renamingPath={renamingPath}
+              renameDraft={renameDraft}
+              onToggleFolder={toggleFolder}
+              onOpenFile={openFile}
+              onDownload={download}
+              onCopyPath={(remotePath) =>
+                run(
+                  'copy',
+                  () => navigator.clipboard.writeText(remotePath),
+                  () => status(t('agentSsh.sftp.pathCopied', 'Path copied.'))
+                )
+              }
+              onStartRename={(entry) => {
+                clearActions()
+                setRenamingPath(entry.path)
+                setRenameDraft(entry.name)
+              }}
+              onRenameDraftChange={setRenameDraft}
+              onCommitRename={submitName}
+              onCancelRename={() => setRenamingPath(null)}
+              onStartRemove={(remotePath) => {
+                clearActions()
+                setRemoving(remotePath)
+              }}
+              onConfirmRemove={remove}
+              onCancelRemove={() => setRemoving(null)}
+            />
+          </>
+        )}
+      </div>
     </aside>
   )
 }

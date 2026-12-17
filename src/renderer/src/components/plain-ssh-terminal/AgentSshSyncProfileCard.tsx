@@ -1,17 +1,21 @@
+import { useState } from 'react'
 import {
   AlertTriangle,
+  ArrowDown,
+  ArrowLeftRight,
+  ArrowUp,
   ChevronDown,
-  Download,
+  Copy,
+  FolderOpen,
   GitCompareArrows,
+  Loader2,
   MoreHorizontal,
   Pause,
   Pencil,
   Play,
   RefreshCw,
-  Trash2,
-  Upload
+  Trash2
 } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -30,20 +34,33 @@ import type {
 import { AgentSshSyncPreviewCard } from './AgentSshSyncPreviewCard'
 import { AgentSshSyncModePicker } from './AgentSshSyncProfileForm'
 import {
-  AgentSshSyncLog as SyncLog,
+  AgentSshSyncLastChecked as LastChecked,
+  AgentSshSyncLog,
   AgentSshSyncProgressCard,
-  CompactSyncPath,
   compactPathTail
 } from './AgentSshSyncProgressView'
+
+type PendingActionKind =
+  | 'preview-up'
+  | 'preview-down'
+  | 'push'
+  | 'pull'
+  | 'syncNow'
+  | 'mode'
+  | 'watch'
+  | 'remove'
 
 export function AgentSshSyncProfileCard({
   state,
   busy,
   confirming,
   preview,
+  pendingAction,
   onConfirmChange,
   onEdit,
   onAction,
+  onSyncNow,
+  onOpenLocalFolder,
   onSyncModeChange,
   onRunPreview,
   onCancelPreview,
@@ -54,9 +71,12 @@ export function AgentSshSyncProfileCard({
   busy: boolean
   confirming: boolean
   preview: AgentSshSyncPreview | null
+  pendingAction: { id: string; kind: PendingActionKind } | PendingActionKind | null
   onConfirmChange: (value: boolean) => void
   onEdit: () => void
   onAction: (action: 'push' | 'pull' | 'watch' | 'remove') => void
+  onSyncNow: () => void
+  onOpenLocalFolder: (localRoot: string) => void
   onSyncModeChange: (mode: AgentSshSyncMode) => void
   onRunPreview: (options: AgentSshSyncRunOptions) => void
   onCancelPreview: () => void
@@ -64,61 +84,122 @@ export function AgentSshSyncProfileCard({
   onInspectConflict: (relativePath: string) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const [expanded, setExpanded] = useState(false)
+  const [copyError, setCopyError] = useState(false)
   const { profile, syncing, watching, paused, lastError, conflicts, recentEvents } = state
+  const pending =
+    typeof pendingAction === 'string'
+      ? pendingAction
+      : pendingAction?.id === profile.id
+        ? pendingAction.kind
+        : null
   const active = watching && !paused
+  const checking = Boolean(state.checking || pending === 'syncNow')
+  const refreshing = syncing || checking
+  const pulling = pending === 'preview-down' || pending === 'pull'
+  const pushing = pending === 'preview-up' || pending === 'push'
+  const preparing = pending === 'preview-up' || pending === 'preview-down'
+  const disabled = busy || refreshing || Boolean(pending)
   const status = syncing
     ? t('agentSsh.sync.syncing', 'Syncing')
-    : paused
-      ? t('agentSsh.sync.paused', 'Paused')
-      : watching
-        ? t('agentSsh.sync.watching', 'Watching')
-        : t('agentSsh.sync.idle', 'Idle')
-  const disabled = busy || syncing
+    : preparing
+      ? t('agentSsh.sync.preparing', 'Preparing…')
+      : checking
+        ? t('agentSsh.sync.checking', 'Checking')
+        : paused
+          ? t('agentSsh.sync.paused', 'Paused')
+          : watching
+            ? t('agentSsh.sync.watching', 'Watching')
+            : t('agentSsh.sync.idle', 'Idle')
+  const dot =
+    refreshing || preparing
+      ? 'bg-primary animate-pulse'
+      : active
+        ? 'bg-workspace-status-review'
+        : 'bg-muted-foreground/40'
+  const checkLabel = t('agentSsh.sync.checkNow', 'Check now')
+  const openLabel = t('agentSsh.sync.openLocalFolder', 'Open local folder')
+  const copyLabel = t('agentSsh.sync.copyLocalPath', 'Copy local path')
+  const pullLabel = t('agentSsh.sync.pull', 'Pull')
+  const pushLabel = t('agentSsh.sync.push', 'Push')
+  const openLocalFolder = () => onOpenLocalFolder(profile.localRoot)
+
+  async function copyPath(path: string): Promise<void> {
+    try {
+      await navigator.clipboard.writeText(path)
+      setCopyError(false)
+    } catch {
+      setCopyError(true)
+    }
+  }
+
   return (
-    <article className="min-w-0 space-y-2 rounded-md border bg-card p-3 text-xs">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <CompactSyncPath
-            label={t('agentSsh.sync.localFolder', 'Local folder')}
-            path={profile.localRoot}
-          />
-          <CompactSyncPath
-            label={t('agentSsh.sync.remoteFolder', 'Remote folder')}
-            path={profile.remoteRoot}
-            muted
-          />
+    <article className="min-w-0 space-y-1.5 border-b border-border px-2.5 py-2 text-xs text-foreground">
+      <div className="flex items-center justify-between gap-1.5">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+          <span role="status" className="inline-flex items-center gap-1.5 font-medium">
+            <span aria-hidden="true" className={`size-1.5 shrink-0 rounded-full ${dot}`} />
+            {status}
+          </span>
+          {state.lastCheckedAt !== undefined && <LastChecked timestamp={state.lastCheckedAt} />}
         </div>
-        <div className="flex shrink-0 items-center gap-1">
-          <Badge variant={syncing || active ? 'secondary' : 'outline'}>{status}</Badge>
+        <div className="flex shrink-0 items-center">
+          <Button
+            type="button"
+            size="icon-xs"
+            variant="ghost"
+            title={`${checkLabel} (R)`}
+            aria-label={checkLabel}
+            aria-busy={refreshing}
+            disabled={disabled}
+            onClick={onSyncNow}
+          >
+            <RefreshCw className={`size-3.5 ${refreshing ? 'animate-spin' : ''}`} />
+          </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 type="button"
                 size="icon-xs"
                 variant="ghost"
-                disabled={disabled}
                 aria-label={t('agentSsh.sync.profileMenu', 'Profile options')}
               >
-                <MoreHorizontal className="size-3.5" />
+                {pending === 'watch' ? (
+                  <Loader2 className="size-3.5 animate-spin" />
+                ) : (
+                  <MoreHorizontal className="size-3.5" />
+                )}
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-44">
-              <DropdownMenuItem onSelect={onEdit}>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem disabled={disabled} onSelect={onEdit}>
                 <Pencil className="size-3.5" />
                 {t('agentSsh.sync.edit', 'Edit')}
               </DropdownMenuItem>
+              <DropdownMenuItem onSelect={openLocalFolder}>
+                <FolderOpen className="size-3.5" />
+                {openLabel}
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => void copyPath(profile.remoteRoot)}>
+                <Copy className="size-3.5" />
+                {t('agentSsh.sync.copyRemotePath', 'Copy remote path')}
+              </DropdownMenuItem>
               {profile.syncMode !== 'manual' && (
-                <DropdownMenuItem onSelect={() => onAction('watch')}>
+                <DropdownMenuItem disabled={disabled} onSelect={() => onAction('watch')}>
                   {active ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
                   {active
-                    ? t('agentSsh.sync.pause', 'Pause')
+                    ? t('agentSsh.sync.pauseWatch', 'Pause watch')
                     : paused
-                      ? t('agentSsh.sync.resume', 'Resume')
+                      ? t('agentSsh.sync.resumeWatch', 'Resume watch')
                       : t('agentSsh.sync.startWatch', 'Start watch')}
                 </DropdownMenuItem>
               )}
               <DropdownMenuSeparator />
-              <DropdownMenuItem variant="destructive" onSelect={() => onConfirmChange(true)}>
+              <DropdownMenuItem
+                variant="destructive"
+                disabled={disabled}
+                onSelect={() => onConfirmChange(true)}
+              >
                 <Trash2 className="size-3.5" />
                 {t('agentSsh.sync.remove', 'Remove')}
               </DropdownMenuItem>
@@ -127,32 +208,128 @@ export function AgentSshSyncProfileCard({
         </div>
       </div>
 
+      <div className="min-w-0 font-mono text-[11px] leading-5">
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            className="flex min-w-0 flex-1 items-center gap-1.5 rounded-sm text-left hover:bg-muted focus-visible:outline-primary"
+            title={profile.localRoot}
+            aria-expanded={expanded}
+            aria-label={`${t('agentSsh.sync.localFolder', 'Local folder')}: ${profile.localRoot}`}
+            onClick={() => setExpanded((value) => !value)}
+          >
+            <ChevronDown
+              className={`size-3 shrink-0 text-muted-foreground ${expanded ? '' : '-rotate-90'}`}
+            />
+            <span className={expanded ? 'min-w-0 break-all' : 'min-w-0 truncate'}>
+              {expanded ? profile.localRoot : compactPathTail(profile.localRoot, 3)}
+            </span>
+          </button>
+          <div className="flex shrink-0 items-center text-muted-foreground">
+            <Button
+              type="button"
+              size="icon-xs"
+              variant="ghost"
+              title={copyLabel}
+              aria-label={copyLabel}
+              onClick={() => void copyPath(profile.localRoot)}
+            >
+              <Copy className="size-3" />
+            </Button>
+            <Button
+              type="button"
+              size="icon-xs"
+              variant="ghost"
+              title={openLabel}
+              aria-label={openLabel}
+              onClick={openLocalFolder}
+            >
+              <FolderOpen className="size-3.5" />
+            </Button>
+          </div>
+        </div>
+        <div
+          className="flex min-w-0 items-center gap-1.5 text-muted-foreground"
+          title={profile.remoteRoot}
+        >
+          <ArrowLeftRight className="size-3 shrink-0" />
+          <span className="sr-only">{t('agentSsh.sync.remoteFolder', 'Remote folder')}</span>
+          <span className={expanded ? 'min-w-0 break-all' : 'min-w-0 truncate'}>
+            {expanded ? profile.remoteRoot : compactPathTail(profile.remoteRoot, 3)}
+          </span>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex min-w-0 flex-1 basis-32 items-center gap-1">
+          <div className="min-w-0 flex-1">
+            <AgentSshSyncModePicker
+              value={profile.syncMode}
+              disabled={disabled}
+              compact
+              onChange={onSyncModeChange}
+            />
+          </div>
+          {pending === 'mode' && <Loader2 className="size-3.5 shrink-0 animate-spin" />}
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            title={`${pullLabel} (L)`}
+            disabled={disabled}
+            aria-busy={pulling}
+            onClick={() => onAction('pull')}
+          >
+            {pulling ? (
+              <Loader2 className="size-3 animate-spin" />
+            ) : (
+              <ArrowDown className="size-3" />
+            )}
+            {pullLabel}
+          </Button>
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            title={`${pushLabel} (P)`}
+            disabled={disabled}
+            aria-busy={pushing}
+            onClick={() => onAction('push')}
+          >
+            {pushing ? <Loader2 className="size-3 animate-spin" /> : <ArrowUp className="size-3" />}
+            {pushLabel}
+          </Button>
+        </div>
+      </div>
+
       {state.progress && (
         <AgentSshSyncProgressCard progress={state.progress} onCancel={onCancelSync} />
       )}
-
       {preview && !syncing && (
         <AgentSshSyncPreviewCard
           preview={preview}
-          busy={busy}
+          busy={disabled}
           onRun={onRunPreview}
           onCancel={onCancelPreview}
           onInspectConflict={onInspectConflict}
         />
       )}
-
       {conflicts && conflicts.length > 0 && (
-        <div className="space-y-1.5 rounded border border-destructive/40 bg-destructive/10 p-2">
-          <p className="flex items-center gap-1.5 font-medium text-foreground">
+        <div className="space-y-1 border-l-2 border-destructive bg-destructive/10 px-2 py-1.5">
+          <p className="flex items-center gap-1.5 font-medium">
             <AlertTriangle className="size-3.5 shrink-0 text-destructive" />
             {t('agentSsh.sync.activeConflicts', '{{count}} file conflict(s) need resolution', {
               count: conflicts.length
             })}
           </p>
-          <ul className="scrollbar-sleek max-h-28 space-y-1 overflow-y-auto font-mono text-[11px] text-muted-foreground">
+          <ul className="scrollbar-sleek max-h-28 space-y-1 overflow-y-auto">
             {conflicts.map((path) => (
               <li key={path} className="flex items-center justify-between gap-1.5" title={path}>
-                <span className="min-w-0 truncate">{compactPathTail(path, 3)}</span>
+                <span className="min-w-0 truncate font-mono text-[11px] text-muted-foreground">
+                  {compactPathTail(path, 3)}
+                </span>
                 <Button
                   type="button"
                   size="xs"
@@ -168,73 +345,43 @@ export function AgentSshSyncProfileCard({
           </ul>
         </div>
       )}
-
-      <div className="flex items-center gap-1.5">
-        <div className="min-w-0 flex-1">
-          <AgentSshSyncModePicker
-            value={profile.syncMode}
-            disabled={disabled}
-            compact
-            onChange={onSyncModeChange}
-          />
-        </div>
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button type="button" size="sm" variant="outline" disabled={disabled}>
-              <RefreshCw className="size-3.5" />
-              {t('agentSsh.sync.syncActions', 'Sync')}
-              <ChevronDown className="size-3 opacity-60" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-52">
-            <DropdownMenuItem onSelect={() => onAction('push')}>
-              <Upload className="size-3.5" />
-              {t('agentSsh.sync.pushLabel', 'Push (Local → Remote)')}
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => onAction('pull')}>
-              <Download className="size-3.5" />
-              {t('agentSsh.sync.pullLabel', 'Pull (Remote → Local)')}
-            </DropdownMenuItem>
-            {profile.syncMode !== 'manual' && (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem onSelect={() => onAction('watch')}>
-                  {active ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
-                  {active
-                    ? t('agentSsh.sync.pause', 'Pause')
-                    : paused
-                      ? t('agentSsh.sync.resume', 'Resume')
-                      : t('agentSsh.sync.startWatch', 'Start watch')}
-                </DropdownMenuItem>
-              </>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-
       {confirming && (
-        <div className="flex flex-wrap items-center gap-1">
-          <span>{t('agentSsh.sync.confirmRemove', 'Remove this sync profile?')}</span>
+        <div className="flex flex-wrap items-center gap-1 bg-muted px-2 py-1.5">
+          <span className="mr-auto">
+            {t('agentSsh.sync.confirmRemove', 'Remove this sync profile?')}
+          </span>
           <Button
-            size="sm"
+            type="button"
+            size="xs"
             variant="destructive"
             disabled={disabled}
             onClick={() => onAction('remove')}
           >
+            {pending === 'remove' && <Loader2 className="size-3 animate-spin" />}
             {t('agentSsh.sync.confirm', 'Confirm')}
           </Button>
-          <Button size="sm" variant="ghost" disabled={busy} onClick={() => onConfirmChange(false)}>
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            disabled={busy}
+            onClick={() => onConfirmChange(false)}
+          >
             {t('agentSsh.sync.cancel', 'Cancel')}
           </Button>
         </div>
       )}
-
-      {lastError && !(conflicts && conflicts.length > 0) && (
+      {copyError && (
+        <p role="alert" className="text-destructive">
+          {t('agentSsh.sync.copyFailed', 'Could not copy the path.')}
+        </p>
+      )}
+      {lastError && !conflicts?.length && (
         <p role="alert" className="break-words text-destructive">
           {lastError}
         </p>
       )}
-      <SyncLog events={recentEvents} />
+      <AgentSshSyncLog events={recentEvents} />
     </article>
   )
 }

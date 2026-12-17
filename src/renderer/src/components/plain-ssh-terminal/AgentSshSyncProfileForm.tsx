@@ -1,6 +1,11 @@
 import { useId, useState } from 'react'
 import { ArrowDown, ArrowLeftRight, ArrowUp, ChevronDown, FolderOpen, Hand } from 'lucide-react'
-import type { AgentSshSyncMode } from '../../../../shared/remote-runtime/ssh/agent-ssh-sync'
+import {
+  DEFAULT_SFTP_SYNC_IGNORES,
+  syncModeFromFlags,
+  type AgentSshSyncMode,
+  type AgentSshSyncProfile
+} from '../../../../shared/remote-runtime/ssh/agent-ssh-sync'
 import { Button } from '@/components/ui/button'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { Input } from '@/components/ui/input'
@@ -22,6 +27,22 @@ export type AgentSshSyncDraft = {
   ignores: string
   syncMode: AgentSshSyncMode
   deleteRemoteOnLocalDelete: boolean
+}
+
+export function createSyncDraft(
+  remoteDir: string,
+  profile?: AgentSshSyncProfile
+): AgentSshSyncDraft {
+  return {
+    id: profile?.id,
+    localRoot: profile?.localRoot ?? '',
+    remoteRoot: profile?.remoteRoot ?? remoteDir,
+    ignores: (profile?.ignorePatterns ?? DEFAULT_SFTP_SYNC_IGNORES).join(', '),
+    syncMode: profile
+      ? (profile.syncMode ?? syncModeFromFlags(profile.autoUpload, profile.autoPull))
+      : 'upload-only',
+    deleteRemoteOnLocalDelete: profile?.deleteRemoteOnLocalDelete ?? false
+  }
 }
 
 export function AgentSshSyncModePicker({

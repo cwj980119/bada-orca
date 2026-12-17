@@ -1,7 +1,65 @@
 import { posix } from 'node:path'
-import type { SFTPWrapper } from 'ssh2'
+import type { Client, SFTPWrapper } from 'ssh2'
 import type { PooledRemoteDirCache, PooledSftpContext } from './agent-ssh-sftp-pool'
 import { scanRemoteFiles, type ScanResult, type SyncFileMeta } from './agent-ssh-sync-compare'
+
+const EXEC_SCAN_TIMEOUT_MS = 15_000
+const EXEC_SCAN_MAX_BYTES = 8 * 1024 * 1024
+
+export function execPooledSshCommand(
+  client: Client,
+  command: string
+): Promise<{ stdout: Buffer; exitCode: number | null }> {
+  return new Promise((resolve, reject) => {
+    let settled = false
+    let activeChannel: { destroy: () => void } | undefined
+    const finish = (cb: () => void) => {
+      if (!settled) {
+        settled = true
+        clearTimeout(timer)
+        cb()
+      }
+    }
+    const timer = setTimeout(() => {
+      activeChannel?.destroy()
+      finish(() => reject(new Error('SSH exec scan timed out.')))
+    }, EXEC_SCAN_TIMEOUT_MS)
+    client.exec(command, (error, channel) => {
+      if (error || settled) {
+        channel?.destroy()
+        finish(() => reject(error ?? new Error('SSH exec scan timed out.')))
+        return
+      }
+      activeChannel = channel
+      const chunks: Buffer[] = []
+      let totalBytes = 0
+      let overflowed = false
+      let exitCode: number | null = null
+      channel.stderr.resume()
+      channel.on('data', (chunk: Buffer) => {
+        totalBytes += chunk.length
+        if (totalBytes > EXEC_SCAN_MAX_BYTES) {
+          overflowed = true
+          channel.destroy()
+        } else {
+          chunks.push(chunk)
+        }
+      })
+      channel.on('error', (err: Error) => finish(() => reject(err)))
+      channel.on('exit', (code: number | null) => {
+        exitCode = code
+      })
+      channel.once('close', () =>
+        finish(() =>
+          overflowed
+            ? reject(new Error('SSH exec scan output exceeded limit.'))
+            : resolve({ stdout: Buffer.concat(chunks), exitCode })
+        )
+      )
+      channel.end()
+    })
+  })
+}
 
 export type FastScanExec = (command: string) => Promise<{
   stdout: Buffer

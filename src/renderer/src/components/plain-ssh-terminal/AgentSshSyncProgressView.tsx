@@ -1,12 +1,44 @@
-import { useState } from 'react'
-import { ArrowDown, ArrowUp, Loader2, Square } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
+import { ArrowDown, ArrowUp, ChevronRight, Loader2, Square } from 'lucide-react'
 import type {
+  AgentSshSyncEvent,
   AgentSshSyncProgress,
   AgentSshSyncState
 } from '../../../../shared/remote-runtime/ssh/agent-ssh-sync'
 import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { getIntlLocale } from '@/i18n/i18n'
 import { useTranslate, type Translate } from '@/i18n/use-translate'
+
+export function AgentSshSyncLastChecked({ timestamp }: { timestamp: number }): React.JSX.Element {
+  const t = useTranslate()
+  const [now, setNow] = useState(() => Date.now())
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+
+  const seconds = Math.max(0, Math.floor((now - timestamp) / 1000))
+  const elapsed =
+    seconds < 60
+      ? t('agentSsh.sync.elapsedSeconds', '{{count}}s', { count: seconds })
+      : seconds < 3600
+        ? t('agentSsh.sync.elapsedMinutes', '{{count}}m', { count: Math.floor(seconds / 60) })
+        : seconds < 86400
+          ? t('agentSsh.sync.elapsedHours', '{{count}}h', { count: Math.floor(seconds / 3600) })
+          : t('agentSsh.sync.elapsedDays', '{{count}}d', { count: Math.floor(seconds / 86400) })
+
+  return (
+    <time
+      className="text-[11px] tabular-nums text-muted-foreground"
+      dateTime={new Date(timestamp).toISOString()}
+      title={new Date(timestamp).toLocaleString(getIntlLocale())}
+    >
+      {t('agentSsh.sync.checkedAgo', 'Checked {{elapsed}} ago', { elapsed })}
+    </time>
+  )
+}
 
 export function compactPathTail(fullPath: string, maxSegments = 3): string {
   const trimmed = fullPath.trim()
@@ -82,25 +114,23 @@ export function CompactSyncPath({
       <span className="block text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
         {label}
       </span>
-      {isTruncated ? (
-        <button
-          type="button"
-          title={path}
-          onClick={() => setExpanded((prev) => !prev)}
-          className={`block max-w-full text-left font-mono text-xs transition-colors hover:text-foreground ${
-            expanded ? 'break-all' : 'truncate'
-          } ${muted ? 'text-muted-foreground' : 'text-foreground'}`}
-        >
-          {expanded ? path : compact}
-        </button>
-      ) : (
-        <p
-          title={path}
-          className={`truncate font-mono text-xs ${muted ? 'text-muted-foreground' : 'text-foreground'}`}
-        >
-          {path}
-        </p>
-      )}
+      <div className={`font-mono text-xs ${muted ? 'text-muted-foreground' : 'text-foreground'}`}>
+        {isTruncated ? (
+          <button
+            type="button"
+            title={path}
+            aria-expanded={expanded}
+            onClick={() => setExpanded((prev) => !prev)}
+            className="block max-w-full text-left [overflow-wrap:anywhere] hover:underline"
+          >
+            {expanded ? path : compact}
+          </button>
+        ) : (
+          <p title={path} className="[overflow-wrap:anywhere]">
+            {path}
+          </p>
+        )}
+      </div>
     </div>
   )
 }
@@ -121,67 +151,75 @@ export function AgentSshSyncProgressCard({
         ? Math.min(100, Math.round((progress.completedFiles / progress.totalFiles) * 100))
         : 0
   const eta = isScanning ? null : formatEta(progress.estimatedRemainingMs, t)
-  const directionLabel =
-    progress.direction === 'up'
-      ? t('agentSsh.sync.uploadingProgress', 'Uploading {{completed}} / {{total}} ({{percent}}%)', {
-          completed: progress.completedFiles,
-          total: progress.totalFiles,
-          percent
-        })
+  const counts = { completed: progress.completedFiles, total: progress.totalFiles, percent }
+  const label = isScanning
+    ? t('agentSsh.sync.scanning', 'Scanning files… ({{count}} found)', {
+        count: progress.totalFiles
+      })
+    : progress.direction === 'up'
+      ? t(
+          'agentSsh.sync.uploadingProgress',
+          'Uploading {{completed}} / {{total}} ({{percent}}%)',
+          counts
+        )
       : t(
           'agentSsh.sync.downloadingProgress',
           'Downloading {{completed}} / {{total}} ({{percent}}%)',
-          {
-            completed: progress.completedFiles,
-            total: progress.totalFiles,
-            percent
-          }
+          counts
         )
+  const Icon = isScanning ? Loader2 : progress.direction === 'up' ? ArrowUp : ArrowDown
 
   return (
-    <div role="status" className="space-y-1.5 rounded-md border border-border bg-muted/40 p-2.5">
-      <div className="flex items-center justify-between gap-2 text-xs">
-        <span className="flex min-w-0 items-center gap-1.5 font-medium text-foreground">
-          <Loader2 className="size-3 shrink-0 animate-spin text-muted-foreground" />
-          <span className="truncate">
-            {isScanning
-              ? t('agentSsh.sync.scanning', 'Scanning files… ({{count}} found)', {
-                  count: progress.totalFiles
-                })
-              : directionLabel}
-          </span>
-        </span>
-        <div className="flex shrink-0 items-center gap-1.5">
-          {eta && <span className="text-muted-foreground">{eta}</span>}
-          {onCancel && (
-            <Button
-              type="button"
-              size="xs"
-              variant="ghost"
-              onClick={onCancel}
-              title={t('agentSsh.sync.stopSync', 'Stop sync')}
-            >
-              <Square className="size-3" />
-              {t('agentSsh.sync.stop', 'Stop')}
-            </Button>
-          )}
+    <div className="min-w-0 space-y-1.5 py-1 text-xs tabular-nums">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <div role="status" className="flex min-w-0 flex-1 items-center gap-1.5 font-medium">
+          <Icon
+            aria-hidden="true"
+            className={`size-3.5 shrink-0 text-muted-foreground ${isScanning ? 'animate-spin' : ''}`}
+          />
+          <span className="text-foreground [overflow-wrap:anywhere]">{label}</span>
         </div>
+        {eta && <span className="whitespace-nowrap text-[11px] text-muted-foreground">{eta}</span>}
+        {onCancel && (
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            onClick={onCancel}
+            title={t('agentSsh.sync.stopSync', 'Stop sync')}
+          >
+            <Square className="size-3" aria-hidden="true" />
+            {t('agentSsh.sync.stop', 'Stop')}
+          </Button>
+        )}
       </div>
-      <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
+      <div
+        role="progressbar"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={isScanning ? undefined : percent}
+        className="h-1 w-full overflow-hidden rounded-sm bg-muted"
+      >
         <div
-          className={`h-full rounded-full bg-primary transition-all duration-200 ${
-            isScanning ? 'w-1/3 animate-pulse' : ''
+          className={`h-full bg-primary ${
+            isScanning ? 'w-1/3 animate-pulse' : 'transition-[width] duration-200 ease-out'
           }`}
           style={isScanning ? undefined : { width: `${percent}%` }}
         />
       </div>
-      {!isScanning && (
-        <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
-          <span className="min-w-0 flex-1 truncate font-mono" title={progress.currentFile ?? ''}>
-            {progress.currentFile ? compactPathTail(progress.currentFile, 3) : ''}
-          </span>
+      {!isScanning && (progress.currentFile || progress.totalBytes > 0) && (
+        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
+          {progress.currentFile && (
+            <span
+              className="min-w-0 flex-1 basis-24 font-mono [overflow-wrap:anywhere]"
+              title={progress.currentFile}
+            >
+              {compactPathTail(progress.currentFile, 3)}
+            </span>
+          )}
           {progress.totalBytes > 0 && (
-            <span className="shrink-0">
+            <span className="ml-auto whitespace-nowrap">
               {formatBytes(progress.completedBytes, t)} / {formatBytes(progress.totalBytes, t)}
             </span>
           )}
@@ -191,57 +229,158 @@ export function AgentSshSyncProgressCard({
   )
 }
 
+function SyncActivityRow({
+  event,
+  timeFormat
+}: {
+  event: AgentSshSyncEvent
+  timeFormat: Intl.DateTimeFormat
+}): React.JSX.Element {
+  const t = useTranslate()
+  const up = event.direction === 'up'
+  const failed = event.status === 'error'
+  const Icon = up ? ArrowUp : ArrowDown
+  const direction = up
+    ? t('agentSsh.sync.upload', 'Upload')
+    : t('agentSsh.sync.download', 'Download')
+  const row = (
+    <span className="flex min-h-6 min-w-max items-center gap-1.5 whitespace-nowrap px-1 py-0.5">
+      <time className="shrink-0 font-mono tabular-nums text-muted-foreground">
+        {timeFormat.format(event.timestamp)}
+      </time>
+      <span title={direction} className="shrink-0 text-muted-foreground">
+        <Icon className="size-3" aria-hidden="true" />
+        <span className="sr-only">{direction}</span>
+      </span>
+      <span className="flex-1 font-mono text-foreground" title={event.relativePath}>
+        {compactPathTail(event.relativePath, 2)}
+      </span>
+      <span
+        className={`flex shrink-0 items-center gap-0.5 font-medium ${
+          failed ? 'text-destructive' : 'text-muted-foreground'
+        }`}
+      >
+        {failed ? t('agentSsh.sync.error', 'Error') : t('agentSsh.sync.ok', 'OK')}
+        {failed && event.detail ? (
+          <ChevronRight
+            aria-hidden="true"
+            className="size-3 transition-transform group-open:rotate-90"
+          />
+        ) : (
+          <span aria-hidden="true" className="size-3" />
+        )}
+      </span>
+    </span>
+  )
+
+  return (
+    <li className="min-w-0">
+      {failed && event.detail ? (
+        <details className="group">
+          <summary className="cursor-pointer list-none rounded-sm hover:bg-muted [&::-webkit-details-marker]:hidden">
+            {row}
+          </summary>
+          <div className="mx-1 mb-1 border-l-2 border-destructive/40 py-1 pl-2">
+            <p className="select-text whitespace-pre-wrap font-mono leading-relaxed text-destructive [overflow-wrap:anywhere]">
+              {event.detail}
+            </p>
+          </div>
+        </details>
+      ) : (
+        <div className="rounded-sm hover:bg-muted">{row}</div>
+      )}
+    </li>
+  )
+}
+
 export function AgentSshSyncLog({
   events
 }: {
   events: AgentSshSyncState['recentEvents']
 }): React.JSX.Element | null {
   const t = useTranslate()
+  const [open, setOpen] = useState(false)
+  const [errorsOnly, setErrorsOnly] = useState(false)
+  const locale = getIntlLocale()
+  const timeFormat = useMemo(
+    () =>
+      new Intl.DateTimeFormat(locale, {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hourCycle: 'h23'
+      }),
+    [locale]
+  )
   if (events.length === 0) {
     return null
   }
+
+  const errors = events.filter((event) => event.status === 'error')
+  const filtering = errorsOnly && errors.length > 0
+  const visibleEvents = filtering ? errors : events
+  const filters = [
+    { errors: false, label: t('agentSsh.sync.activityAll', 'All') },
+    { errors: true, label: t('agentSsh.sync.activityErrors', 'Errors') }
+  ]
+
   return (
-    <div className="space-y-1 border-t pt-2">
-      <h4 className="text-xs font-medium text-muted-foreground">
-        {t('agentSsh.sync.recentEvents', 'Recent activity')}
-      </h4>
-      <ul className="scrollbar-sleek max-h-36 space-y-1 overflow-y-auto pr-2 text-xs">
-        {events.map((event) => {
-          const up = event.direction === 'up'
-          const failed = event.status === 'error'
-          const Icon = up ? ArrowUp : ArrowDown
-          return (
-            <li
-              key={`${event.timestamp}-${event.direction}-${event.relativePath}-${event.status}`}
-              className="py-0.5"
+    <div className="min-w-0 border-t border-border pt-1">
+      <Collapsible open={open} onOpenChange={setOpen}>
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+          <CollapsibleTrigger type="button">
+            <span className="flex min-h-6 items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-foreground">
+              <ChevronRight
+                aria-hidden="true"
+                className={`size-3 shrink-0 transition-transform ${open ? 'rotate-90' : ''}`}
+              />
+              <span className="tabular-nums">
+                {t('agentSsh.sync.activityCount', 'Activity ({{count}})', { count: events.length })}
+              </span>
+            </span>
+          </CollapsibleTrigger>
+          {errors.length > 0 && (
+            <div
+              role="group"
+              aria-label={t('agentSsh.sync.activityFilter', 'Filter activity')}
+              className="flex items-center gap-0.5 rounded-sm bg-muted p-0.5 text-[11px]"
             >
-              <div className="flex min-w-0 items-center gap-1.5 leading-snug">
-                <Icon className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <span className="sr-only">
-                  {up
-                    ? t('agentSsh.sync.upload', 'Upload')
-                    : t('agentSsh.sync.download', 'Download')}
-                </span>
-                <span className="min-w-0 flex-1 truncate font-mono" title={event.relativePath}>
-                  {compactPathTail(event.relativePath, 3)}
-                </span>
-                <span
-                  className={`shrink-0 whitespace-nowrap ${
-                    failed ? 'text-destructive' : 'text-muted-foreground'
+              {filters.map((filter) => (
+                <button
+                  key={filter.errors ? 'errors' : 'all'}
+                  type="button"
+                  aria-pressed={filtering === filter.errors}
+                  onClick={() => {
+                    setErrorsOnly(filter.errors)
+                    setOpen(true)
+                  }}
+                  className={`rounded-sm px-1.5 py-0.5 leading-4 transition-colors ${
+                    filtering === filter.errors
+                      ? 'bg-card font-medium text-foreground'
+                      : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  {failed ? t('agentSsh.sync.error', 'Error') : t('agentSsh.sync.ok', 'OK')}
-                </span>
-              </div>
-              {failed && event.detail && (
-                <p className="mt-0.5 pl-4 leading-snug text-destructive [overflow-wrap:anywhere]">
-                  {event.detail}
-                </p>
-              )}
-            </li>
-          )
-        })}
-      </ul>
+                  {filter.label}
+                  {filter.errors && (
+                    <span className="ml-1 tabular-nums text-destructive">{errors.length}</span>
+                  )}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <CollapsibleContent>
+          <ul className="scrollbar-sleek mt-1 max-h-44 min-w-0 overflow-auto text-[11px] leading-4">
+            {visibleEvents.map((event) => (
+              <SyncActivityRow
+                key={`${event.timestamp}-${event.direction}-${event.relativePath}-${event.status}`}
+                event={event}
+                timeFormat={timeFormat}
+              />
+            ))}
+          </ul>
+        </CollapsibleContent>
+      </Collapsible>
     </div>
   )
 }

@@ -86,6 +86,9 @@ export const agentSshSyncState = z.object({
   watching: z.boolean(),
   paused: z.boolean(),
   syncing: z.boolean(),
+  checking: z.boolean().optional(),
+  lastCheckedAt: z.number().optional(),
+  lastSyncedAt: z.number().optional(),
   progress: agentSshSyncProgress.optional(),
   lastError: z.string().optional(),
   conflicts: z.array(z.string()).optional(),
@@ -161,6 +164,7 @@ export type AgentSshSyncApi = {
   preview: (id: string, direction: AgentSshSyncDirection) => Promise<AgentSshSyncPreview>
   push: (id: string, options?: AgentSshSyncRunOptions) => Promise<AgentSshSyncTransferResult>
   pull: (id: string, options?: AgentSshSyncRunOptions) => Promise<AgentSshSyncTransferResult>
+  syncNow: (id: string) => Promise<AgentSshSyncState[]>
   readConflictDiff: (id: string, relativePath: string) => Promise<AgentSshSyncConflictDiff>
   resolveConflict: (
     id: string,
@@ -169,5 +173,6 @@ export type AgentSshSyncApi = {
   ) => Promise<AgentSshSyncState[]>
   cancel: (id: string) => Promise<void>
   pickLocalFolder: () => Promise<string | null>
+  openLocalFolder: (localRoot: string) => Promise<void>
   onStateChanged: (cb: (states: AgentSshSyncState[]) => void) => () => void
 }

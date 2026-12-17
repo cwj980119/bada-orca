@@ -201,7 +201,17 @@
       "conflictIdentical": "File contents are identical.",
       "resolveLocal": "Use Local",
       "resolveRemote": "Use Remote",
-      "resolveKeepBoth": "Keep both (save copy)"
+      "resolveKeepBoth": "Keep both (save copy)",
+      "checkNow": "Check now",
+      "checkedAgo": "Checked {{elapsed}} ago",
+      "elapsedSeconds": "{{count}}s",
+      "elapsedMinutes": "{{count}}m",
+      "elapsedHours": "{{count}}h",
+      "elapsedDays": "{{count}}d",
+      "openLocalFolder": "Open local folder",
+      "copyRemotePath": "Copy remote path",
+      "activityFilterAll": "All",
+      "activityFilterErrors": "Errors"
     }
   },
   "intranet": {

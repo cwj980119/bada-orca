@@ -2,10 +2,10 @@ import type { Client, SFTPWrapper } from 'ssh2'
 import type { AgentSshRegistration } from '../../../shared/remote-runtime/ssh/agent-ssh'
 import { normalizeTypedName } from '../../../shared/text/typed-name-normalization'
 import { connectAgentSshSession, READY_TIMEOUT } from './agent-ssh-session'
+import { execPooledSshCommand } from './agent-ssh-sync-fast-scan'
 
 const IDLE_TIMEOUT = 60_000
 const DEFAULT_OPERATION_TIMEOUT = 120_000
-const EXEC_SCAN_MAX_BYTES = 8 * 1024 * 1024
 const pool = new Map<string, PooledSession>()
 const keepAlivePins = new Map<string, number>()
 
@@ -124,40 +124,7 @@ class PooledSession {
     if (!client || typeof client.exec !== 'function' || this.closed) {
       return Promise.reject(new Error('SSH exec unavailable on pooled session.'))
     }
-    return new Promise((resolve, reject) => {
-      client.exec(command, (error, channel) => {
-        if (error) {
-          reject(error)
-          return
-        }
-        const chunks: Buffer[] = []
-        let totalBytes = 0
-        let overflowed = false
-        let exitCode: number | null = null
-        channel.stderr.resume()
-        channel.on('data', (chunk: Buffer) => {
-          totalBytes += chunk.length
-          if (totalBytes > EXEC_SCAN_MAX_BYTES) {
-            overflowed = true
-            channel.destroy()
-            return
-          }
-          chunks.push(chunk)
-        })
-        channel.on('error', reject)
-        channel.on('exit', (code: number | null) => {
-          exitCode = code
-        })
-        channel.once('close', () => {
-          if (overflowed) {
-            reject(new Error('SSH exec scan output exceeded limit.'))
-            return
-          }
-          resolve({ stdout: Buffer.concat(chunks), exitCode })
-        })
-        channel.end()
-      })
-    })
+    return execPooledSshCommand(client, command)
   }
 
   async run<T>(
@@ -260,6 +227,24 @@ export function prewarmAgentSshSftpPool(entry: AgentSshRegistration): void {
   )
 }
 
+function isOperationError(error: unknown): boolean {
+  if (!(error instanceof Error)) {
+    return false
+  }
+  if ('code' in error) {
+    if (typeof error.code === 'number') {
+      return error.code !== 6 && error.code !== 7
+    }
+    if (
+      typeof error.code === 'string' &&
+      ['EACCES', 'EPERM', 'ENOENT', 'EEXIST', 'ENOTDIR', 'EISDIR', 'ENOSPC'].includes(error.code)
+    ) {
+      return true
+    }
+  }
+  return /permission denied|no such file|already exists|only regular files/i.test(error.message)
+}
+
 export function evictAgentSshSftpPool(serverName?: string): void {
   const name = serverName === undefined ? undefined : normalizeTypedName(serverName)
   for (const session of pool.values()) {
@@ -267,25 +252,6 @@ export function evictAgentSshSftpPool(serverName?: string): void {
       session.close(true)
     }
   }
-}
-
-function isOperationError(error: unknown): boolean {
-  if (!(error instanceof Error)) {
-    return false
-  }
-  if ('code' in error) {
-    const code = error.code
-    if (typeof code === 'number') {
-      return code !== 6 && code !== 7
-    }
-    if (
-      typeof code === 'string' &&
-      ['EACCES', 'EPERM', 'ENOENT', 'EEXIST', 'ENOTDIR', 'EISDIR', 'ENOSPC'].includes(code)
-    ) {
-      return true
-    }
-  }
-  return /permission denied|no such file|already exists|only regular files/i.test(error.message)
 }
 
 export async function withPooledAgentSshSftp<T>(
