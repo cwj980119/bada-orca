@@ -10,43 +10,44 @@ import type {
   AgentSshSyncTransferResult
 } from '../../../shared/remote-runtime/ssh/agent-ssh-sync'
 import { lookupAgentSsh } from './agent-ssh-registry'
-import { ensureAgentSshRemoteDir } from './agent-ssh-sftp'
+import { createRemoteDirCache, ensureAgentSshRemoteDir } from './agent-ssh-sftp'
 import { withPooledAgentSshSftp } from './agent-ssh-sftp-pool'
-import { downloadSyncFile, localInfo, updateSyncBaseline } from './agent-ssh-sync-autopull'
+import {
+  completeSyncFileProgress as completeFile,
+  createLocalDirCache,
+  downloadSyncFile,
+  fastXferOptions,
+  localInfo,
+  resolveWatchBatchItems,
+  TRANSFER_CONCURRENCY,
+  updateSyncBaseline,
+  type SyncWatchChange,
+  type TransferItem
+} from './agent-ssh-sync-file-ops'
 import {
   buildSyncComparisonPlan,
   scanLocalFiles,
   scanRemoteFiles,
+  type SyncBaselineEntry,
   type SyncFileMeta
 } from './agent-ssh-sync-compare'
 
 export { runAgentSshAutoPullPoll } from './agent-ssh-sync-autopull'
+export type { SyncWatchChange }
 
 export type SyncTransferRuntime = {
   state: AgentSshSyncState
   ignored: (path: string) => boolean
   timers: Map<string, ReturnType<typeof setTimeout>>
   pulled: Map<string, number>
-  baseline?: Map<
-    string,
-    {
-      localSize: number
-      localMtimeMs: number
-      remoteSize: number
-      remoteMtimeMs: number
-    }
-  >
+  baseline?: Map<string, SyncBaselineEntry>
 }
 
-const TRANSFER_CONCURRENCY = 4
+const errorText = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error)
 
-function errorText(error: unknown): string {
-  return error instanceof Error ? error.message : String(error)
-}
-
-function operation(run: (done: (error?: Error | null) => void) => void): Promise<void> {
-  return new Promise<void>((resolve, reject) => run((error) => (error ? reject(error) : resolve())))
-}
+const operation = (run: (done: (error?: Error | null) => void) => void): Promise<void> =>
+  new Promise<void>((resolve, reject) => run((error) => (error ? reject(error) : resolve())))
 
 async function compare(
   r: SyncTransferRuntime,
@@ -67,82 +68,68 @@ async function compare(
     onFound?.(count)
   }
   heartbeat()
-  const local = await scanLocalFiles(localRoot, r.ignored, up ? found : heartbeat).catch(
-    async (error: NodeJS.ErrnoException) => {
-      if (up || error.code !== 'ENOENT' || (await localInfo(localRoot))) {
-        throw error
+  const [local, remote] = await Promise.all([
+    scanLocalFiles(localRoot, r.ignored, up ? found : heartbeat).catch(
+      async (error: NodeJS.ErrnoException) => {
+        if (up || error.code !== 'ENOENT' || (await localInfo(localRoot))) {
+          throw error
+        }
+        return { files: new Map<string, SyncFileMeta>(), skipped: 0 }
       }
-      return { files: new Map<string, SyncFileMeta>(), skipped: 0 }
-    }
-  )
+    ),
+    scanRemoteFiles(sftp, remoteRoot, r.ignored, heartbeat, up ? undefined : found)
+  ])
   heartbeat()
-  const remote = await scanRemoteFiles(
-    sftp,
-    remoteRoot,
-    r.ignored,
-    heartbeat,
-    up ? undefined : found
-  )
-  heartbeat()
-  const plan = buildSyncComparisonPlan(direction, local.files, remote.files)
-  return { ...plan, sourceSkipped: up ? local.skipped : remote.skipped }
+  const plan = buildSyncComparisonPlan(direction, local.files, remote.files, r.baseline)
+  return {
+    ...plan,
+    sourceSkipped: up ? local.skipped : remote.skipped,
+    remoteDirs: remote.directories
+  }
 }
 
 export async function previewAgentSshSyncTransfer(
   r: SyncTransferRuntime,
   direction: AgentSshSyncDirection
 ): Promise<AgentSshSyncPreview> {
-  const entry = lookupAgentSsh(r.state.profile.serverName)
-  return withPooledAgentSshSftp(entry, async (sftp, touch) => {
-    const plan = await compare(r, direction, sftp, touch)
-    return plan.preview
+  return withPooledAgentSshSftp(lookupAgentSsh(r.state.profile.serverName), async (sftp, touch) => {
+    return (await compare(r, direction, sftp, touch)).preview
   })
-}
-
-function completeFile(progress: AgentSshSyncProgress, size: number) {
-  progress.completedFiles++
-  progress.completedBytes += size
-  const { startedAt, completedBytes, totalBytes, completedFiles, totalFiles } = progress
-  const elapsed = Math.max(0, Date.now() - startedAt)
-  if (completedBytes > 0 && totalBytes > completedBytes && elapsed > 0) {
-    progress.estimatedRemainingMs = Math.round(
-      (elapsed * (totalBytes - completedBytes)) / completedBytes
-    )
-  } else if (completedFiles > 0 && totalFiles > completedFiles && elapsed > 0) {
-    progress.estimatedRemainingMs = Math.round(
-      (elapsed * (totalFiles - completedFiles)) / completedFiles
-    )
-  } else if (completedFiles >= totalFiles) {
-    progress.estimatedRemainingMs = 0
-  } else {
-    delete progress.estimatedRemainingMs
-  }
 }
 
 export async function runAgentSshSyncTransfer(
   r: SyncTransferRuntime,
   direction: AgentSshSyncDirection,
   publish: () => void,
-  single?: string,
-  deleted = false,
+  batch?: SyncWatchChange[],
   options?: AgentSshSyncRunOptions,
   signal?: AbortSignal
 ): Promise<AgentSshSyncTransferResult> {
   const { state } = r
-  const { localRoot, remoteRoot, serverName, deleteRemoteOnLocalDelete } = state.profile
+  const { localRoot, remoteRoot, serverName } = state.profile
   const result: AgentSshSyncTransferResult = { uploaded: 0, downloaded: 0, skipped: 0, errors: [] }
   const up = direction === 'up'
-  const full = single === undefined
-  const remove = !full && up && deleted && deleteRemoteOnLocalDelete
+  const full = batch === undefined
+  let prebuilt: TransferItem[] = []
+  let batchErrors: { path: string; detail: string }[] = []
+  if (batch !== undefined) {
+    const resolved = await resolveWatchBatchItems(r, up, batch)
+    result.skipped += resolved.skipped
+    prebuilt = resolved.items
+    batchErrors = resolved.errors
+    if (prebuilt.length === 0 && batchErrors.length === 0) {
+      return result
+    }
+  }
   const progress: AgentSshSyncProgress = {
     direction,
     phase: full ? 'scanning' : 'transferring',
-    totalFiles: full ? 0 : 1,
+    totalFiles: full ? 0 : prebuilt.length,
     completedFiles: 0,
     totalBytes: 0,
     completedBytes: 0,
     startedAt: Date.now(),
-    ...(single === undefined ? {} : { currentFile: single })
+    ...(prebuilt.length === 1 && prebuilt[0] ? { currentFile: prebuilt[0].path } : {})
   }
   state.syncing = true
   state.progress = progress
@@ -169,12 +156,22 @@ export async function runAgentSshSyncTransfer(
     })
     state.recentEvents.splice(100)
   }
+  for (const err of batchErrors) {
+    record(err.path, err.detail)
+  }
+  if (!full && prebuilt.length === 0) {
+    state.syncing = false
+    delete state.progress
+    publish()
+    return result
+  }
   try {
     publish()
     signal?.throwIfAborted()
     await withPooledAgentSshSftp(lookupAgentSsh(serverName), async (sftp, touch) => {
-      const files: SyncFileMeta[] = []
-      if (single === undefined) {
+      const files: TransferItem[] = [...prebuilt]
+      let remoteDirs: Iterable<string> | undefined
+      if (batch === undefined) {
         const plan = await compare(
           r,
           direction,
@@ -186,6 +183,7 @@ export async function runAgentSshSyncTransfer(
           },
           signal
         )
+        remoteDirs = plan.remoteDirs
         result.skipped += plan.sourceSkipped + plan.preview.unchangedCount
         for (const file of plan.entries) {
           if (options?.conflictStrategy === 'skip' && file.reason === 'conflict') {
@@ -194,36 +192,31 @@ export async function runAgentSshSyncTransfer(
             files.push(file)
           }
         }
-      } else if (remove) {
-        files.push({ path: single, size: 0, mtimeMs: 0 })
-      } else {
-        const info = await lstat(join(localRoot, single))
-        if (info.isFile() && !r.ignored(single)) {
-          files.push({ path: single, size: info.size, mtimeMs: info.mtimeMs })
-        } else {
-          result.skipped++
-        }
       }
+      const remoteDirCache = createRemoteDirCache(remoteDirs)
+      const localDirCache = createLocalDirCache()
       progress.phase = 'transferring'
       progress.totalFiles = files.length
       progress.totalBytes = files.reduce((sum, file) => sum + file.size, 0)
       report(true)
-      async function transfer(file: SyncFileMeta) {
+      async function transfer(file: TransferItem) {
         const { path } = file
         const local = join(localRoot, path)
         const remote = posix.join(remoteRoot, path)
-        if (remove) {
+        if (file.remove) {
           await operation((done) => sftp.unlink(remote, done))
           r.baseline?.delete(path)
         } else if (up) {
-          await ensureAgentSshRemoteDir(sftp, posix.dirname(remote))
+          await ensureAgentSshRemoteDir(sftp, posix.dirname(remote), remoteDirCache)
           const info = await lstat(local)
           if (!info.isFile()) {
             result.skipped++
             return
           }
           signal?.throwIfAborted()
-          await operation((done) => sftp.fastPut(local, remote, { step: touch }, done))
+          await operation((done) =>
+            sftp.fastPut(local, remote, fastXferOptions(info.size, touch), done)
+          )
           touch()
           const time = Math.floor(info.mtimeMs / 1000)
           const preserved = await operation((done) => sftp.utimes(remote, time, time, done)).then(
@@ -243,7 +236,7 @@ export async function runAgentSshSyncTransfer(
             r.baseline?.delete(path)
           }
           result.uploaded++
-        } else if (await downloadSyncFile(r, sftp, file, touch, signal)) {
+        } else if (await downloadSyncFile(r, sftp, file, touch, signal, undefined, localDirCache)) {
           result.downloaded++
         } else {
           result.skipped++
@@ -282,7 +275,7 @@ export async function runAgentSshSyncTransfer(
     })
   } catch (error) {
     if (!signal?.aborted) {
-      record(single ?? '.', errorText(error))
+      record(batch?.length === 1 && batch[0] ? batch[0].path : '.', errorText(error))
     }
   } finally {
     if (signal?.aborted) {

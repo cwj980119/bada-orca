@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { EventEmitter } from 'node:events'
-import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises'
+import { lstat, mkdir, mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -385,11 +385,19 @@ describe('SSH sync transfers', () => {
       await flush()
     }
     expect(await readFile(path, 'utf8')).toBe('downloaded')
+    expect((await lstat(path)).mtimeMs).toBe(remoteMtime * 1000)
     expect(sftp.fastGet).toHaveBeenCalledOnce()
     notify(null, [{ path, type: 'create' }])
     await flush()
     expect(sftp.fastPut).not.toHaveBeenCalled()
     await vi.advanceTimersByTimeAsync(2000)
+    notify(null, [
+      { path, type: 'update' },
+      { path, type: 'update' }
+    ])
+    await flush()
+    expect(sftp.fastPut).not.toHaveBeenCalled()
+    await writeFile(path, 'edited locally')
     notify(null, [
       { path, type: 'update' },
       { path, type: 'update' }
@@ -507,5 +515,149 @@ describe('SSH sync transfers', () => {
     await switchTo('manual', false, false)
     await switchTo('bidirectional', true, true)
     await switchTo('upload-only', true, false)
+  })
+  it('caches remote directories, passes fileSize, and uploads with high concurrency', async () => {
+    const id = await profile()
+    const dirs = ['src/a/b', 'src/a/c', 'src/d/e', 'src/d/f']
+    for (const dir of dirs) {
+      await mkdir(join(root, dir), { recursive: true })
+      for (let i = 0; i < 4; i++) {
+        await writeFile(join(root, dir, `f${i}.ts`), `export const n = ${i}`)
+      }
+    }
+    sftp.readdir.mockImplementation((_dir, cb) => cb(null, []))
+    let inFlight = 0
+    let peak = 0
+    const seenSizes: unknown[] = []
+    sftp.fastPut.mockImplementation((_local, _remote, opts, cb) => {
+      const done = transferDone(opts, cb)
+      if (typeof opts === 'object') {
+        seenSizes.push(opts.fileSize)
+      }
+      inFlight++
+      peak = Math.max(peak, inFlight)
+      setTimeout(() => {
+        inFlight--
+        done(null)
+      }, 15)
+    })
+    const result = await pushAgentSshSync(id)
+    expect(result).toMatchObject({ uploaded: 16, errors: [] })
+    expect(peak).toBeGreaterThan(4)
+    expect(seenSizes.every((size) => typeof size === 'number' && size > 0)).toBe(true)
+    // 4 nested dirs share /work, /work/src, /work/src/a, /work/src/d -> <= 8 unique segments, not 16 * 4
+    expect(sftp.stat.mock.calls.length).toBeLessThanOrEqual(8)
+  })
+  it('scans remote dirs and auto-pulls files in parallel while preserving remote mtimes', async () => {
+    const id = await profile(false, false, false)
+    const dirs = ['a', 'b', 'c', 'd']
+    let readdirActive = 0
+    let readdirPeak = 0
+    sftp.readdir.mockImplementation((dir, cb) => {
+      readdirActive++
+      readdirPeak = Math.max(readdirPeak, readdirActive)
+      setTimeout(() => {
+        readdirActive--
+        if (dir === '/work') {
+          cb(
+            null,
+            dirs.map((name) => ({ filename: name, attrs: attrs('directory') }))
+          )
+        } else {
+          cb(
+            null,
+            [0, 1, 2, 3].map((i) => ({
+              filename: `f${i}.ts`,
+              attrs: attrs('file', Buffer.byteLength(remoteContent), 1_700_000_000 + i)
+            }))
+          )
+        }
+      }, 15)
+    })
+    let getActive = 0
+    let getPeak = 0
+    const getSizes: unknown[] = []
+    sftp.fastGet.mockImplementation((_remote, local, opts, cb) => {
+      const done = transferDone(opts, cb)
+      if (typeof opts === 'object') {
+        getSizes.push(opts.fileSize)
+      }
+      getActive++
+      getPeak = Math.max(getPeak, getActive)
+      setTimeout(() => {
+        void writeFile(local, remoteContent).then(() => {
+          getActive--
+          done(null)
+        }, done)
+      }, 15)
+    })
+    await setAgentSshSyncMode(id, 'pull-only')
+    await vi.waitFor(() => expect(sftp.fastGet).toHaveBeenCalledTimes(16), { timeout: 5000 })
+    await vi.waitFor(async () => expect((await current())?.syncing).toBe(false))
+    expect(readdirPeak).toBeGreaterThan(1)
+    expect(getPeak).toBeGreaterThan(1)
+    expect(getSizes.every((size) => size === Buffer.byteLength(remoteContent))).toBe(true)
+    expect((await lstat(join(root, 'a', 'f2.ts'))).mtimeMs).toBe((1_700_000_000 + 2) * 1000)
+  })
+  it('batches burst local watch changes into concurrent uploads', async () => {
+    fakeTimers()
+    await profile(true)
+    const files: string[] = []
+    for (let i = 0; i < 8; i++) {
+      const file = join(root, `burst-${i}.ts`)
+      await writeFile(file, `content-${i}`)
+      files.push(file)
+    }
+    let active = 0
+    let peak = 0
+    sftp.fastPut.mockImplementation((_local, _remote, opts, cb) => {
+      const done = transferDone(opts, cb)
+      active++
+      peak = Math.max(peak, active)
+      realSetTimeout(() => {
+        active--
+        done(null)
+      }, 15)
+    })
+    notify(
+      null,
+      files.map((file) => ({ path: file, type: 'create' }))
+    )
+    await vi.advanceTimersByTimeAsync(250)
+    await vi.waitFor(() => expect(sftp.fastPut).toHaveBeenCalledTimes(8))
+    await vi.waitFor(async () => expect((await current())?.syncing).toBe(false))
+    expect(peak).toBeGreaterThan(1)
+  })
+  it('treats synced files as unchanged via baseline when remote utimes fails with clock skew', async () => {
+    const id = await profile()
+    await mkdir(join(root, 'src'), { recursive: true })
+    await writeFile(path, 'hello world')
+    const skewedRemoteMtime = Math.floor(Date.now() / 1000) + 120
+    sftp.readdir.mockImplementation((_dir, cb) => cb(null, []))
+    sftp.utimes.mockImplementationOnce((_p, _a, _m, cb) => cb(new Error('Permission denied')))
+    Object.assign(sftp, {
+      lstat: vi.fn((_p: string, cb: Reply<ReturnType<typeof attrs>>) =>
+        cb(null, attrs('file', Buffer.byteLength('hello world'), skewedRemoteMtime))
+      )
+    })
+    expect(await pushAgentSshSync(id)).toMatchObject({ uploaded: 1, errors: [] })
+    sftp.readdir.mockImplementation((dir, cb) =>
+      cb(
+        null,
+        dir === '/work'
+          ? [{ filename: 'src', attrs: attrs('directory') }]
+          : [
+              {
+                filename: 'index.ts',
+                attrs: attrs('file', Buffer.byteLength('hello world'), skewedRemoteMtime)
+              }
+            ]
+      )
+    )
+    expect(await previewAgentSshSync(id, 'up')).toMatchObject({ toTransfer: 0, unchangedCount: 1 })
+    expect(await previewAgentSshSync(id, 'down')).toMatchObject({
+      toTransfer: 0,
+      unchangedCount: 1
+    })
   })
 })

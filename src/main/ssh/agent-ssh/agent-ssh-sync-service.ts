@@ -38,23 +38,18 @@ const mutationQueue = createQueue()
 let directory: (() => string) | undefined
 let loadedPath = ''
 let loadPromise: Promise<void> | undefined
-function snapshots(): AgentSshSyncState[] {
-  return structuredClone(Array.from(runtimes.values(), ({ state }) => state))
-}
+const snapshots = (): AgentSshSyncState[] =>
+  structuredClone(Array.from(runtimes.values(), ({ state }) => state))
 function publish() {
   const states = snapshots()
-  for (const listener of listeners) {
-    listener(states)
-  }
+  listeners.forEach((listener) => listener(states))
   return states
 }
 export function subscribeAgentSshSyncState(listener: (states: AgentSshSyncState[]) => void) {
   listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
+  return () => listeners.delete(listener)
 }
-export function bindAgentSshSyncProfile(dir: () => string): void {
+export const bindAgentSshSyncProfile = (dir: () => string): void => {
   directory = dir
 }
 async function stop(r: Runtime) {
@@ -89,9 +84,7 @@ async function readProfiles() {
 }
 async function load() {
   while (loadedPath !== profilePath()) {
-    loadPromise ??= mutationQueue(readProfiles).finally(() => {
-      loadPromise = undefined
-    })
+    loadPromise ??= mutationQueue(readProfiles).finally(() => (loadPromise = undefined))
     await loadPromise
   }
 }
@@ -102,16 +95,15 @@ function required(id: string) {
   }
   return r
 }
-export async function listAgentSshSyncStates() {
+export const listAgentSshSyncStates = async () => {
   await load()
   return snapshots()
 }
-async function persist(entries: Map<string, Runtime>) {
-  await writeSyncProfilesFile(
+const persist = (entries: Map<string, Runtime>) =>
+  writeSyncProfilesFile(
     loadedPath,
     Array.from(entries.values(), (r) => r.state.profile)
   )
-}
 async function replace(id: string, next?: Runtime) {
   const entries = new Map(runtimes)
   if (next) {
@@ -146,32 +138,28 @@ async function replace(id: string, next?: Runtime) {
   }
   return publish()
 }
-export function saveAgentSshSyncProfile(input: unknown) {
-  return mutationQueue(async () => {
+export const saveAgentSshSyncProfile = (input: unknown) =>
+  mutationQueue(async () => {
     await readProfiles()
     const next = runtime(input)
     return replace(next.state.profile.id, next)
   })
-}
-export function removeAgentSshSyncProfile(id: string) {
-  return mutationQueue(async () => {
+export const removeAgentSshSyncProfile = (id: string) =>
+  mutationQueue(async () => {
     await readProfiles()
     return replace(id)
   })
-}
-function change(id: string, action: (r: Runtime) => void | Promise<void>) {
-  return mutationQueue(async () => {
+const change = (id: string, action: (r: Runtime) => void | Promise<void>) =>
+  mutationQueue(async () => {
     await readProfiles()
     await action(required(id))
     return publish()
   })
-}
-export function setAgentSshSyncPaused(id: string, paused: boolean) {
-  return change(id, (r) => {
+export const setAgentSshSyncPaused = (id: string, paused: boolean) =>
+  change(id, (r) => {
     r.state.paused = paused
     return paused ? stopAutoPull(r) : scheduleAutoPull(r, publish, true)
   })
-}
 function changeMode(id: string, resolve: (r: Runtime) => AgentSshSyncMode) {
   return change(id, async (r) => {
     const profile = normalizeSyncProfileInput({ ...r.state.profile, syncMode: resolve(r) })
@@ -189,12 +177,11 @@ export const setAgentSshSyncAutoPull = (id: string, autoPull: boolean) =>
   changeMode(id, (r) => syncModeFromFlags(r.state.profile.autoUpload, autoPull))
 export const startAgentSshSyncWatch = (id: string) => change(id, watch)
 export const stopAgentSshSyncWatch = (id: string) => change(id, stop)
-export function disposeAllAgentSshSyncWatchers() {
-  return mutationQueue(async () => {
+export const disposeAllAgentSshSyncWatchers = () =>
+  mutationQueue(async () => {
     await Promise.all(Array.from(runtimes.values(), stop))
     publish()
   })
-}
 async function watch(r: Runtime) {
   const { state } = r
   const { localRoot, deleteRemoteOnLocalDelete, syncMode } = state.profile
@@ -216,8 +203,30 @@ async function watch(r: Runtime) {
     return
   }
   const pulled = (path: string) => Date.now() - (r.pulled.get(path) ?? -Infinity) < 2000
+  const pendingChanges = new Map<string, boolean>()
+  let flushScheduled = false
+  const flushBatch = () => {
+    if (flushScheduled) {
+      return
+    }
+    flushScheduled = true
+    queueMicrotask(
+      () =>
+        void r.transferQueue(async () => {
+          flushScheduled = false
+          const batch = Array.from(pendingChanges, ([p, d]) => ({ path: p, deleted: d })).filter(
+            ({ path: p, deleted: d }) => d || !pulled(p)
+          )
+          pendingChanges.clear()
+          if (r.subscription === subscription && !state.paused && batch.length > 0) {
+            await runAgentSshSyncTransfer(r, 'up', publish, batch)
+          }
+        })
+    )
+  }
+  let subscription: Awaited<ReturnType<typeof subscribeSyncLocalRoot>> | undefined
   try {
-    const subscription = await subscribeSyncLocalRoot(localRoot, {
+    subscription = await subscribeSyncLocalRoot(localRoot, {
       isActive: () => state.watching && !state.paused && state.profile.autoUpload,
       isIgnored: r.ignored,
       isRecentlyPulled: pulled,
@@ -240,11 +249,8 @@ async function watch(r: Runtime) {
         } else {
           r.locallyDeleted.delete(path)
         }
-        void r.transferQueue(async () => {
-          if (r.subscription === subscription && !state.paused && (deleted || !pulled(path))) {
-            await runAgentSshSyncTransfer(r, 'up', publish, path, deleted)
-          }
-        })
+        pendingChanges.set(path, deleted)
+        flushBatch()
       }
     })
     r.subscription = subscription
@@ -255,14 +261,12 @@ async function watch(r: Runtime) {
     state.watching = autoPull
   }
 }
-export function previewAgentSshSync(id: string, direction: AgentSshSyncDirection) {
-  return load().then(() => previewAgentSshSyncTransfer(required(id), direction))
-}
+export const previewAgentSshSync = (id: string, direction: AgentSshSyncDirection) =>
+  load().then(() => previewAgentSshSyncTransfer(required(id), direction))
 export async function cancelAgentSshSync(id: string): Promise<void> {
   await load()
   const r = required(id)
-  const controller = r.active ?? r.pollController
-  controller?.abort()
+  ;(r.active ?? r.pollController)?.abort()
 }
 async function transfer(
   id: string,
@@ -283,7 +287,6 @@ async function transfer(
         direction,
         publish,
         undefined,
-        false,
         options,
         controller.signal
       )

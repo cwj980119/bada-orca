@@ -1,3 +1,4 @@
+import { utimes } from 'node:fs/promises'
 import { basename, posix } from 'node:path'
 import type { SFTPWrapper, Stats } from 'ssh2'
 import type { AgentSshRegistration } from '../../../shared/remote-runtime/ssh/agent-ssh'
@@ -20,39 +21,42 @@ const SFTP_NAME_COLLATOR = new Intl.Collator(undefined, { sensitivity: 'base' })
 const SFTP_TIMEOUT = 120_000
 const SFTP_TRANSFER_TIMEOUT = 30 * 60_000
 
-function withSftp<T>(
+export type RemoteDirCache = {
+  knownDirs: Set<string>
+  inFlight: Map<string, Promise<void>>
+}
+
+export function createRemoteDirCache(initialDirs: Iterable<string> = []): RemoteDirCache {
+  const knownDirs = new Set<string>()
+  for (const dir of initialDirs) {
+    let current = posix.normalize(dir)
+    while (current && current !== '.' && current !== '/' && !knownDirs.has(current)) {
+      knownDirs.add(current)
+      const parent = posix.dirname(current)
+      if (parent === current) {
+        break
+      }
+      current = parent
+    }
+  }
+  return { knownDirs, inFlight: new Map() }
+}
+
+const withSftp = <T>(
   entry: AgentSshRegistration,
   operation: (sftp: SFTPWrapper) => Promise<T>,
   timeout = SFTP_TIMEOUT
-): Promise<T> {
-  return withPooledAgentSshSftp(entry, operation, timeout)
-}
+): Promise<T> => withPooledAgentSshSftp(entry, operation, timeout)
 
-function request<T>(
+const request = <T>(
   start: (done: (error: Error | null | undefined, value: T) => void) => void
-): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    start((error, value) => {
-      if (error) {
-        reject(error)
-      } else {
-        resolve(value)
-      }
-    })
-  })
-}
+): Promise<T> =>
+  new Promise<T>((resolve, reject) =>
+    start((error, value) => (error ? reject(error) : resolve(value)))
+  )
 
-function action(start: (done: (error?: Error | null) => void) => void): Promise<void> {
-  return new Promise<void>((resolve, reject) => {
-    start((error) => {
-      if (error) {
-        reject(error)
-      } else {
-        resolve()
-      }
-    })
-  })
-}
+const action = (start: (done: (error?: Error | null) => void) => void): Promise<void> =>
+  new Promise<void>((resolve, reject) => start((error) => (error ? reject(error) : resolve())))
 
 async function resolvePath(sftp: SFTPWrapper, remotePath: string): Promise<string> {
   if (posix.isAbsolute(remotePath)) {
@@ -63,16 +67,13 @@ async function resolvePath(sftp: SFTPWrapper, remotePath: string): Promise<strin
 }
 
 function entryKind(attrs: Stats): AgentSshSftpEntryKind {
-  if (attrs.isDirectory()) {
-    return 'directory'
-  }
-  if (attrs.isSymbolicLink()) {
-    return 'symlink'
-  }
-  if (attrs.isFile()) {
-    return 'file'
-  }
-  return 'other'
+  return attrs.isDirectory()
+    ? 'directory'
+    : attrs.isSymbolicLink()
+      ? 'symlink'
+      : attrs.isFile()
+        ? 'file'
+        : 'other'
 }
 
 export async function listAgentSshSftp(
@@ -179,36 +180,61 @@ export async function mkdirAgentSshSftp(
   })
 }
 
-export async function ensureAgentSshRemoteDir(sftp: SFTPWrapper, remoteDir: string): Promise<void> {
+async function ensureRemoteDirSegment(sftp: SFTPWrapper, path: string): Promise<void> {
+  const stat = (): Promise<Stats> => request<Stats>((done) => sftp.stat(path, done))
+  const existing = await stat().catch(() => undefined)
+  if (existing) {
+    if (!existing.isDirectory()) {
+      throw new Error(`Remote path is not a directory: ${path}`)
+    }
+    return
+  }
+  try {
+    await action((done) => sftp.mkdir(path, done))
+  } catch (error) {
+    if (!(await stat().catch(() => undefined))?.isDirectory()) {
+      throw error
+    }
+  }
+}
+
+export async function ensureAgentSshRemoteDir(
+  sftp: SFTPWrapper,
+  remoteDir: string,
+  cache?: RemoteDirCache
+): Promise<void> {
   const target = posix.normalize(remoteDir)
+  if (cache?.knownDirs.has(target)) {
+    return
+  }
   let current = posix.isAbsolute(target) ? '/' : '.'
   for (const part of target.split('/')) {
     if (!part || part === '.') {
       continue
     }
     current = posix.join(current, part)
-    if (part === '..') {
+    if (part === '..' || cache?.knownDirs.has(current)) {
       continue
     }
     const path = current
-    const stat = (): Promise<Stats> => request<Stats>((done) => sftp.stat(path, done))
-    const existing = await stat().catch(() => undefined)
-    if (existing) {
-      if (!existing.isDirectory()) {
-        throw new Error(`Remote path is not a directory: ${path}`)
-      }
+    if (!cache) {
+      await ensureRemoteDirSegment(sftp, path)
       continue
     }
-    try {
-      await action((done) => sftp.mkdir(path, done))
-    } catch (error) {
-      // SFTP v3 servers may report a generic failure when another writer wins the race.
-      const created = await stat().catch(() => undefined)
-      if (!created?.isDirectory()) {
-        throw error
-      }
+    let pending = cache.inFlight.get(path)
+    if (!pending) {
+      pending = ensureRemoteDirSegment(sftp, path)
+        .then(() => {
+          cache.knownDirs.add(path)
+        })
+        .finally(() => {
+          cache.inFlight.delete(path)
+        })
+      cache.inFlight.set(path, pending)
     }
+    await pending
   }
+  cache?.knownDirs.add(target)
 }
 
 export async function renameAgentSshSftp(
@@ -273,6 +299,15 @@ export async function downloadAgentSshSftpFile(
     async (sftp) => {
       const path = await resolvePath(sftp, target)
       await action((done) => sftp.fastGet(path, localPath, done))
+      try {
+        const attrs = await request<Stats>((done) => sftp.stat(path, done))
+        const mtimeMs = attrs.mtime * 1000
+        if (Number.isFinite(mtimeMs) && mtimeMs > 0) {
+          await utimes(localPath, new Date(), new Date(mtimeMs))
+        }
+      } catch {
+        // Timestamp preservation is best-effort after a successful download.
+      }
       return { savedPath: localPath }
     },
     SFTP_TRANSFER_TIMEOUT

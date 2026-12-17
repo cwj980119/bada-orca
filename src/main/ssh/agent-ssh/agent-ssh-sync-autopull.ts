@@ -1,6 +1,3 @@
-import { lstat, mkdir, utimes } from 'node:fs/promises'
-import { dirname, join, posix } from 'node:path'
-import type { SFTPWrapper } from 'ssh2'
 import type { AgentSshSyncProgress } from '../../../shared/remote-runtime/ssh/agent-ssh-sync'
 import { lookupAgentSsh } from './agent-ssh-registry'
 import { withPooledAgentSshSftp } from './agent-ssh-sftp-pool'
@@ -11,14 +8,19 @@ import {
   type createSerialQueue,
   type SyncFileMeta
 } from './agent-ssh-sync-compare'
-import type { SyncTransferRuntime as BaseRuntime } from './agent-ssh-sync-transfer'
+import {
+  createLocalDirCache,
+  downloadSyncFile,
+  localInfo,
+  safeLocalTarget,
+  SYNC_CONFLICT_MESSAGE,
+  TRANSFER_CONCURRENCY,
+  updateSyncBaseline,
+  type SyncTransferRuntime
+} from './agent-ssh-sync-file-ops'
 
 export const AUTO_PULL_INTERVAL_MS = 5000
-const CONFLICT = 'Conflict: both local and remote changed; resolve via Pull/Push preview.'
-
-export type SyncTransferRuntime = BaseRuntime & {
-  locallyDeleted?: Map<string, number>
-}
+export type { SyncTransferRuntime }
 
 type PollRuntime = SyncTransferRuntime & {
   transferQueue: ReturnType<typeof createSerialQueue>
@@ -64,110 +66,6 @@ export function scheduleAutoPull(r: PollRuntime, publish: () => void, immediate 
   r.pollTimer.unref?.()
 }
 
-export async function localInfo(path: string) {
-  return lstat(path).catch((error: NodeJS.ErrnoException) => {
-    if (error.code !== 'ENOENT') {
-      throw error
-    }
-    return undefined
-  })
-}
-
-async function safeLocalTarget(root: string, path: string): Promise<boolean> {
-  let current = root
-  if ((await localInfo(root))?.isSymbolicLink()) {
-    return false
-  }
-  for (const part of path.split('/')) {
-    if (!part || part === '.' || part === '..' || /[\\:\0]/.test(part)) {
-      return false
-    }
-    current = join(current, part)
-    if ((await localInfo(current))?.isSymbolicLink()) {
-      return false
-    }
-  }
-  return true
-}
-
-export function updateSyncBaseline(
-  r: SyncTransferRuntime,
-  path: string,
-  local: Pick<SyncFileMeta, 'size' | 'mtimeMs'>,
-  remote: Pick<SyncFileMeta, 'size' | 'mtimeMs'>
-): void {
-  r.baseline ??= new Map()
-  r.baseline.set(path, {
-    localSize: local.size,
-    localMtimeMs: local.mtimeMs,
-    remoteSize: remote.size,
-    remoteMtimeMs: remote.mtimeMs
-  })
-}
-
-export async function downloadSyncFile(
-  r: SyncTransferRuntime,
-  sftp: SFTPWrapper,
-  file: SyncFileMeta,
-  touch: () => void,
-  signal?: AbortSignal,
-  expected?: { local: SyncFileMeta | undefined }
-): Promise<boolean> {
-  const { localRoot, remoteRoot } = r.state.profile
-  const { path, mtimeMs } = file
-  const local = join(localRoot, path)
-  const remote = posix.join(remoteRoot, path)
-  if (r.ignored(path) || !(await safeLocalTarget(localRoot, path))) {
-    return false
-  }
-  await mkdir(dirname(local), { recursive: true })
-  const current = await localInfo(local)
-  if (current && !current.isFile()) {
-    return false
-  }
-  if (
-    expected &&
-    (current?.size !== expected.local?.size || current?.mtimeMs !== expected.local?.mtimeMs)
-  ) {
-    throw new Error(CONFLICT)
-  }
-  signal?.throwIfAborted()
-  if (expected && !current) {
-    const deletedMtime = r.locallyDeleted?.get(path)
-    if (
-      r.timers.has(path) ||
-      (deletedMtime !== undefined && mtimeMs <= deletedMtime + MTIME_TOLERANCE_MS)
-    ) {
-      return false
-    }
-  }
-  clearTimeout(r.timers.get(path))
-  r.timers.delete(path)
-  r.pulled.set(path, Infinity)
-  try {
-    await new Promise<void>((resolve, reject) => {
-      sftp.fastGet(remote, local, { step: touch }, (error) => {
-        if (error) {
-          reject(error)
-        } else {
-          resolve()
-        }
-      })
-    })
-    touch()
-    const time = new Date(mtimeMs)
-    await utimes(local, time, time).catch(() => undefined)
-    const info = await lstat(local)
-    if (info.isFile()) {
-      updateSyncBaseline(r, path, info, file)
-      r.locallyDeleted?.delete(path)
-    }
-    return true
-  } finally {
-    r.pulled.set(path, Date.now())
-  }
-}
-
 function matches(file: SyncFileMeta, size: number, mtimeMs: number): boolean {
   return file.size === size && Math.abs(file.mtimeMs - mtimeMs) <= MTIME_TOLERANCE_MS
 }
@@ -209,17 +107,20 @@ export async function runAgentSshAutoPullPoll(
         touch()
       }
       heartbeat()
-      const localFiles = (
-        await scanLocalFiles(localRoot, r.ignored, heartbeat).catch(
+      const [localScan, remoteScan] = await Promise.all([
+        scanLocalFiles(localRoot, r.ignored, heartbeat).catch(
           async (error: NodeJS.ErrnoException) => {
             if (error.code !== 'ENOENT' || (await localInfo(localRoot))) {
               throw error
             }
             return { files: new Map<string, SyncFileMeta>() }
           }
-        )
-      ).files
-      const remoteFiles = (await scanRemoteFiles(sftp, remoteRoot, r.ignored, heartbeat)).files
+        ),
+        scanRemoteFiles(sftp, remoteRoot, r.ignored, heartbeat)
+      ])
+      const localFiles = localScan.files
+      const remoteFiles = remoteScan.files
+      const localCache = createLocalDirCache()
       heartbeat()
       const downloads: SyncFileMeta[] = []
       for (const [path, remote] of remoteFiles) {
@@ -248,8 +149,8 @@ export async function runAgentSshAutoPullPoll(
             : local.size !== remote.size || local.mtimeMs > remote.mtimeMs + MTIME_TOLERANCE_MS)
         )
         if (remoteChanged && localChanged) {
-          record(path, CONFLICT)
-        } else if (remoteChanged && (await safeLocalTarget(localRoot, path))) {
+          record(path, SYNC_CONFLICT_MESSAGE)
+        } else if (remoteChanged && (await safeLocalTarget(localRoot, path, localCache))) {
           downloads.push(remote)
         }
       }
@@ -257,32 +158,56 @@ export async function runAgentSshAutoPullPoll(
       if (downloads.length === 0) {
         return
       }
-      progress = {
+      const startedAt = Date.now()
+      let lastPublished = startedAt
+      const report = (force = false) => {
+        const now = Date.now()
+        if (force || now - lastPublished >= 100) {
+          lastPublished = now
+          publish()
+        }
+      }
+      const activeProgress: AgentSshSyncProgress = {
         direction: 'down',
         phase: 'transferring',
-        startedAt: Date.now(),
+        startedAt,
         totalFiles: downloads.length,
         completedFiles: 0,
         completedBytes: 0,
         totalBytes: downloads.reduce((sum, file) => sum + file.size, 0)
       }
+      progress = activeProgress
       state.syncing = true
-      state.progress = progress
-      for (const file of downloads) {
-        heartbeat()
-        progress.currentFile = file.path
-        publish()
-        try {
-          const expected = { local: localFiles.get(file.path) }
-          if (await downloadSyncFile(r, sftp, file, touch, signal, expected)) {
-            record(file.path)
-            progress.completedBytes += file.size
+      state.progress = activeProgress
+      report(true)
+      const pending = downloads.values()
+      async function worker() {
+        while (!signal?.aborted) {
+          const next = pending.next()
+          if (next.done) {
+            return
           }
-        } catch (error) {
-          failure(file.path, error)
+          const file = next.value
+          heartbeat()
+          activeProgress.currentFile = file.path
+          report()
+          try {
+            const expected = { local: localFiles.get(file.path) }
+            if (await downloadSyncFile(r, sftp, file, touch, signal, expected, localCache)) {
+              record(file.path)
+              activeProgress.completedBytes += file.size
+            }
+          } catch (error) {
+            failure(file.path, error)
+          } finally {
+            activeProgress.completedFiles++
+            report()
+          }
         }
-        progress.completedFiles++
       }
+      await Promise.all(
+        Array.from({ length: Math.min(TRANSFER_CONCURRENCY, downloads.length) }, worker)
+      )
     })
   } catch (error) {
     failure('.', error)

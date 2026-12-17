@@ -42,11 +42,20 @@ export function createSyncIgnoreMatcher(patterns: readonly string[]) {
 
 export const MTIME_TOLERANCE_MS = 2000
 const MAX_PREVIEW_CONFLICTS = 200
+const LOCAL_SCAN_CONCURRENCY = 16
+const REMOTE_SCAN_CONCURRENCY = 8
 
 export type SyncFileMeta = {
   path: string
   size: number
   mtimeMs: number
+}
+
+export type SyncBaselineEntry = {
+  localSize: number
+  localMtimeMs: number
+  remoteSize: number
+  remoteMtimeMs: number
 }
 
 export type SyncDiffEntry = SyncFileMeta & {
@@ -61,9 +70,10 @@ export type SyncComparisonPlan = {
   skippedCount: number
 }
 
-type ScanResult = {
+export type ScanResult = {
   files: Map<string, SyncFileMeta>
   skipped: number
+  directories?: Set<string>
 }
 
 type RemoteEntry = {
@@ -71,16 +81,56 @@ type RemoteEntry = {
   attrs: Stats
 }
 
-function safeName(name: string): boolean {
-  return (
-    name.length > 0 &&
-    name !== '.' &&
-    name !== '..' &&
-    !name.includes('/') &&
-    !name.includes('\\') &&
-    !name.includes('\0') &&
-    !(process.platform === 'win32' && name.includes(':'))
-  )
+const safeName = (name: string): boolean =>
+  name.length > 0 &&
+  name !== '.' &&
+  name !== '..' &&
+  !/[\\/\0]/.test(name) &&
+  !(process.platform === 'win32' && name.includes(':'))
+
+function runScanQueue<T>(
+  root: T,
+  concurrency: number,
+  visit: (item: T, enqueue: (item: T) => void) => Promise<void>
+): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    const pending = [root]
+    let active = 0
+    let failed = false
+    let firstError: unknown
+    const enqueue = (item: T): void => {
+      if (!failed) {
+        pending.push(item)
+        pump()
+      }
+    }
+    const settle = (error?: unknown) => {
+      if (error !== undefined && !failed) {
+        failed = true
+        firstError = error
+      }
+      active -= 1
+      pump()
+    }
+    function pump(): void {
+      while (!failed && active < concurrency && pending.length > 0) {
+        const item = pending.pop()
+        if (item === undefined) {
+          break
+        }
+        active += 1
+        visit(item, enqueue).then(() => settle(), settle)
+      }
+      if (active === 0) {
+        if (failed) {
+          reject(firstError)
+        } else {
+          resolve()
+        }
+      }
+    }
+    pump()
+  })
 }
 
 export async function scanLocalFiles(
@@ -90,50 +140,45 @@ export async function scanLocalFiles(
 ): Promise<ScanResult> {
   const files = new Map<string, SyncFileMeta>()
   let skipped = 0
-  const directories = ['']
-  while (directories.length > 0) {
-    const directory = directories.pop() ?? ''
-    const children = await readdir(join(localRoot, directory), { withFileTypes: true })
-    for (const child of children) {
-      if (!safeName(child.name)) {
-        skipped += 1
-        continue
+  await runScanQueue<{ path: string; directory: boolean }>(
+    { path: '', directory: true },
+    LOCAL_SCAN_CONCURRENCY,
+    async (item, enqueue) => {
+      const fullPath = join(localRoot, item.path)
+      if (!item.directory) {
+        const attrs = await lstat(fullPath)
+        if (!attrs.isFile()) {
+          skipped += 1
+          return
+        }
+        files.set(item.path, { path: item.path, size: attrs.size, mtimeMs: attrs.mtimeMs })
+        onFound?.(files.size)
+        return
       }
-      const path = posix.join(directory, child.name)
-      if (ignored(path) || child.isSymbolicLink()) {
-        skipped += 1
-        continue
+      const children = await readdir(fullPath, { withFileTypes: true })
+      for (const child of children) {
+        const path = posix.join(item.path, child.name)
+        const directory = child.isDirectory()
+        if (
+          !safeName(child.name) ||
+          ignored(path) ||
+          child.isSymbolicLink() ||
+          (!directory && !child.isFile())
+        ) {
+          skipped += 1
+          continue
+        }
+        enqueue({ path, directory })
       }
-      if (child.isDirectory()) {
-        directories.push(path)
-        continue
-      }
-      if (!child.isFile()) {
-        skipped += 1
-        continue
-      }
-      const attrs = await lstat(join(localRoot, path))
-      if (!attrs.isFile()) {
-        skipped += 1
-        continue
-      }
-      files.set(path, { path, size: attrs.size, mtimeMs: attrs.mtimeMs })
-      onFound?.(files.size)
     }
-  }
+  )
   return { files, skipped }
 }
 
 function readRemoteDirectory(sftp: SFTPWrapper, path: string): Promise<RemoteEntry[]> {
-  return new Promise<RemoteEntry[]>((resolve, reject) => {
-    sftp.readdir(path, (error, entries) => {
-      if (error) {
-        reject(error)
-        return
-      }
-      resolve(entries)
-    })
-  })
+  return new Promise<RemoteEntry[]>((resolve, reject) =>
+    sftp.readdir(path, (error, entries) => (error ? reject(error) : resolve(entries)))
+  )
 }
 
 function isMissingRemoteRoot(error: unknown): boolean {
@@ -153,10 +198,9 @@ export async function scanRemoteFiles(
   onFound?: (count: number) => void
 ): Promise<ScanResult> {
   const files = new Map<string, SyncFileMeta>()
+  const directories = new Set<string>()
   let skipped = 0
-  const directories = ['']
-  while (directories.length > 0) {
-    const directory = directories.pop() ?? ''
+  await runScanQueue<string>('', REMOTE_SCAN_CONCURRENCY, async (directory, enqueue) => {
     const absolutePath = directory ? posix.join(remoteRoot, directory) : remoteRoot
     touch()
     let children: RemoteEntry[]
@@ -164,26 +208,23 @@ export async function scanRemoteFiles(
       children = await readRemoteDirectory(sftp, absolutePath)
     } catch (error) {
       if (!directory && isMissingRemoteRoot(error)) {
-        return { files, skipped }
+        return
       }
       throw error
     }
     touch()
+    directories.add(posix.normalize(absolutePath))
     for (const { filename, attrs } of children) {
       if (filename === '.' || filename === '..') {
         continue
       }
-      if (!safeName(filename)) {
-        skipped += 1
-        continue
-      }
       const path = posix.join(directory, filename)
-      if (ignored(path) || attrs.isSymbolicLink()) {
+      if (!safeName(filename) || ignored(path) || attrs.isSymbolicLink()) {
         skipped += 1
         continue
       }
       if (attrs.isDirectory()) {
-        directories.push(path)
+        enqueue(path)
         continue
       }
       if (!attrs.isFile()) {
@@ -194,14 +235,28 @@ export async function scanRemoteFiles(
       touch()
       onFound?.(files.size)
     }
-  }
-  return { files, skipped }
+  })
+  return directories.size > 0 ? { files, skipped, directories } : { files, skipped }
+}
+
+function matchesBaseline(
+  local: SyncFileMeta,
+  remote: SyncFileMeta,
+  base: SyncBaselineEntry
+): boolean {
+  return (
+    local.size === base.localSize &&
+    Math.abs(local.mtimeMs - base.localMtimeMs) <= MTIME_TOLERANCE_MS &&
+    remote.size === base.remoteSize &&
+    Math.abs(remote.mtimeMs - base.remoteMtimeMs) <= MTIME_TOLERANCE_MS
+  )
 }
 
 export function buildSyncComparisonPlan(
   direction: AgentSshSyncDirection,
   localFiles: ReadonlyMap<string, SyncFileMeta>,
-  remoteFiles: ReadonlyMap<string, SyncFileMeta>
+  remoteFiles: ReadonlyMap<string, SyncFileMeta>,
+  baseline?: ReadonlyMap<string, SyncBaselineEntry>
 ): SyncComparisonPlan {
   const source = direction === 'up' ? localFiles : remoteFiles
   const target = direction === 'up' ? remoteFiles : localFiles
@@ -217,10 +272,15 @@ export function buildSyncComparisonPlan(
   }
   for (const [path, file] of source) {
     const existing = target.get(path)
+    const base = existing && baseline?.get(path)
     if (
       existing &&
-      file.size === existing.size &&
-      Math.abs(file.mtimeMs - existing.mtimeMs) <= MTIME_TOLERANCE_MS
+      ((file.size === existing.size &&
+        Math.abs(file.mtimeMs - existing.mtimeMs) <= MTIME_TOLERANCE_MS) ||
+        (base &&
+          (direction === 'up'
+            ? matchesBaseline(file, existing, base)
+            : matchesBaseline(existing, file, base))))
     ) {
       preview.unchangedCount += 1
       continue
