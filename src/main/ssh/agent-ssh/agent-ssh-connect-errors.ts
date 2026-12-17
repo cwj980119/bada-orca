@@ -192,15 +192,38 @@ export function sshConnectFailure(
   return retryable ? new AlgorithmMismatchError(message) : new Error(message)
 }
 
+const MAX_LEGACY_ALGO_ENDPOINTS = 128
+const legacyAlgoEndpoints = new Set<string>()
+
+export function clearLegacySshAlgorithmCache(): void {
+  legacyAlgoEndpoints.clear()
+}
+
 export async function withSshAlgorithmFallback<T>(
-  attempt: (options: Pick<ConnectConfig, 'algorithms'>) => Promise<T>
+  attempt: (options: Pick<ConnectConfig, 'algorithms'>) => Promise<T>,
+  cacheKey?: string
 ): Promise<T> {
+  const legacyFirst = cacheKey !== undefined && legacyAlgoEndpoints.has(cacheKey)
+  const legacyOptions = { algorithms: LEGACY_COMPAT_ALGORITHMS }
   try {
-    return await attempt({})
+    return await attempt(legacyFirst ? legacyOptions : {})
   } catch (error) {
     if (!(error instanceof AlgorithmMismatchError)) {
       throw error
     }
-    return attempt({ algorithms: LEGACY_COMPAT_ALGORITHMS })
+    if (legacyFirst) {
+      legacyAlgoEndpoints.delete(cacheKey)
+      return attempt({})
+    }
+    if (cacheKey !== undefined) {
+      legacyAlgoEndpoints.add(cacheKey)
+      if (legacyAlgoEndpoints.size > MAX_LEGACY_ALGO_ENDPOINTS) {
+        const oldest = legacyAlgoEndpoints.values().next().value
+        if (oldest !== undefined) {
+          legacyAlgoEndpoints.delete(oldest)
+        }
+      }
+    }
+    return attempt(legacyOptions)
   }
 }

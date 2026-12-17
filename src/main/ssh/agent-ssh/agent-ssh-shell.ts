@@ -2,6 +2,7 @@ import { constants } from 'node:os'
 import { StringDecoder } from 'node:string_decoder'
 import type { AgentSshRegistration } from '../../../shared/remote-runtime/ssh/agent-ssh'
 import { connectAgentSshSession, READY_TIMEOUT } from './agent-ssh-session'
+import { pinAgentSshSftpPool, prewarmAgentSshSftpPool } from './agent-ssh-sftp-pool'
 
 export function verifyAgentSshExec(input: AgentSshRegistration): Promise<void> {
   return connectAgentSshSession<void>(
@@ -84,6 +85,10 @@ export async function openAgentSshShell(
             return
           }
           let closed = false
+          const releasePoolPin = pinAgentSshSftpPool(input.name)
+          if (typeof client.sftp === 'function') {
+            prewarmAgentSshSftpPool(input)
+          }
           let startupCommand = input.startupCommand?.trim()
           let startupTimer: ReturnType<typeof setTimeout> | undefined
           let exitCode: number | undefined
@@ -98,6 +103,7 @@ export async function openAgentSshShell(
               return
             }
             closed = true
+            releasePoolPin()
             clearTimeout(startupTimer)
             startupCommand = undefined
             try {

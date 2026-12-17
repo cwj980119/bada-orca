@@ -2,7 +2,10 @@ import { lstat, mkdir, utimes } from 'node:fs/promises'
 import { dirname, join, posix } from 'node:path'
 import type { SFTPWrapper } from 'ssh2'
 import type { AgentSshSyncProgress } from '../../../shared/remote-runtime/ssh/agent-ssh-sync'
+import { ensureAgentSshRemoteDir } from './agent-ssh-sftp'
+import type { PooledRemoteDirCache } from './agent-ssh-sftp-pool'
 import { MTIME_TOLERANCE_MS, type SyncFileMeta } from './agent-ssh-sync-compare'
+import { seedRemoteDirCache } from './agent-ssh-sync-fast-scan'
 import type { SyncTransferRuntime as BaseRuntime } from './agent-ssh-sync-transfer'
 
 export function completeSyncFileProgress(progress: AgentSshSyncProgress, size: number) {
@@ -178,6 +181,73 @@ export function updateSyncBaseline(
     remoteSize: remote.size,
     remoteMtimeMs: remote.mtimeMs
   })
+}
+
+function isSftpNoSuchFile(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error.code === 2 || error.code === 'ENOENT')
+  )
+}
+
+const sftpAction = (run: (done: (error?: Error | null) => void) => void): Promise<void> =>
+  new Promise<void>((resolve, reject) => run((error) => (error ? reject(error) : resolve())))
+
+export async function uploadSyncFile(
+  r: SyncTransferRuntime,
+  sftp: SFTPWrapper,
+  path: string,
+  optimistic: boolean,
+  dirCache: PooledRemoteDirCache,
+  touch: () => void,
+  signal?: AbortSignal
+): Promise<boolean> {
+  const { localRoot, remoteRoot } = r.state.profile
+  const local = join(localRoot, path)
+  const remote = posix.join(remoteRoot, path)
+  const remoteDir = posix.dirname(remote)
+  const skipStat = optimistic || dirCache.knownDirs.has(remoteDir)
+  if (!skipStat) {
+    await ensureAgentSshRemoteDir(sftp, remoteDir, dirCache)
+  }
+  const info = await lstat(local)
+  if (!info.isFile()) {
+    return false
+  }
+  signal?.throwIfAborted()
+  const putOpts = fastXferOptions(info.size, touch)
+  try {
+    await sftpAction((done) => sftp.fastPut(local, remote, putOpts, done))
+    seedRemoteDirCache(dirCache, [remoteDir])
+  } catch (error) {
+    if (!skipStat || !isSftpNoSuchFile(error)) {
+      throw error
+    }
+    dirCache.knownDirs.delete(posix.normalize(remoteDir))
+    await ensureAgentSshRemoteDir(sftp, remoteDir, dirCache)
+    await sftpAction((done) => sftp.fastPut(local, remote, putOpts, done))
+  }
+  touch()
+  const time = Math.floor(info.mtimeMs / 1000)
+  const preserved = await sftpAction((done) => sftp.utimes(remote, time, time, done)).then(
+    () => true,
+    () => false
+  )
+  const remoteInfo = preserved
+    ? { size: info.size, mtimeMs: time * 1000 }
+    : await new Promise<Pick<SyncFileMeta, 'size' | 'mtimeMs'> | undefined>((resolve) => {
+        sftp.lstat(remote, (error, attrs) =>
+          resolve(error ? undefined : { size: attrs.size, mtimeMs: attrs.mtime * 1000 })
+        )
+      })
+  if (remoteInfo) {
+    updateSyncBaseline(r, path, info, remoteInfo)
+  } else {
+    r.baseline?.delete(path)
+  }
+  return true
 }
 
 export async function downloadSyncFile(

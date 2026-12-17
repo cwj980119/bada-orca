@@ -11,6 +11,7 @@ import type {
 } from '../../../shared/remote-runtime/ssh/agent-ssh-sync'
 import { ensureAgentSshRemoteDir } from './agent-ssh-sftp'
 import { evictAgentSshSftpPool, withPooledAgentSshSftp } from './agent-ssh-sftp-pool'
+import { tryFastRemoteScan } from './agent-ssh-sync-fast-scan'
 import {
   bindAgentSshSyncProfile,
   cancelAgentSshSync,
@@ -659,5 +660,66 @@ describe('SSH sync transfers', () => {
       toTransfer: 0,
       unchangedCount: 1
     })
+  })
+  it('parses 1-RTT GNU find output with NUL delimiters and rejects malformed or unsafe paths', async () => {
+    const ignored = createSyncIgnoreMatcher(['.git', '*.tmp'])
+    const payload = Buffer.from(
+      [
+        'D\t0\t0\tsrc',
+        'F\t12\t1700000001.5\tsrc/hello world.ts',
+        'F\t5\t1700000002\tsrc/cache.tmp',
+        'F\t5\t1700000002\t../escape.ts',
+        ''
+      ].join('\0'),
+      'utf8'
+    )
+    const fast = await tryFastRemoteScan(
+      async () => ({ stdout: payload, exitCode: 0 }),
+      '/work',
+      ignored,
+      () => undefined
+    )
+    expect(fast?.files.get('src/hello world.ts')).toEqual({
+      path: 'src/hello world.ts',
+      size: 12,
+      mtimeMs: 1_700_000_001_500
+    })
+    expect(fast?.files.size).toBe(1)
+    expect(fast?.skipped).toBe(2)
+    expect(fast?.directories?.has('/work/src')).toBe(true)
+    expect(
+      await tryFastRemoteScan(
+        async () => ({ stdout: Buffer.from('bad'), exitCode: 1 }),
+        '/work',
+        ignored,
+        () => undefined
+      )
+    ).toBeNull()
+  })
+  it('uses optimistic watch upload with ENOENT mkdir fallback and keeps session alive while watching', async () => {
+    fakeTimers()
+    const id = await profile(true)
+    const nested = join(root, 'deep', 'nested', 'file.ts')
+    await mkdir(join(root, 'deep', 'nested'), { recursive: true })
+    await writeFile(nested, 'v1')
+    sftp.fastPut.mockImplementationOnce((_l, _r, opts, cb) =>
+      transferDone(opts, cb)(Object.assign(new Error('No such file'), { code: 2 }))
+    )
+    notify(null, [{ path: nested, type: 'create' }])
+    await flush()
+    expect(sftp.fastPut).toHaveBeenCalledTimes(2)
+    expect(sftp.stat).toHaveBeenCalled()
+    sftp.stat.mockClear()
+    await writeFile(nested, 'v2-updated')
+    await utimes(nested, 2000, 2000)
+    notify(null, [{ path: nested, type: 'update' }])
+    await flush()
+    expect(sftp.fastPut).toHaveBeenCalledTimes(3)
+    expect(sftp.stat).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(120_000)
+    expect(close).not.toHaveBeenCalled()
+    await stopAgentSshSyncWatch(id)
+    await vi.advanceTimersByTimeAsync(61_000)
+    expect(close).toHaveBeenCalled()
   })
 })

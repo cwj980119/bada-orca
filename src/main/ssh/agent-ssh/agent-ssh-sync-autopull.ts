@@ -4,10 +4,10 @@ import { withPooledAgentSshSftp } from './agent-ssh-sftp-pool'
 import {
   MTIME_TOLERANCE_MS,
   scanLocalFiles,
-  scanRemoteFiles,
   type createSerialQueue,
   type SyncFileMeta
 } from './agent-ssh-sync-compare'
+import { scanRemoteWithFastPath } from './agent-ssh-sync-fast-scan'
 import {
   createLocalDirCache,
   downloadSyncFile,
@@ -101,7 +101,7 @@ export async function runAgentSshAutoPullPoll(
   }
   try {
     signal?.throwIfAborted()
-    await withPooledAgentSshSftp(lookupAgentSsh(serverName), async (sftp, touch) => {
+    await withPooledAgentSshSftp(lookupAgentSsh(serverName), async (sftp, touch, context) => {
       function heartbeat() {
         signal?.throwIfAborted()
         touch()
@@ -116,7 +116,7 @@ export async function runAgentSshAutoPullPoll(
             return { files: new Map<string, SyncFileMeta>() }
           }
         ),
-        scanRemoteFiles(sftp, remoteRoot, r.ignored, heartbeat)
+        scanRemoteWithFastPath(sftp, remoteRoot, r.ignored, heartbeat, context)
       ])
       const localFiles = localScan.files
       const remoteFiles = remoteScan.files

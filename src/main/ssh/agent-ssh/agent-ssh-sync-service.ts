@@ -7,6 +7,7 @@ import {
   type AgentSshSyncRunOptions,
   type AgentSshSyncState
 } from '../../../shared/remote-runtime/ssh/agent-ssh-sync'
+import { pinAgentSshSftpPool } from './agent-ssh-sftp-pool'
 import { scheduleAutoPull, stopAutoPull, type SyncTransferRuntime } from './agent-ssh-sync-autopull'
 import {
   createSerialQueue as createQueue,
@@ -27,6 +28,7 @@ export { createSyncIgnoreMatcher, toPosixRelativePath }
 type Runtime = SyncTransferRuntime & {
   locallyDeleted: Map<string, number>
   subscription?: Awaited<ReturnType<typeof subscribeSyncLocalRoot>>
+  poolPin?: () => void
   transferQueue: ReturnType<typeof createQueue>
   active?: AbortController
   pollTimer?: ReturnType<typeof setTimeout>
@@ -54,6 +56,8 @@ export const bindAgentSshSyncProfile = (dir: () => string): void => {
 }
 async function stop(r: Runtime) {
   r.state.watching = false
+  r.poolPin?.()
+  delete r.poolPin
   stopAutoPull(r)
   await stopLocal(r)
 }
@@ -88,17 +92,14 @@ async function load() {
     await loadPromise
   }
 }
-function required(id: string) {
+const required = (id: string) => {
   const r = runtimes.get(id)
   if (!r) {
     throw new Error('Unknown SSH sync profile')
   }
   return r
 }
-export const listAgentSshSyncStates = async () => {
-  await load()
-  return snapshots()
-}
+export const listAgentSshSyncStates = () => load().then(snapshots)
 const persist = (entries: Map<string, Runtime>) =>
   writeSyncProfilesFile(
     loadedPath,
@@ -160,8 +161,8 @@ export const setAgentSshSyncPaused = (id: string, paused: boolean) =>
     r.state.paused = paused
     return paused ? stopAutoPull(r) : scheduleAutoPull(r, publish, true)
   })
-function changeMode(id: string, resolve: (r: Runtime) => AgentSshSyncMode) {
-  return change(id, async (r) => {
+const changeMode = (id: string, resolve: (r: Runtime) => AgentSshSyncMode) =>
+  change(id, async (r) => {
     const profile = normalizeSyncProfileInput({ ...r.state.profile, syncMode: resolve(r) })
     const entries = new Map(runtimes)
     entries.set(id, { ...r, state: { ...r.state, profile } })
@@ -170,7 +171,6 @@ function changeMode(id: string, resolve: (r: Runtime) => AgentSshSyncMode) {
     r.state.profile = profile
     await watch(r)
   })
-}
 export const setAgentSshSyncMode = (id: string, mode: AgentSshSyncMode) =>
   changeMode(id, () => mode)
 export const setAgentSshSyncAutoPull = (id: string, autoPull: boolean) =>
@@ -189,6 +189,7 @@ async function watch(r: Runtime) {
   if (syncMode === 'manual') {
     return stop(r)
   }
+  r.poolPin ??= pinAgentSshSftpPool(state.profile.serverName)
   if (!autoPull) {
     stopAutoPull(r)
   }
@@ -263,10 +264,9 @@ async function watch(r: Runtime) {
 }
 export const previewAgentSshSync = (id: string, direction: AgentSshSyncDirection) =>
   load().then(() => previewAgentSshSyncTransfer(required(id), direction))
-export async function cancelAgentSshSync(id: string): Promise<void> {
+export const cancelAgentSshSync = async (id: string): Promise<void> => {
   await load()
-  const r = required(id)
-  ;(r.active ?? r.pollController)?.abort()
+  ;(required(id).active ?? required(id).pollController)?.abort()
 }
 async function transfer(
   id: string,

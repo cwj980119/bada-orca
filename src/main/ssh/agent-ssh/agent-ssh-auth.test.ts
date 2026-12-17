@@ -22,6 +22,7 @@ import {
   runAgentSsh
 } from './agent-ssh-session'
 import {
+  clearLegacySshAlgorithmCache,
   formatSshConnectError,
   isHandshakeAlgorithmMismatch,
   LEGACY_COMPAT_ALGORITHMS
@@ -112,6 +113,7 @@ let onVerified: (connection: FakeClient) => void
 let tempDir: string
 let registry: string
 beforeEach(() => {
+  clearLegacySshAlgorithmCache()
   vi.clearAllMocks()
   attempts.length = 0
   beforeVerification = () => false
@@ -161,6 +163,15 @@ describe('Agent SSH connection diagnostics', () => {
     expect(LEGACY_COMPAT_ALGORITHMS.serverHostKey).toContain('ssh-rsa')
     expect(LEGACY_COMPAT_ALGORITHMS.cipher).toContain('aes128-cbc')
   }
+  it('caches legacy algorithm requirement so subsequent connections succeed on attempt 1', async () => {
+    beforeVerification = requireLegacy
+    await expect(connect()).resolves.toBe('connected')
+    expect(attempts).toHaveLength(2)
+    attempts.length = 0
+    await expect(connect()).resolves.toBe('connected')
+    expect(attempts).toHaveLength(1)
+    expect(attempts.at(0)?.config.algorithms).toEqual(LEGACY_COMPAT_ALGORITHMS)
+  })
   it.each([
     new Error('External socket connections are disabled by the intranet policy.'),
     new Error('Denied by the INTRANET ALLOWLIST.'),

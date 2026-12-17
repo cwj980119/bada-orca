@@ -31,6 +31,18 @@ function connectionConfig({ host, port, username }: AgentSshEndpoint): ConnectCo
   }
 }
 
+function enableTcpNoDelay(client: Client): void {
+  const socket: unknown = '_sock' in client ? client._sock : undefined
+  if (
+    typeof socket === 'object' &&
+    socket !== null &&
+    'setNoDelay' in socket &&
+    typeof socket.setNoDelay === 'function'
+  ) {
+    socket.setNoDelay(true)
+  }
+}
+
 // Host-key discovery always refuses the handshake before authentication.
 export function readAgentHostKey(endpoint: AgentSshEndpoint): Promise<string> {
   return withSshAlgorithmFallback((options) => {
@@ -75,7 +87,7 @@ export function readAgentHostKey(endpoint: AgentSshEndpoint): Promise<string> {
         fail()
       }
     }).finally(() => client.destroy())
-  })
+  }, `${endpoint.host}:${endpoint.port}`)
 }
 
 export type AgentSshConnectedSession<T> = {
@@ -184,6 +196,7 @@ export async function connectAgentSshSession<T>(
         }
         authenticated = true
         try {
+          enableTcpNoDelay(client)
           ready({ client, complete, fail, active: () => !settled, resetTimeout })
         } catch {
           fail('Could not start the SSH session.')
@@ -209,7 +222,7 @@ export async function connectAgentSshSession<T>(
         connectError(error)
       }
     })
-  })
+  }, `${input.host}:${input.port}:${input.username}`)
 }
 
 export async function runAgentSsh(

@@ -1,5 +1,4 @@
-import { lstat } from 'node:fs/promises'
-import { join, posix } from 'node:path'
+import { posix } from 'node:path'
 import type { SFTPWrapper } from 'ssh2'
 import type {
   AgentSshSyncDirection,
@@ -10,27 +9,25 @@ import type {
   AgentSshSyncTransferResult
 } from '../../../shared/remote-runtime/ssh/agent-ssh-sync'
 import { lookupAgentSsh } from './agent-ssh-registry'
-import { createRemoteDirCache, ensureAgentSshRemoteDir } from './agent-ssh-sftp'
-import { withPooledAgentSshSftp } from './agent-ssh-sftp-pool'
+import { withPooledAgentSshSftp, type PooledSftpContext } from './agent-ssh-sftp-pool'
+import {
+  buildSyncComparisonPlan,
+  scanLocalFiles,
+  type SyncBaselineEntry,
+  type SyncFileMeta
+} from './agent-ssh-sync-compare'
+import { scanRemoteWithFastPath } from './agent-ssh-sync-fast-scan'
 import {
   completeSyncFileProgress as completeFile,
   createLocalDirCache,
   downloadSyncFile,
-  fastXferOptions,
   localInfo,
   resolveWatchBatchItems,
   TRANSFER_CONCURRENCY,
-  updateSyncBaseline,
+  uploadSyncFile,
   type SyncWatchChange,
   type TransferItem
 } from './agent-ssh-sync-file-ops'
-import {
-  buildSyncComparisonPlan,
-  scanLocalFiles,
-  scanRemoteFiles,
-  type SyncBaselineEntry,
-  type SyncFileMeta
-} from './agent-ssh-sync-compare'
 
 export { runAgentSshAutoPullPoll } from './agent-ssh-sync-autopull'
 export type { SyncWatchChange }
@@ -54,6 +51,7 @@ async function compare(
   direction: AgentSshSyncDirection,
   sftp: SFTPWrapper,
   touch: () => void,
+  context: PooledSftpContext,
   onFound?: (count: number) => void,
   signal?: AbortSignal
 ) {
@@ -77,24 +75,21 @@ async function compare(
         return { files: new Map<string, SyncFileMeta>(), skipped: 0 }
       }
     ),
-    scanRemoteFiles(sftp, remoteRoot, r.ignored, heartbeat, up ? undefined : found)
+    scanRemoteWithFastPath(sftp, remoteRoot, r.ignored, heartbeat, context, up ? undefined : found)
   ])
   heartbeat()
   const plan = buildSyncComparisonPlan(direction, local.files, remote.files, r.baseline)
-  return {
-    ...plan,
-    sourceSkipped: up ? local.skipped : remote.skipped,
-    remoteDirs: remote.directories
-  }
+  return { ...plan, sourceSkipped: up ? local.skipped : remote.skipped }
 }
 
 export async function previewAgentSshSyncTransfer(
   r: SyncTransferRuntime,
   direction: AgentSshSyncDirection
 ): Promise<AgentSshSyncPreview> {
-  return withPooledAgentSshSftp(lookupAgentSsh(r.state.profile.serverName), async (sftp, touch) => {
-    return (await compare(r, direction, sftp, touch)).preview
-  })
+  return withPooledAgentSshSftp(
+    lookupAgentSsh(r.state.profile.serverName),
+    async (sftp, touch, context) => (await compare(r, direction, sftp, touch, context)).preview
+  )
 }
 
 export async function runAgentSshSyncTransfer(
@@ -106,7 +101,7 @@ export async function runAgentSshSyncTransfer(
   signal?: AbortSignal
 ): Promise<AgentSshSyncTransferResult> {
   const { state } = r
-  const { localRoot, remoteRoot, serverName } = state.profile
+  const { remoteRoot, serverName } = state.profile
   const result: AgentSshSyncTransferResult = { uploaded: 0, downloaded: 0, skipped: 0, errors: [] }
   const up = direction === 'up'
   const full = batch === undefined
@@ -168,22 +163,21 @@ export async function runAgentSshSyncTransfer(
   try {
     publish()
     signal?.throwIfAborted()
-    await withPooledAgentSshSftp(lookupAgentSsh(serverName), async (sftp, touch) => {
+    await withPooledAgentSshSftp(lookupAgentSsh(serverName), async (sftp, touch, context) => {
       const files: TransferItem[] = [...prebuilt]
-      let remoteDirs: Iterable<string> | undefined
       if (batch === undefined) {
         const plan = await compare(
           r,
           direction,
           sftp,
           touch,
+          context,
           (count) => {
             progress.totalFiles = count
             report()
           },
           signal
         )
-        remoteDirs = plan.remoteDirs
         result.skipped += plan.sourceSkipped + plan.preview.unchangedCount
         for (const file of plan.entries) {
           if (options?.conflictStrategy === 'skip' && file.reason === 'conflict') {
@@ -193,7 +187,6 @@ export async function runAgentSshSyncTransfer(
           }
         }
       }
-      const remoteDirCache = createRemoteDirCache(remoteDirs)
       const localDirCache = createLocalDirCache()
       progress.phase = 'transferring'
       progress.totalFiles = files.length
@@ -201,41 +194,16 @@ export async function runAgentSshSyncTransfer(
       report(true)
       async function transfer(file: TransferItem) {
         const { path } = file
-        const local = join(localRoot, path)
-        const remote = posix.join(remoteRoot, path)
         if (file.remove) {
-          await operation((done) => sftp.unlink(remote, done))
+          await operation((done) => sftp.unlink(posix.join(remoteRoot, path), done))
           r.baseline?.delete(path)
         } else if (up) {
-          await ensureAgentSshRemoteDir(sftp, posix.dirname(remote), remoteDirCache)
-          const info = await lstat(local)
-          if (!info.isFile()) {
+          if (await uploadSyncFile(r, sftp, path, !full, context.dirCache, touch, signal)) {
+            result.uploaded++
+          } else {
             result.skipped++
             return
           }
-          signal?.throwIfAborted()
-          await operation((done) =>
-            sftp.fastPut(local, remote, fastXferOptions(info.size, touch), done)
-          )
-          touch()
-          const time = Math.floor(info.mtimeMs / 1000)
-          const preserved = await operation((done) => sftp.utimes(remote, time, time, done)).then(
-            () => true,
-            () => false
-          )
-          const remoteInfo = preserved
-            ? { size: info.size, mtimeMs: time * 1000 }
-            : await new Promise<Pick<SyncFileMeta, 'size' | 'mtimeMs'> | undefined>((resolve) => {
-                sftp.lstat(remote, (error, attrs) => {
-                  resolve(error ? undefined : { size: attrs.size, mtimeMs: attrs.mtime * 1000 })
-                })
-              })
-          if (remoteInfo) {
-            updateSyncBaseline(r, path, info, remoteInfo)
-          } else {
-            r.baseline?.delete(path)
-          }
-          result.uploaded++
         } else if (await downloadSyncFile(r, sftp, file, touch, signal, undefined, localDirCache)) {
           result.downloaded++
         } else {
